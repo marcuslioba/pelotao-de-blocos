@@ -1,0 +1,821 @@
+/* Pelotão de Blocos — mundo low-poly: terreno, vila em ruínas, colisão e raios */
+(function () {
+  'use strict';
+  var P = window.PDB;
+
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function hexRgb(c) { var n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+  P.mulberry = mulberry;
+
+  var SIZE = 256, STEP = 2, N = SIZE / STEP + 1, WATER = 1.0, CX = 128, CZ = 128, VX = 64, VZ = 64;
+
+  var PAL = {
+    grass: ['#7aab3e', '#82b344', '#74a439', '#89ba4b', '#6f9f35'],
+    grassHi: ['#9cc55a', '#a9cc64'],
+    sand: '#d8c58f', rock: ['#9fa1a4', '#8e9094', '#b3b4b6'], road: '#a28459', roadDark: '#8e7149', crater: '#5c4b39',
+    water: '#4fb0c2',
+    plaster: ['#dccfb1', '#d2c4a4', '#c6b593', '#e2d7bd'], brick: '#a65a42', base: '#8c7c64', roof: ['#a24a36', '#8f3f2f'], wood: '#8a6640', woodDark: '#6a4c2e',
+    concrete: '#9d9b92', concreteDark: '#7f7d75', sand1: '#cdb98d', sand2: '#bea97c',
+    tank: '#59633f', tankDark: '#3f4530', burnt: '#3a3a33',
+    trunk: '#6b4a2e', pine: ['#4b9439', '#57a243', '#428533'], leaf: ['#86bb47', '#96c650', '#76aa40', '#a2cc59'],
+    crate: '#9a7448', crateBand: '#6e5232', steel: '#55595a'
+  };
+
+  // ---------------- geometria mesclada (cores por vértice, faces planas) ----------------
+  function Builder() { this.pos = []; this.col = []; }
+  Builder.prototype.tri = function (a, b, c, col) {
+    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    for (var i = 0; i < 3; i++) this.col.push(col[0], col[1], col[2]);
+  };
+  Builder.prototype.addGeo = function (geo, mat4, color, jitter, rng) {
+    var g = geo.index ? geo.toNonIndexed() : geo;
+    var p = g.attributes.position, v = new THREE.Vector3(), c = Array.isArray(color) ? color : hexRgb(color);
+    var cache = {};
+    for (var i = 0; i < p.count; i++) {
+      v.set(p.getX(i), p.getY(i), p.getZ(i));
+      if (jitter) {
+        var key = v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3);
+        if (!cache[key]) cache[key] = [(rng() - 0.5) * jitter, (rng() - 0.5) * jitter, (rng() - 0.5) * jitter];
+        v.x += cache[key][0]; v.y += cache[key][1]; v.z += cache[key][2];
+      }
+      v.applyMatrix4(mat4);
+      this.pos.push(v.x, v.y, v.z);
+      var k = 1;
+      this.col.push(c[0] * k, c[1] * k, c[2] * k);
+    }
+  };
+  Builder.prototype.geometry = function () {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+  };
+  // construtor em pedaços de 64 m: cada pedaço vira uma malha, e o que está fora da vista não é desenhado
+  var CH = 64;
+  function ChunkBuilder() { this.parts = {}; }
+  ChunkBuilder.prototype.addGeo = function (geo, m, color, jitter, rng) {
+    var e = m.elements, k = Math.floor(clamp(e[12], 0, SIZE - 1) / CH) + '_' + Math.floor(clamp(e[14], 0, SIZE - 1) / CH);
+    (this.parts[k] || (this.parts[k] = new Builder())).addGeo(geo, m, color, jitter, rng);
+  };
+  ChunkBuilder.prototype.geometries = function () { var o = []; for (var k in this.parts) o.push(this.parts[k].geometry()); return o; };
+  var M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S3 = new THREE.Vector3(), T3 = new THREE.Vector3();
+  function mat(x, y, z, ry, sx, sy, sz, rx, rz) {
+    E.set(rx || 0, ry || 0, rz || 0); Q.setFromEuler(E);
+    T3.set(x, y, z); S3.set(sx || 1, sy || 1, sz || 1);
+    return M4.compose(T3, Q, S3);
+  }
+  var BOX = new THREE.BoxGeometry(1, 1, 1);
+
+  // ---------------- mundo ----------------
+  var World = P.World = {
+    SIZE: SIZE, WATER: WATER, CX: CX, CZ: CZ, PAL: PAL,
+    H: new Float32Array(N * N), road: new Uint8Array(N * N), boxes: [], cyls: [], houses: [], smokes: [], lootSpots: [], spawns: []
+  };
+  var H = World.H;
+
+  function noiseFactory(rng, G) {
+    var grid = []; for (var i = 0; i < G * G; i++) grid.push(rng());
+    return function (x, z) {
+      var gx = clamp(x, 0, 0.9999) * (G - 1), gz = clamp(z, 0, 0.9999) * (G - 1), x0 = Math.floor(gx), z0 = Math.floor(gz);
+      var fx = gx - x0, fz = gz - z0; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+      var a = grid[x0 + z0 * G], b = grid[x0 + 1 + z0 * G], c = grid[x0 + (z0 + 1) * G], d = grid[x0 + 1 + (z0 + 1) * G];
+      return lerp(lerp(a, b, fx), lerp(c, d, fx), fz);
+    };
+  }
+
+  World.ground = function (x, z) {
+    var gx = clamp(x, 0, SIZE - 0.001) / STEP, gz = clamp(z, 0, SIZE - 0.001) / STEP;
+    var i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
+    var h00 = H[i + j * N], h10 = H[i + 1 + j * N], h01 = H[i + (j + 1) * N], h11 = H[i + 1 + (j + 1) * N];
+    if ((i + j) % 2 === 0) { // diagonal (0,0)-(1,1)
+      return fx > fz ? h00 + (h10 - h00) * fx + (h11 - h10) * fz : h00 + (h11 - h01) * fx + (h01 - h00) * fz;
+    } else { // diagonal (1,0)-(0,1)
+      return fx + fz < 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+    }
+  };
+
+  function addCollBox(x0, y0, z0, x1, y1, z1, kind) {
+    var b = { x0: Math.min(x0, x1), y0: Math.min(y0, y1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), z1: Math.max(z0, z1), kind: kind || 0 };
+    b.cx = (b.x0 + b.x1) / 2; b.cy = (b.y0 + b.y1) / 2; b.cz = (b.z0 + b.z1) / 2;
+    b.r = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2;
+    World.boxes.push(b);
+    return b;
+  }
+  function addCollCyl(x, z, r, y0, y1) { World.cyls.push({ x: x, z: z, r: r, y0: y0, y1: y1, br: Math.hypot(r, (y1 - y0) / 2) }); }
+
+  // regiões com nome (aparecem no mapa e no salto)
+  var REGIONS = [
+    { n: 'Vila Cardo', x: 64, z: 64, r: 30, flat: 3.2 },
+    { n: 'Cidade Velha', x: 128, z: 128, r: 44, flat: 3.4, lz: -8 },
+    { n: 'Base Ferro', x: 196, z: 62, r: 32, flat: 4.0 },
+    { n: 'Fábrica Rubra', x: 196, z: 196, r: 32, flat: 3.6 },
+    { n: 'Porto Azul', x: 84, z: 198, r: 22, flat: 2.2 },
+    { n: 'Túneis do Vale', x: 210, z: 128, r: 18, flat: 0, lx: -4, lz: 16 },
+    { n: 'Mata Funda', x: 40, z: 136, r: 26, flat: 0 },
+    { n: 'Serra Norte', x: 128, z: 36, r: 26, flat: 0 }
+  ];
+  World.regions = REGIONS;
+  World.regionAt = function (x, z) { var best = null, bd = 1e9; REGIONS.forEach(function (r) { var d = Math.hypot(x - r.x, z - r.z) - r.r; if (d < bd) { bd = d; best = r; } }); return bd < 18 ? best.n : 'Campo aberto'; };
+  // estradas: segmentos entre as regiões
+  var ROADS = [[128, 18, 128, 238], [18, 128, 238, 128], [64, 24, 64, 108], [24, 64, 108, 64], [64, 64, 128, 64], [128, 62, 200, 62], [128, 196, 200, 196], [60, 128, 60, 196], [60, 196, 128, 196], [128, 128, 210, 128]];
+  World.roads = ROADS;
+  function riverZ(x) { return 162 + Math.sin(x * 0.045) * 9; }
+  World.riverZ = riverZ;
+  function segDist(x, z, s0) { var ax = s0[0], az = s0[1], bx = s0[2], bz = s0[3], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1); return Math.hypot(x - ax - dx * t, z - az - dz * t); }
+  World.tunnels = [];
+  World.bridges = [128, 60];
+  World.generate = function (seed) {
+    var rng = mulberry(seed);
+    World.boxes.length = 0; World.cyls.length = 0; World.houses.length = 0; World.smokes.length = 0; World.lootSpots.length = 0; World.tunnels.length = 0;
+    var n1 = noiseFactory(rng, 13), n2 = noiseFactory(rng, 33), n3 = noiseFactory(rng, 7);
+    var lake = { x: 50, z: 214, r: 20 };
+    var craters = [];
+    for (var c = 0; c < 26; c++) craters.push({ x: 20 + rng() * 216, z: 20 + rng() * 216, r: 2.2 + rng() * 1.8 });
+    World.lake = lake;
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      var x = i * STEP, z = j * STEP;
+      var h = 1.8 + n1(x / SIZE, z / SIZE) * 9 + n2(x / SIZE, z / SIZE) * 2.4 + n3(x / SIZE, z / SIZE) * 4;
+      // serra ao norte e morros do leste
+      h += Math.max(0, 1 - Math.hypot((x - 128) / 70, (z - 30) / 18)) * 14;
+      h += Math.max(0, 1 - Math.hypot((x - 222) / 26, (z - 128) / 30)) * 9;
+      // regiões planas
+      for (var ri = 0; ri < REGIONS.length; ri++) {
+        var R = REGIONS[ri]; if (!R.flat) continue;
+        var d = Math.hypot(x - R.x, z - R.z), t = clamp((d - R.r) / 14, 0, 1); t = t * t * (3 - 2 * t);
+        h = lerp(R.flat, h, t);
+      }
+      var e = Math.min(x, z, SIZE - x, SIZE - z);
+      if (e < 18) h += Math.pow((18 - e) / 18, 1.6) * 20 + (rng() - 0.5) * 1.6;
+      // lago do porto e rio
+      var dl = Math.hypot(x - lake.x, z - lake.z);
+      if (dl < lake.r + 6) { var k = clamp(1 - (dl - lake.r * 0.4) / (lake.r * 0.6 + 6), 0, 1); h = lerp(h, -0.8, k * k * (3 - 2 * k)); }
+      if (x > 14 && x < 242) { var dr = Math.abs(z - riverZ(x)); if (dr < 9) { var kr = clamp(1 - (dr - 2) / 7, 0, 1); h = lerp(h, -0.6, kr * kr * (3 - 2 * kr)); } }
+      craters.forEach(function (cr) { var dc = Math.hypot(x - cr.x, z - cr.z); if (dc < cr.r * 1.6) h -= Math.cos(clamp(dc / (cr.r * 1.6), 0, 1) * Math.PI / 2) * 0.9; });
+      H[i + j * N] = h;
+      var onRoad = false;
+      if (e > 16) for (var si = 0; si < ROADS.length; si++) if (segDist(x, z, ROADS[si]) < 2.6) { onRoad = true; break; }
+      World.road[i + j * N] = onRoad ? 1 : 0;
+    }
+    // margens baixas e iguais onde ficam as pontes
+    World.bridges.forEach(function (bx) {
+      for (var j3 = 0; j3 < N; j3++) for (var i3 = 0; i3 < N; i3++) {
+        var px = i3 * STEP, pz = j3 * STEP, dx = Math.abs(px - bx); if (dx > 14) continue;
+        var dz = Math.abs(pz - riverZ(px)); if (dz < 6 || dz > 34) continue;
+        var kz = clamp(1 - (dz - 20) / 14, 0, 1), kx = clamp(1 - (dx - 6) / 8, 0, 1), k = kz * kx; k = k * k * (3 - 2 * k);
+        H[i3 + j3 * N] = Math.min(H[i3 + j3 * N], lerp(H[i3 + j3 * N], 3.4, k));
+      }
+    });
+    // aplaina estradas (sobre o rio fica a ponte)
+    for (var j2 = 0; j2 < N; j2++) for (var i2 = 0; i2 < N; i2++) if (World.road[i2 + j2 * N]) {
+      var s = 0, cnt = 0;
+      for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var ii = clamp(i2 + a, 0, N - 1), jj = clamp(j2 + b, 0, N - 1); s += H[ii + jj * N]; cnt++; }
+      H[i2 + j2 * N] = lerp(H[i2 + j2 * N], s / cnt, 0.7);
+    }
+    // túneis: cava corredores no morro do leste (o teto de concreto fica na altura original)
+    [[200, 118, 0], [214, 136, 1], [226, 120, 0]].forEach(function (T) {
+      var len = 26, w = 5, horiz = !T[2], x0 = T[0] - (horiz ? len / 2 : w / 2), z0 = T[1] - (horiz ? w / 2 : len / 2), x1 = x0 + (horiz ? len : w), z1 = z0 + (horiz ? w : len);
+      var top = 0; for (var q = 0; q < 6; q++) top = Math.max(top, World.ground(lerp(x0, x1, q / 5), lerp(z0, z1, q / 5)));
+      var floor = top - 4.2;
+      var R0 = 9; // rampa de entrada nas duas pontas
+      var ex0 = horiz ? x0 - R0 : x0, ex1 = horiz ? x1 + R0 : x1, ez0 = horiz ? z0 : z0 - R0, ez1 = horiz ? z1 : z1 + R0;
+      for (var jj2 = Math.floor(ez0 / STEP); jj2 <= Math.ceil(ez1 / STEP); jj2++) for (var ii2 = Math.floor(ex0 / STEP); ii2 <= Math.ceil(ex1 / STEP); ii2++) {
+        if (ii2 < 0 || jj2 < 0 || ii2 >= N || jj2 >= N) continue;
+        var px = ii2 * STEP, pz = jj2 * STEP, out = horiz ? Math.max(x0 - px, px - x1, 0) : Math.max(z0 - pz, pz - z1, 0);
+        var target = out > 0 ? lerp(floor, H[ii2 + jj2 * N], clamp(out / R0, 0, 1)) : floor;
+        H[ii2 + jj2 * N] = Math.min(H[ii2 + jj2 * N], target);
+      }
+      World.tunnels.push({ x0: x0, z0: z0, x1: x1, z1: z1, floor: floor, top: top, horiz: horiz });
+    });
+    World.craters = craters;
+    buildStructures(rng);
+    buildIndex();
+  };
+  // ---------------- malha do terreno ----------------
+  World.terrainGeometry = function (seed) {
+    var rng = mulberry(seed + 5), bld = new Builder();
+    function vtx(i, j) { return [i * STEP, H[i + j * N], j * STEP]; }
+    for (var j = 0; j < N - 1; j++) for (var i = 0; i < N - 1; i++) {
+      var a = vtx(i, j), b = vtx(i + 1, j), c = vtx(i, j + 1), d = vtx(i + 1, j + 1);
+      var tris = (i + j) % 2 === 0 ? [[a, c, d], [a, d, b]] : [[a, c, b], [b, c, d]];
+      var road = World.road[i + j * N] || World.road[i + 1 + j * N];
+      tris.forEach(function (T) {
+        var ux = T[1][0] - T[0][0], uy = T[1][1] - T[0][1], uz = T[1][2] - T[0][2];
+        var vx = T[2][0] - T[0][0], vy = T[2][1] - T[0][1], vz = T[2][2] - T[0][2];
+        var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz);
+        ny = Math.abs(ny / nl);
+        var my = (T[0][1] + T[1][1] + T[2][1]) / 3, mx = (T[0][0] + T[1][0] + T[2][0]) / 3, mz = (T[0][2] + T[1][2] + T[2][2]) / 3;
+        var col;
+        var inCrater = World.craters.some(function (cr) { return Math.hypot(mx - cr.x, mz - cr.z) < cr.r * 1.1; });
+        if (my < WATER + 0.5) col = PAL.sand;
+        else if (ny < 0.72) col = PAL.rock[Math.floor(rng() * 3)];
+        else if (inCrater) col = PAL.crater;
+        else if (road) col = rng() < 0.5 ? PAL.road : PAL.roadDark;
+        else if (my > 13) col = rng() < 0.5 ? PAL.rock[2] : PAL.grassHi[1];
+        else if (my > 8) col = PAL.grassHi[Math.floor(rng() * 2)];
+        else col = PAL.grass[Math.floor(rng() * PAL.grass.length)];
+        var rc = hexRgb(col), v = 0.95 + rng() * 0.07;
+        bld.tri(T[0], T[1], T[2], [rc[0] * v, rc[1] * v, rc[2] * v]);
+      });
+    }
+    return bld.geometry();
+  };
+  World.waterGeometry = function () {
+    var g = new THREE.PlaneGeometry(SIZE, SIZE, 1, 1);
+    g.rotateX(-Math.PI / 2); g.translate(SIZE / 2, WATER, SIZE / 2);
+    return g;
+  };
+
+  // ---------------- estruturas ----------------
+  var props = null, trees = null;
+  function box(x, y, z, w, h, d, col, ry, collide, kind) {
+    props.addGeo(BOX, mat(x, y + h / 2, z, ry || 0, w, h, d), col);
+    if (collide) {
+      if (ry && Math.abs(Math.sin(ry)) > 0.5) { var t = w; w = d; d = t; }
+      addCollBox(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, kind);
+    }
+  }
+  function buildStructures(rng) {
+    props = new ChunkBuilder(); trees = new ChunkBuilder();
+    var G = World.ground;
+    function plaster() { return PAL.plaster[Math.floor(rng() * PAL.plaster.length)]; }
+    // lugares novos onde o enfeite antigo da vila não deve cair
+    function inNew(x, z) {
+      for (var i = 1; i < REGIONS.length; i++) { var R = REGIONS[i]; if (R.flat && Math.hypot(x - R.x, z - R.z) < R.r + 6) return true; }
+      for (var k = 0; k < World.roads.length; k++) if (segDist(x, z, World.roads[k]) < 4.5) return true;
+      if (Math.abs(z - riverZ(x)) < 10) return true;
+      return false;
+    }
+
+    // ---- casas em ruínas ----
+    var lots = [[46, 46, 0], [82, 46, 0], [46, 82, 0], [82, 82, 0], [64, 40, 1], [40, 64, 1], [88, 64, 1], [64, 88, 1], [52, 30, 0], [78, 98, 0]];
+    lots.forEach(function (L, li) {
+      var w = 7 + Math.floor(rng() * 3), d = 6 + Math.floor(rng() * 3), hh = 3.2;
+      var x0 = L[0] - w / 2, z0 = L[1] - d / 2, fy = G(L[0], L[1]);
+      // assenta o chão
+      var col = plaster(), ruin = li % 2 === 1 || rng() < 0.35;
+      box(L[0], fy - 0.4, L[1], w + 0.6, 0.55, d + 0.6, PAL.base, 0, true, 1);
+      fy += 0.15;
+      box(L[0], fy - 0.05, L[1], w - 0.2, 0.06, d - 0.2, PAL.wood, 0, false);
+      var th = 0.3;
+      // lados: frente (z0), fundo (z0+d), esquerda (x0), direita (x0+w)
+      var doorSide = Math.abs(L[0] - VX) > Math.abs(L[1] - VZ) ? (L[0] < VX ? 3 : 2) : (L[1] < VZ ? 1 : 0);
+      for (var side = 0; side < 4; side++) {
+        var horiz = side < 2, len = horiz ? w : d;
+        var openings = [];
+        if (side === doorSide) openings.push([len / 2 - 0.7, len / 2 + 0.7, 0, 2.3]);
+        else if (side === (doorSide ^ 1)) openings.push([len / 2 - 0.6, len / 2 + 0.6, 0, 2.2]);
+        for (var wx = 1.3; wx < len - 1.3; wx += 2.6) if (!openings.some(function (o) { return wx + 0.5 > o[0] - 0.4 && wx - 0.5 < o[1] + 0.4; })) openings.push([wx - 0.5, wx + 0.5, 1.1, 2.1]);
+        // corta a parede em pedaços de 0.5m em torno das aberturas
+        var stepL = 0.5;
+        for (var s = 0; s < len - 0.001; s += stepL) {
+          var s1 = Math.min(len, s + stepL), mid = (s + s1) / 2;
+          var top = hh;
+          if (ruin) top = hh - Math.max(0, Math.sin(mid * 1.7 + li) * 1.4 + (rng() - 0.5) * 0.8);
+          if (ruin && side === (li % 4) && mid < len * 0.45) top = Math.min(top, 0.6 + rng() * 0.8);
+          var o = null; openings.forEach(function (op) { if (mid > op[0] && mid < op[1]) o = op; });
+          var segs = o ? [[0, o[2]], [o[3], top]] : [[0, top]];
+          segs.forEach(function (sg) {
+            if (sg[1] - sg[0] < 0.08) return;
+            var px, pz, sw, sd;
+            if (horiz) { px = x0 + mid; pz = side === 0 ? z0 : z0 + d; sw = s1 - s; sd = th; }
+            else { pz = z0 + mid; px = side === 2 ? x0 : x0 + w; sw = th; sd = s1 - s; }
+            var c = sg[0] < 0.4 ? PAL.base : col;
+            if (sg[0] < 0.4 && sg[1] > 0.7) { box(px, fy, pz, sw + 0.02, 0.4, sd + 0.04, PAL.base, 0, false); box(px, fy + 0.4, pz, sw, sg[1] - 0.4, sd, col, 0, false); }
+            else box(px, fy + sg[0], pz, sw, sg[1] - sg[0], sd, c, 0, false);
+            addCollBox(px - sw / 2, fy + sg[0], pz - sd / 2, px + sw / 2, fy + sg[1], pz + sd / 2, 2);
+          });
+        }
+      }
+      // telhado de duas águas (casas inteiras) ou vigas quebradas
+      if (!ruin) {
+        var rh = 1.6, rcol = PAL.roof[li % 2];
+        var slope = Math.atan2(rh, d / 2), rl = Math.hypot(rh, d / 2) + 0.3;
+        props.addGeo(BOX, mat(L[0], fy + hh + rh / 2, z0 + d / 4, 0, w + 0.6, 0.18, rl, slope), rcol);
+        props.addGeo(BOX, mat(L[0], fy + hh + rh / 2, z0 + d * 3 / 4, 0, w + 0.6, 0.18, rl, -slope), rcol);
+        // empenas
+        var tri = new THREE.BufferGeometry();
+        tri.setAttribute('position', new THREE.Float32BufferAttribute([-d / 2, 0, 0, d / 2, 0, 0, 0, rh, 0, -d / 2, 0, -0.01, 0, rh, -0.01, d / 2, 0, -0.01], 3));
+        props.addGeo(tri, mat(x0, fy + hh, L[1], Math.PI / 2), col);
+        props.addGeo(tri, mat(x0 + w, fy + hh, L[1], Math.PI / 2), col);
+        addCollBox(x0, fy + hh, z0, x0 + w, fy + hh + 0.2, z0 + d, 3);
+      } else {
+        for (var bm = 0; bm < 3; bm++) props.addGeo(BOX, mat(x0 + 1 + bm * (w - 2) / 2, fy + hh - 0.3 - rng() * 0.8, L[1], rng() * 0.4 - 0.2, 0.22, 0.22, d + 0.2, (rng() - 0.5) * 0.5), PAL.woodDark);
+        // entulho
+        for (var rb = 0; rb < 7; rb++) {
+          var rx = x0 + 0.8 + rng() * (w - 1.6), rz = z0 + 0.8 + rng() * (d - 1.6), rs = 0.3 + rng() * 0.5;
+          props.addGeo(new THREE.DodecahedronGeometry(rs, 0), mat(rx, fy + rs * 0.4, rz, rng() * 6), rng() < 0.5 ? col : PAL.concreteDark);
+        }
+        World.smokes.push([L[0], fy + 2, L[1]]);
+      }
+      World.houses.push({ x0: x0, z0: z0, w: w, d: d, fy: fy });
+      for (var q = 0; q < 2; q++) World.lootSpots.push([x0 + 1.2 + rng() * (w - 2.4), z0 + 1.2 + rng() * (d - 2.4)]);
+    });
+
+    // ---- torre da igreja em ruínas (marco no centro) ----
+    (function () {
+      var x = VX + 6, z = VZ - 6, fy = G(x, z) - 0.2, s = 4.2;
+      box(x, fy, z, s + 0.6, 0.6, s + 0.6, PAL.concreteDark, 0, true, 1);
+      var levels = [[0.6, 3.2], [3.2, 6.4], [6.4, 9.6], [9.6, 11.2]];
+      levels.forEach(function (lv, k) {
+        var hgt = lv[1] - lv[0];
+        for (var sd = 0; sd < 4; sd++) {
+          var horiz = sd < 2, off = (sd % 2 ? 1 : -1) * (s / 2 - 0.2);
+          for (var p = 0; p < 3; p++) {
+            if (k === 0 && sd === 0 && p === 1) continue; // porta
+            if (k >= 1 && p === 1 && (sd + k) % 2 === 0) continue; // janelas
+            if (k === 3 && rng() < 0.4) continue;
+            var pl = (p - 1) * s / 3, pw = s / 3;
+            var px = horiz ? x + pl : x + off, pz = horiz ? z + off : z + pl;
+            box(px, fy + lv[0], pz, horiz ? pw : 0.4, hgt, horiz ? 0.4 : pw, k % 2 ? PAL.plaster[3] : PAL.plaster[1], 0, true, 2);
+          }
+        }
+      });
+      props.addGeo(new THREE.ConeGeometry(s * 0.6, 2.4, 4), mat(x + 0.6, fy + 12.2, z, Math.PI / 4, 1, 1, 1, 0.35, 0.1), PAL.roof[1]);
+      World.lootSpots.push([x + 0.8, z + 0.8]);
+    })();
+
+    // ---- casamatas de concreto ----
+    [[64, 24], [104, 64], [64, 104], [24, 64]].forEach(function (L, k) {
+      var x = L[0], z = L[1], fy = Math.min(G(x - 3, z - 3), G(x + 3, z + 3), G(x, z)) - 0.3;
+      var w = 6, d = 5, hgt = 2.4;
+      box(x - w / 2 + 0.25, fy, z, 0.5, hgt, d, PAL.concrete, 0, true, 2);
+      box(x + w / 2 - 0.25, fy, z, 0.5, hgt, d, PAL.concrete, 0, true, 2);
+      box(x, fy, z - d / 2 + 0.25, w, 1.2, 0.5, PAL.concrete, 0, true, 2); // fenda de tiro acima
+      box(x, fy + 1.9, z - d / 2 + 0.25, w, 0.5, 0.5, PAL.concrete, 0, true, 2);
+      box(x - 1.8, fy, z + d / 2 - 0.25, 2.4, hgt, 0.5, PAL.concrete, 0, true, 2);
+      box(x + 1.8, fy, z + d / 2 - 0.25, 2.4, hgt, 0.5, PAL.concrete, 0, true, 2);
+      box(x, fy + hgt, z, w + 0.6, 0.5, d + 0.6, PAL.concreteDark, 0, true, 3);
+      World.lootSpots.push([x, z]);
+      // sacos de areia em volta
+      for (var a = 0; a < 3; a++) {
+        var an = k * 1.57 + (a - 1) * 0.6, rr = 7;
+        sandbagWall(x + Math.sin(an) * rr, z - Math.cos(an) * rr, an, 3);
+      }
+    });
+
+    function sandbagWall(x, z, ang, len) {
+      var fy = G(x, z) - 0.05;
+      var hexg = new THREE.CylinderGeometry(0.26, 0.26, 0.72, 6); hexg.rotateZ(Math.PI / 2);
+      var ca = Math.cos(ang), sa = Math.sin(ang);
+      var n = Math.round(len / 0.7);
+      for (var row = 0; row < 2; row++) for (var i = 0; i < n - row; i++) {
+        var o = (i - (n - 1 - row) / 2) * 0.7;
+        var px = x + ca * o, pz = z + sa * o;
+        props.addGeo(hexg, mat(px, G(px, pz) + 0.14 + row * 0.3, pz, -ang + (rng() - 0.5) * 0.1, 1, 0.62, 1.3), row ? PAL.sand1 : PAL.sand2);
+      }
+      // colisão aproximada em blocos
+      for (var s = 0; s < n; s += 2) {
+        var oo = (s - (n - 1) / 2) * 0.7, cx2 = x + ca * oo, cz2 = z + sa * oo, gy = G(cx2, cz2);
+        addCollBox(cx2 - 0.55, gy - 0.2, cz2 - 0.55, cx2 + 0.55, gy + 0.62, cz2 + 0.55, 4);
+      }
+    }
+    for (var sb = 0; sb < 16; sb++) {
+      var sx = 22 + rng() * 84, sz = 22 + rng() * 84;
+      if (inNew(sx, sz) || Math.hypot(sx - VX, sz - VZ) < 24 || Math.hypot(sx - World.lake.x, sz - World.lake.z) < World.lake.r + 4) continue;
+      sandbagWall(sx, sz, rng() * Math.PI, 3 + rng() * 3);
+    }
+
+    // ---- tanques destruídos ----
+    for (var tk = 0; tk < 4; tk++) {
+      var tx = 26 + rng() * 76, tz = 26 + rng() * 76;
+      if (inNew(tx, tz) || Math.hypot(tx - VX, tz - VZ) < 20 || Math.hypot(tx - World.lake.x, tz - World.lake.z) < World.lake.r + 5) { tk--; if (rng() < 0.02) break; continue; }
+      var ty = World.ground(tx, tz) - 0.1, ta = Math.round(rng()) * Math.PI / 2;
+      var burnt = tk % 2 === 0;
+      box(tx, ty + 0.5, tz, 3.4, 0.9, 2.2, burnt ? PAL.burnt : PAL.tank, ta, true, 5);
+      box(tx, ty, tz, 3.8, 0.6, 2.6, PAL.tankDark, ta, false);
+      var tur = new THREE.CylinderGeometry(0.85, 1.0, 0.6, 8);
+      props.addGeo(tur, mat(tx, ty + 1.7, tz, ta + 0.4), burnt ? PAL.burnt : PAL.tank);
+      var barrel = new THREE.CylinderGeometry(0.09, 0.11, 2.6, 6); barrel.rotateZ(Math.PI / 2); barrel.translate(1.6, 0, 0);
+      props.addGeo(barrel, mat(tx, ty + 1.75, tz, ta + 0.4, 1, 1, 1, 0, burnt ? -0.25 : 0.05), PAL.tankDark);
+      for (var wh = -1; wh <= 1; wh++) {
+        var wg = new THREE.CylinderGeometry(0.32, 0.32, 0.2, 8); wg.rotateX(Math.PI / 2);
+        var ox = Math.cos(ta) * wh * 1.1, oz = -Math.sin(ta) * wh * 1.1;
+        props.addGeo(wg, mat(tx + ox + Math.sin(ta) * 1.32, ty + 0.35, tz + oz + Math.cos(ta) * 1.32, ta), '#2a2b24');
+        props.addGeo(wg, mat(tx + ox - Math.sin(ta) * 1.32, ty + 0.35, tz + oz - Math.cos(ta) * 1.32, ta), '#2a2b24');
+      }
+      addCollBox(tx - 1, ty + 1.4, tz - 1, tx + 1, ty + 2.0, tz + 1, 5);
+      if (burnt) World.smokes.push([tx, ty + 2, tz]);
+    }
+
+    // ---- ouriços tcheco (barreiras) e caixotes ----
+    for (var hg = 0; hg < 14; hg++) {
+      var hx = 20 + rng() * 88, hz = 20 + rng() * 88;
+      if (inNew(hx, hz) || Math.hypot(hx - VX, hz - VZ) < 22) continue;
+      var hy = World.ground(hx, hz);
+      for (var bb = 0; bb < 3; bb++) props.addGeo(BOX, mat(hx, hy + 0.55, hz, bb * 1.05, 0.16, 1.6, 0.16, 0.8, bb * 0.6), PAL.steel);
+      addCollCyl(hx, hz, 0.55, hy, hy + 1.1);
+    }
+    for (var cr = 0; cr < 22; cr++) {
+      var cx3 = 16 + rng() * 96, cz3 = 16 + rng() * 96;
+      if (Math.hypot(cx3 - World.lake.x, cz3 - World.lake.z) < World.lake.r + 3) continue;
+      if (Math.abs(cx3 - VX) < 4 || Math.abs(cz3 - VZ) < 4) continue;
+      var cy3 = World.ground(cx3, cz3) - 0.05, cs = rng() < 0.5 ? 1 : 0.8, ca2 = rng() * 0.3;
+      crate(cx3, cy3, cz3, cs, ca2);
+      if (rng() < 0.5) crate(cx3 + 1.05, World.ground(cx3 + 1.05, cz3) - 0.05, cz3, 0.8, ca2);
+      if (rng() < 0.35) crate(cx3, cy3 + cs, cz3, 0.7, ca2 + 0.4);
+      World.lootSpots.push([cx3 + 1.6, cz3 + 1.2]);
+    }
+    function crate(x, y, z, s, a) {
+      box(x, y, z, s, s, s, PAL.crate, a, true, 6);
+      props.addGeo(BOX, mat(x, y + s * 0.5, z, a, s + 0.02, s * 0.12, s + 0.02), PAL.crateBand);
+      props.addGeo(BOX, mat(x, y + s * 0.5, z, a, s * 0.12, s + 0.02, s + 0.02), PAL.crateBand);
+    }
+
+    // ---- cercas na estrada ----
+    for (var f = 0; f < 6; f++) {
+      var along = f < 3, base = 20 + f % 3 * 30, side = (f % 2 ? 1 : -1) * 4.5;
+      for (var pp = 0; pp < 6; pp++) {
+        var fx = along ? VX + side : base + pp * 1.8, fz = along ? base + pp * 1.8 : VZ + side;
+        if (Math.hypot(fx - VX, fz - VZ) < 26) continue;
+        var fy2 = World.ground(fx, fz);
+        props.addGeo(BOX, mat(fx, fy2 + 0.55, fz, 0, 0.14, 1.1, 0.14), PAL.woodDark);
+        if (pp < 5 && rng() < 0.8) props.addGeo(BOX, mat(fx + (along ? 0 : 0.9), fy2 + 0.75, fz + (along ? 0.9 : 0), along ? Math.PI / 2 : 0, 1.8, 0.1, 0.08, 0, (rng() - 0.5) * 0.3), PAL.wood);
+      }
+    }
+
+    // ---- pedras ----
+    for (var rk = 0; rk < 50; rk++) {
+      var rx2 = 6 + rng() * 116, rz2 = 6 + rng() * 116;
+      if (inNew(rx2, rz2) || Math.hypot(rx2 - VX, rz2 - VZ) < 26) continue;
+      var rs2 = 0.5 + rng() * 1.3, ry2 = World.ground(rx2, rz2);
+      var rg = new THREE.DodecahedronGeometry(rs2, 0);
+      props.addGeo(rg, mat(rx2, ry2 + rs2 * 0.25, rz2, rng() * 6, 1, 0.65 + rng() * 0.3, 1), PAL.rock[Math.floor(rng() * 3)], rs2 * 0.35, rng);
+      addCollCyl(rx2, rz2, rs2 * 0.85, ry2 - 1, ry2 + rs2 * 0.8);
+    }
+
+    // ---- árvores (pinheiros e copas redondas) ----
+    var placed = 0, guard = 0;
+    while (placed < 0 && guard++ < 4000) { // árvores agora vêm de buildNewWorld
+      var x = 4 + rng() * 120, z = 4 + rng() * 120;
+      var dc = Math.hypot(x - VX, z - VZ);
+      if (dc < 25) continue;
+      if (Math.abs(x - VX) < 5 || Math.abs(z - VZ) < 5) continue;
+      if (Math.hypot(x - World.lake.x, z - World.lake.z) < World.lake.r + 2) continue;
+      var y = World.ground(x, z);
+      if (y < WATER + 0.6) continue;
+      // agrupa em bosques
+      if (n1d(x, z) < 0.42 && rng() < 0.75) continue;
+      var tall = 0.8 + rng() * 0.6;
+      if (rng() < 0.6) {
+        trees.addGeo(new THREE.CylinderGeometry(0.16, 0.24, 1.4 * tall, 5), mat(x, y + 0.7 * tall, z), PAL.trunk);
+        var layers = 3;
+        for (var l = 0; l < layers; l++) {
+          var r = (1.7 - l * 0.45) * tall, hh2 = 1.9 * tall;
+          trees.addGeo(new THREE.ConeGeometry(r, hh2, 7), mat(x, y + (1.3 + l * 1.05) * tall + hh2 / 2, z, rng() * 6), PAL.pine[Math.floor(rng() * 3)], 0.18, rng);
+        }
+      } else {
+        trees.addGeo(new THREE.CylinderGeometry(0.18, 0.26, 2.2 * tall, 5), mat(x, y + 1.1 * tall, z), PAL.trunk);
+        var cr2 = 1.5 * tall;
+        trees.addGeo(new THREE.IcosahedronGeometry(cr2, 0), mat(x, y + 2.6 * tall + cr2 * 0.4, z, rng() * 6, 1, 0.85, 1), PAL.leaf[Math.floor(rng() * 4)], 0.35, rng);
+        trees.addGeo(new THREE.IcosahedronGeometry(cr2 * 0.7, 0), mat(x + 0.7 * tall, y + 2.2 * tall + cr2 * 0.3, z + 0.3, rng() * 6), PAL.leaf[Math.floor(rng() * 4)], 0.25, rng);
+      }
+      addCollCyl(x, z, 0.32, y - 1, y + 4 * tall);
+      placed++;
+    }
+    function n1d(x, z) { return (Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09 - 0.7) + 1) / 2; }
+
+
+    // ======== mapa novo: cidade, base, fábrica, porto, pontes, túneis, florestas ========
+    function buildNewWorld(rng) {
+      var FH = 3.2, TH = 0.3;
+      // parede com janelas (e porta opcional) entre (ax,az) e (bx,bz), na altura y0
+      function wall(ax, az, bx, bz, y0, h, col, door, windows) {
+        var len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, ang = Math.atan2(-uz, ux);
+        var seg = 2.6, n = Math.max(1, Math.round(len / seg)), sl = len / n, mid = Math.floor(n / 2);
+        for (var i = 0; i < n; i++) {
+          var c0 = i * sl, cm = c0 + sl / 2, px = ax + ux * cm, pz = az + uz * cm;
+          var isDoor = door && i === mid, isWin = windows && !isDoor && i % 2 === 1;
+          if (!isDoor && !isWin) { piece(px, pz, sl, y0, h); continue; }
+          var gap = isDoor ? 1.5 : 1.3, side = (sl - gap) / 2;
+          piece(ax + ux * (c0 + side / 2), az + uz * (c0 + side / 2), side, y0, h);
+          piece(ax + ux * (c0 + sl - side / 2), az + uz * (c0 + sl - side / 2), side, y0, h);
+          if (isWin) piece(px, pz, gap, y0, 1.0);
+          var top = isDoor ? 2.4 : 2.2; if (h > top) piece(px, pz, gap, y0 + top, h - top);
+        }
+        function piece(x, z, l, yy, hh) {
+          props.addGeo(BOX, mat(x, yy + hh / 2, z, ang, l, hh, TH), col);
+          var hx = Math.abs(ux) * l / 2 + Math.abs(uz) * TH / 2, hz = Math.abs(uz) * l / 2 + Math.abs(ux) * TH / 2;
+          addCollBox(x - hx, yy, z - hz, x + hx, yy + hh, z + hz, 2);
+        }
+      }
+      function slab(x0, z0, x1, z1, y, col, th) { th = th || 0.22; if (x1 - x0 < 0.05 || z1 - z0 < 0.05) return; props.addGeo(BOX, mat((x0 + x1) / 2, y - th / 2, (z0 + z1) / 2, 0, x1 - x0, th, z1 - z0), col); addCollBox(x0, y - th, z0, x1, y, z1, 1); }
+      // prédio com andares, escada interna, janelas, porta e terraço com mureta
+      function building(cx, cz, w, d, floors, col, doorSide, rich) {
+        var x0 = cx - w / 2, z0 = cz - d / 2, x1 = x0 + w, z1 = z0 + d, fy = World.ground(cx, cz) + 0.15;
+        box(cx, fy - 0.6, cz, w + 0.6, 0.6, d + 0.6, PAL.base, 0, true, 1);
+        slab(x0, z0, x1, z1, fy + 0.02, PAL.wood, 0.1);
+        var sx0 = x0 + 0.9, run = 4.0, sz0 = z1 - 1.7, sz1 = z1 - TH / 2 - 0.05;
+        for (var f = 0; f < floors; f++) {
+          var y = fy + f * FH;
+          if (f > 0) { // piso com abertura para a escada
+            slab(x0, z0, x1, sz0, y, '#8f8573'); slab(x0, sz0, sx0, z1, y, '#8f8573'); slab(sx0 + run + 0.2, sz0, x1, z1, y, '#8f8573');
+          }
+          var dS = f === 0 ? doorSide : -1;
+          wall(x0, z0, x1, z0, y, FH, col, dS === 0, true); wall(x0, z1, x1, z1, y, FH, col, dS === 1, true);
+          wall(x0, z0, x0, z1, y, FH, col, dS === 2, true); wall(x1, z0, x1, z1, y, FH, col, dS === 3, true);
+          // escada até o próximo andar (ou o terraço)
+          for (var st = 0; st < 8; st++) { var h = (st + 1) * 0.4, sx = sx0 + st * 0.5; props.addGeo(BOX, mat(sx + 0.25, y + h / 2, (sz0 + sz1) / 2, 0, 0.5, h, sz1 - sz0), '#6f6656'); addCollBox(sx, y, sz0, sx + 0.5, y + h, sz1, 1); }
+          for (var q = 0; q < 2; q++) World.lootSpots.push([x0 + 1.4 + rng() * (w - 2.8), z0 + 1.2 + rng() * (d - 3.6), y + 0.05, rich ? 1 : 0]);
+          props.addGeo(BOX, mat(cx, y + FH - 0.05, z0 - 0.02, 0, w + 0.05, 0.12, 0.06), '#5f574a');
+        }
+        var ry = fy + floors * FH;
+        slab(x0, z0, x1, sz0, ry, '#7c7466'); slab(x0, sz0, sx0, z1, ry, '#7c7466'); slab(sx0 + run + 0.2, sz0, x1, z1, ry, '#7c7466');
+        wall(x0, z0, x1, z0, ry, 0.9, col); wall(x0, z1, x1, z1, ry, 0.9, col); wall(x0, z0, x0, z1, ry, 0.9, col); wall(x1, z0, x1, z1, ry, 0.9, col);
+        if (rng() < 0.4) World.smokes.push([cx + 1, ry + 1, cz]);
+        World.houses.push({ x0: x0, z0: z0, w: w, d: d, floors: floors });
+        World.lootSpots.push([cx, cz - 1, ry + 0.05, 1]);
+      }
+      // ---- Cidade Velha: quarteirões de prédios ----
+      var CC = REGIONS[1], CITY = ['#d6c7a6', '#c9b38e', '#b9a585', '#d9cfb8', '#a8a08f', '#c4a07e'];
+      [-31, -13, 13, 31].forEach(function (ox) { [-31, -13, 13, 31].forEach(function (oz) {
+        if (Math.abs(ox) === 31 && Math.abs(oz) === 31 && rng() < 0.5) return;
+        var near = Math.abs(ox) < 20 && Math.abs(oz) < 20, w = 9 + Math.floor(rng() * 3), d = 9 + Math.floor(rng() * 3);
+        var floors = near ? 3 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
+        var ds = Math.abs(ox) < Math.abs(oz) ? (ox < 0 ? 3 : 2) : (oz < 0 ? 1 : 0);
+        building(CC.x + ox, CC.z + oz, w, d, floors, CITY[Math.floor(rng() * CITY.length)], ds, near && rng() < 0.5);
+      }); });
+      // calçadas e postes ao longo das ruas da cidade
+      [[CC.x, CC.z - 40, CC.x, CC.z + 40], [CC.x - 40, CC.z, CC.x + 40, CC.z]].forEach(function (R) {
+        var horiz = R[1] === R[3];
+        for (var t = 0; t <= 80; t += 8) { var px = horiz ? R[0] + t : R[0] + 3.6, pz = horiz ? R[1] + 3.6 : R[1] + t; var gy = World.ground(px, pz); props.addGeo(BOX, mat(px, gy + 2, pz, 0, 0.14, 4, 0.14), '#3d3d3a'); props.addGeo(BOX, mat(px, gy + 4, pz - (horiz ? 0.4 : 0), 0, 0.3, 0.12, 0.9), '#3d3d3a'); addCollCyl(px, pz, 0.12, gy, gy + 4); }
+      });
+      // carros abandonados na cidade
+      for (var ca = 0; ca < 8; ca++) { var cx2 = CC.x + (rng() < 0.5 ? -1 : 1) * 1.6 + (ca % 2 ? 0 : (rng() - 0.5) * 60), cz2 = CC.z + (ca % 2 ? (rng() - 0.5) * 60 : (rng() < 0.5 ? -1 : 1) * 1.6); if (ca % 2) cx2 = CC.x + (rng() < 0.5 ? -1.6 : 1.6); var cy = World.ground(cx2, cz2); var a2 = ca % 2 ? 0 : Math.PI / 2; props.addGeo(BOX, mat(cx2, cy + 0.6, cz2, a2, 1.8, 0.8, 3.8), '#5b5a57'); props.addGeo(BOX, mat(cx2, cy + 1.25, cz2 + 0.2, a2, 1.6, 0.6, 2), '#3c3b39'); addCollBox(cx2 - (a2 ? 1.9 : 0.9), cy, cz2 - (a2 ? 0.9 : 1.9), cx2 + (a2 ? 1.9 : 0.9), cy + 1.5, cz2 + (a2 ? 0.9 : 1.9), 2); }
+      // ---- Base Ferro: cerca, torres, alojamentos, hangar e heliponto ----
+      var BB = REGIONS[2], bw = 58, bd = 46, bx0 = BB.x - bw / 2, bz0 = BB.z - bd / 2;
+      function fence(ax, az, bx, bz, gapAt) {
+        var len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+        for (var t = 0; t <= len; t += 3) { var px = ax + ux * t, pz = az + uz * t, gy = World.ground(px, pz); if (gapAt !== undefined && Math.abs(t - gapAt) < 4) continue; props.addGeo(BOX, mat(px, gy + 1.1, pz, 0, 0.12, 2.2, 0.12), '#4b4d4a'); }
+        var segs = gapAt === undefined ? [[0, len]] : [[0, gapAt - 4], [gapAt + 4, len]];
+        segs.forEach(function (sg) { var l = sg[1] - sg[0]; if (l <= 0) return; var cxm = ax + ux * (sg[0] + l / 2), czm = az + uz * (sg[0] + l / 2), gy = World.ground(cxm, czm), ang = Math.atan2(-uz, ux);
+          [0.6, 1.3, 2.0].forEach(function (hh) { props.addGeo(BOX, mat(cxm, gy + hh, czm, ang, l, 0.04, 0.04), '#77796f'); });
+          var hx = Math.abs(ux) * l / 2 + 0.06, hz = Math.abs(uz) * l / 2 + 0.06; addCollBox(cxm - hx, gy, czm - hz, cxm + hx, gy + 2.2, czm + hz, 2); });
+      }
+      fence(bx0, bz0, bx0 + bw, bz0); fence(bx0, bz0 + bd, bx0 + bw, bz0 + bd); fence(bx0 + bw, bz0, bx0 + bw, bz0 + bd); fence(bx0, bz0, bx0, bz0 + bd, bd / 2);
+      [[bx0 + 2, bz0 + 2], [bx0 + bw - 2, bz0 + 2], [bx0 + 2, bz0 + bd - 2], [bx0 + bw - 2, bz0 + bd - 2]].forEach(function (T) {
+        var gy = World.ground(T[0], T[1]), ph = 5.2;
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (l) { props.addGeo(BOX, mat(T[0] + l[0] * 1.2, gy + ph / 2, T[1] + l[1] * 1.2, 0, 0.2, ph, 0.2), PAL.woodDark); addCollCyl(T[0] + l[0] * 1.2, T[1] + l[1] * 1.2, 0.12, gy, gy + ph); });
+        slab(T[0] - 1.6, T[1] - 1.6, T[0] + 1.6, T[1] + 1.6, gy + ph, PAL.wood, 0.2);
+        wall(T[0] - 1.6, T[1] - 1.6, T[0] + 1.6, T[1] - 1.6, gy + ph, 1.0, PAL.wood); wall(T[0] - 1.6, T[1] + 1.6, T[0] + 1.6, T[1] + 1.6, gy + ph, 1.0, PAL.wood); wall(T[0] + 1.6, T[1] - 1.6, T[0] + 1.6, T[1] + 1.6, gy + ph, 1.0, PAL.wood);
+        props.addGeo(new THREE.ConeGeometry(2.4, 1.2, 4), mat(T[0], gy + ph + 2.6, T[1], Math.PI / 4), PAL.roof[0]);
+        for (var st = 0; st < 13; st++) { var h = (st + 1) * 0.4, sx = T[0] - 1.6 - 0.6 - (12 - st) * 0.45; if (st === 12) h = ph; props.addGeo(BOX, mat(sx, gy + h - 0.1, T[1] + 0.9, 0, 0.45, 0.2, 0.9), PAL.woodDark); addCollBox(sx - 0.225, gy + h - 0.2, T[1] + 0.45, sx + 0.225, gy + h, T[1] + 1.35, 1); }
+        World.lootSpots.push([T[0], T[1], gy + ph + 0.05, 1]);
+      });
+      for (var bk = 0; bk < 3; bk++) building(BB.x - 14 + bk * 14, BB.z + 12, 10, 6, 1, '#8e8a6e', 0, false);
+      // hangar aberto
+      (function () { var hx0 = BB.x - 8, hz0 = BB.z - 18, gy = World.ground(BB.x, BB.z - 11); wall(hx0, hz0, hx0 + 18, hz0, gy, 7, '#7d7f78'); wall(hx0, hz0, hx0, hz0 + 13, gy, 7, '#7d7f78'); wall(hx0 + 18, hz0, hx0 + 18, hz0 + 13, gy, 7, '#7d7f78'); props.addGeo(BOX, mat(hx0 + 9, gy + 7.2, hz0 + 6.5, 0, 18.6, 0.4, 13.6), '#5f625c'); World.houses.push({ x0: hx0, z0: hz0, w: 18, d: 13 }); World.lootSpots.push([hx0 + 5, hz0 + 6], [hx0 + 13, hz0 + 7]); })();
+      (function () { var gy = World.ground(BB.x + 18, BB.z - 4); props.addGeo(new THREE.CylinderGeometry(5, 5, 0.12, 16), mat(BB.x + 18, gy + 0.06, BB.z - 4), '#5a5c58'); props.addGeo(BOX, mat(BB.x + 18, gy + 0.14, BB.z - 4, 0, 0.6, 0.05, 3.4), '#e9e3c8'); props.addGeo(BOX, mat(BB.x + 17, gy + 0.14, BB.z - 4, 0, 0.5, 0.05, 0.5), '#e9e3c8'); props.addGeo(BOX, mat(BB.x + 18.8, gy + 0.14, BB.z - 4, 0, 1.6, 0.05, 0.5), '#e9e3c8'); })();
+      for (var sb = 0; sb < 5; sb++) sandbagWall(BB.x - 20 + sb * 9, BB.z + 2, (sb % 2) * 0.6, 4 + rng() * 3);
+      // ---- Fábrica Rubra: galpão com passarela, chaminé, contêineres ----
+      var FF = REGIONS[3];
+      (function () {
+        var w = 30, d = 18, x0 = FF.x - w / 2, z0 = FF.z - d / 2, gy = World.ground(FF.x, FF.z) + 0.1, h = 8;
+        slab(x0, z0, x0 + w, z0 + d, gy + 0.02, '#6b665e', 0.1);
+        wall(x0, z0, x0 + w, z0, gy, h, '#9c4a36', true, true); wall(x0, z0 + d, x0 + w, z0 + d, gy, h, '#9c4a36', true, true); wall(x0, z0, x0, z0 + d, gy, h, '#8b4232', true, false); wall(x0 + w, z0, x0 + w, z0 + d, gy, h, '#8b4232', true, false);
+        for (var r = 0; r < 5; r++) props.addGeo(BOX, mat(x0 + 3 + r * 6, gy + h + 0.6, z0 + d / 2, 0, 5.6, 0.3, d + 0.8, 0, 0), r % 2 ? '#4f4a44' : '#5c5650');
+        slab(x0 + 0.2, z0 + d - 3, x0 + w - 0.2, z0 + d - 0.2, gy + 4, '#4a4d4f', 0.18); // passarela
+        for (var st = 0; st < 10; st++) { var hh = (st + 1) * 0.4, sx = x0 + 2 + st * 0.5; props.addGeo(BOX, mat(sx + 0.25, gy + hh / 2, z0 + d - 4.2, 0, 0.5, hh, 1.2), '#55585a'); addCollBox(sx, gy, z0 + d - 4.8, sx + 0.5, gy + hh, z0 + d - 3.6, 1); }
+        for (var m = 0; m < 4; m++) { var mx = x0 + 6 + m * 6; box(mx, gy, z0 + 6, 3, 1.6, 2, '#3f4245', 0, true, 2); box(mx, gy + 1.6, z0 + 6, 1.2, 0.8, 1.2, '#b5862f', 0, true, 2); }
+        World.houses.push({ x0: x0, z0: z0, w: w, d: d });
+        World.lootSpots.push([x0 + 4, z0 + 9, gy + 0.05], [x0 + 26, z0 + 4, gy + 0.05], [x0 + 10, z0 + d - 1.6, gy + 4.05, 1], [x0 + 22, z0 + d - 1.6, gy + 4.05, 1]);
+        var chx = x0 + w + 4, chz = z0 + 3, cgy = World.ground(chx, chz);
+        props.addGeo(new THREE.CylinderGeometry(1.1, 1.6, 24, 8), mat(chx, cgy + 12, chz), '#8e3e2e'); props.addGeo(new THREE.CylinderGeometry(1.25, 1.25, 1, 8), mat(chx, cgy + 23.4, chz), '#3c3c3a');
+        addCollCyl(chx, chz, 1.5, cgy, cgy + 24); World.smokes.push([chx, cgy + 25, chz]);
+      })();
+      function container(x, y, z, a, col) { props.addGeo(BOX, mat(x, y + 1.3, z, a, 2.4, 2.6, 6), col); for (var r = -2; r <= 2; r++) props.addGeo(BOX, mat(x + Math.cos(a) * 0 + (a ? r * 1.1 : 0), y + 1.3, z + (a ? 0 : r * 1.1), a, 2.46, 2.4, 0.08), '#00000033'.slice(0, 7)); var hx = a ? 3 : 1.2, hz = a ? 1.2 : 3; addCollBox(x - hx, y, z - hz, x + hx, y + 2.6, z + hz, 1); }
+      var CCOL = ['#b0483a', '#3d6e8f', '#c79a3a', '#4c7a4a', '#8a8a86'];
+      for (var cc = 0; cc < 9; cc++) { var cxp = FF.x - 18 + (cc % 3) * 3, czp = FF.z + 16 + Math.floor(cc / 3) * 0, gyc = World.ground(cxp, FF.z + 17); container(FF.x + 6 + (cc % 3) * 2.6, gyc + (cc >= 6 ? 2.6 : 0), FF.z + 17, 0, CCOL[cc % CCOL.length]); if (cc === 2) World.lootSpots.push([FF.x + 11.2, FF.z + 17, gyc + 5.25, 1]); }
+      for (var sh = 0; sh < 2; sh++) building(FF.x - 20 + sh * 0, FF.z - 16 + sh * 30, 8, 7, 1, '#9a8e78', 3, false);
+      // ---- Porto Azul: píer, armazém, contêineres e guindaste ----
+      var PP = REGIONS[4], lk = World.lake;
+      (function () {
+        var dx = lk.x - PP.x, dz = lk.z - PP.z, dl = Math.hypot(dx, dz), ux = dx / dl, uz = dz / dl;
+        for (var pr = 0; pr < 2; pr++) { // dois píeres entrando no lago
+          var sx = PP.x + ux * 8 + (pr ? -uz : uz) * 6, sz = PP.z + uz * 8 + (pr ? ux : -ux) * 6;
+          for (var t = 0; t < 14; t += 2) { var px = sx + ux * t, pz = sz + uz * t; props.addGeo(BOX, mat(px, WATER + 0.3, pz, Math.atan2(-uz, ux), 2.1, 0.2, 3.2), PAL.wood); addCollBox(px - 1.4, WATER - 0.2, pz - 1.4, px + 1.4, WATER + 0.4, pz + 1.4, 1); props.addGeo(new THREE.CylinderGeometry(0.15, 0.15, 2.4, 5), mat(px + uz * 1.5, WATER - 0.6, pz - ux * 1.5), PAL.woodDark); }
+          World.lootSpots.push([sx + ux * 12, sz + uz * 12, WATER + 0.45]);
+        }
+        building(PP.x - uz * 10 - ux * 6, PP.z + ux * 10 - uz * 6, 14, 9, 2, '#8a9aa3', 0, false);
+        for (var c4 = 0; c4 < 6; c4++) { var qx = PP.x + uz * (6 + (c4 % 3) * 2.6) - ux * 4, qz = PP.z - ux * (6 + (c4 % 3) * 2.6) - uz * 4, gy = World.ground(qx, qz); container(qx, gy + (c4 >= 3 ? 2.6 : 0), qz, 0, CCOL[(c4 + 2) % CCOL.length]); }
+        var gx = PP.x + ux * 5, gz = PP.z + uz * 5, gy2 = World.ground(gx, gz); // guindaste
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (l) { props.addGeo(BOX, mat(gx + l[0] * 1.3, gy2 + 6, gz + l[1] * 1.3, 0, 0.3, 12, 0.3), '#c79a3a'); addCollCyl(gx + l[0] * 1.3, gz + l[1] * 1.3, 0.2, gy2, gy2 + 12); });
+        props.addGeo(BOX, mat(gx + ux * 6, gy2 + 12.3, gz + uz * 6, Math.atan2(-uz, ux), 16, 0.6, 0.8), '#c79a3a');
+        props.addGeo(BOX, mat(gx + ux * 11, gy2 + 9, gz + uz * 11, 0, 0.05, 6, 0.05), '#333'); props.addGeo(BOX, mat(gx + ux * 11, gy2 + 5.8, gz + uz * 11, 0, 1.4, 0.5, 1.4), '#444');
+      })();
+      // ---- pontes sobre o rio ----
+      World.bridges.forEach(function (bxp) {
+        var rz = riverZ(bxp), za = rz - 12, zb = rz + 12, ya = World.ground(bxp, za), yb = World.ground(bxp, zb), top = Math.max(ya, yb, WATER + 1.2);
+        for (var t = 0; t < 24; t += 2) { var pz = za + t + 1, yy = top; props.addGeo(BOX, mat(bxp, yy - 0.2, pz, 0, 6, 0.4, 2.05), '#7d6a4e'); addCollBox(bxp - 3, yy - 0.4, pz - 1.03, bxp + 3, yy, pz + 1.03, 1); }
+        [-3, 3].forEach(function (sx) { props.addGeo(BOX, mat(bxp + sx, top + 0.5, rz, 0, 0.2, 1.0, 24), '#5a4a36'); addCollBox(bxp + sx - 0.1, top, za, bxp + sx + 0.1, top + 1, zb, 2); });
+        for (var pl2 = -8; pl2 <= 8; pl2 += 8) props.addGeo(BOX, mat(bxp, (top + WATER - 1) / 2, rz + pl2, 0, 1, top - WATER + 1.4, 1), '#6b6256');
+        // rampas de terra até a ponte
+        [za - 3, zb + 3].forEach(function (rz2) { var gy = World.ground(bxp, rz2); if (top - gy > 0.3) for (var s2 = 0; s2 < 6; s2++) { var hh = (top - gy) * (s2 + 1) / 6, zz = rz2 + (rz2 < rz ? s2 * 0.5 - 2.5 : 2.5 - s2 * 0.5); addCollBox(bxp - 3, gy, zz - 0.25, bxp + 3, gy + hh, zz + 0.25, 1); props.addGeo(BOX, mat(bxp, gy + hh / 2, zz, 0, 6, hh, 0.5), '#8a7556'); } });
+      });
+      // ---- Túneis do Vale: corredores cobertos dentro do morro, com loot melhor ----
+      World.tunnels.forEach(function (T) {
+        var h = T.top - T.floor, cut = 3.5;
+        if (T.horiz) {
+          wall(T.x0, T.z0, T.x1, T.z0, T.floor, h, PAL.concrete); wall(T.x0, T.z1, T.x1, T.z1, T.floor, h, PAL.concrete);
+          slab(T.x0 + cut, T.z0 - 0.4, T.x1 - cut, T.z1 + 0.4, T.top + 0.25, PAL.concreteDark, 0.5);
+        } else {
+          wall(T.x0, T.z0, T.x0, T.z1, T.floor, h, PAL.concrete); wall(T.x1, T.z0, T.x1, T.z1, T.floor, h, PAL.concrete);
+          slab(T.x0 - 0.4, T.z0 + cut, T.x1 + 0.4, T.z1 - cut, T.top + 0.25, PAL.concreteDark, 0.5);
+        }
+        var mg = T.floor; for (var q0 = 0; q0 <= 10; q0++) mg = Math.min(mg, World.ground(lerp(T.x0, T.x1, T.horiz ? q0 / 10 : 0.5), lerp(T.z0, T.z1, T.horiz ? 0.5 : q0 / 10)));
+        slab(T.x0, T.z0, T.x1, T.z1, T.floor + 0.02, '#5d5a52', T.floor - mg + 0.4);
+        for (var lq = 1; lq < 4; lq++) { var lx = lerp(T.x0, T.x1, T.horiz ? lq / 4 : 0.5), lz = lerp(T.z0, T.z1, T.horiz ? 0.5 : lq / 4); props.addGeo(BOX, mat(lx, T.top - 0.08, lz, 0, 0.5, 0.1, 0.5), '#ffe7a0'); }
+        for (var q = 0; q < 4; q++) { var f = 0.2 + q * 0.2; World.lootSpots.push([lerp(T.x0 + 1, T.x1 - 1, T.horiz ? f : 0.5), lerp(T.z0 + 1, T.z1 - 1, T.horiz ? 0.5 : f), T.floor + 0.05, 1]); }
+        crate(lerp(T.x0, T.x1, 0.5) + 0.8, T.floor, lerp(T.z0, T.z1, 0.5) + 0.8, 1, 0);
+        World.houses.push({ x0: T.x0, z0: T.z0, w: T.x1 - T.x0, d: T.z1 - T.z0, tunnel: 1 });
+      });
+      // ---- árvores pelo mapa todo (mais densas na Mata Funda) e pedras grandes ----
+      function freeSpot(x, z) {
+        for (var i = 0; i < REGIONS.length; i++) { var R = REGIONS[i]; if (R.flat && Math.hypot(x - R.x, z - R.z) < R.r + 4) return false; }
+        for (var k = 0; k < World.roads.length; k++) if (segDist(x, z, World.roads[k]) < 4) return false;
+        if (Math.abs(z - riverZ(x)) < 9 || Math.hypot(x - lk.x, z - lk.z) < lk.r + 4) return false;
+        for (var t2 = 0; t2 < World.tunnels.length; t2++) { var T = World.tunnels[t2]; if (x > T.x0 - 12 && x < T.x1 + 12 && z > T.z0 - 12 && z < T.z1 + 12) return false; }
+        return World.ground(x, z) > WATER + 0.6;
+      }
+      function tree(x, z) {
+        var y = World.ground(x, z), tall = 0.8 + rng() * 0.7;
+        if (rng() < 0.62) {
+          trees.addGeo(new THREE.CylinderGeometry(0.16, 0.24, 1.4 * tall, 5), mat(x, y + 0.7 * tall, z), PAL.trunk);
+          for (var l = 0; l < 3; l++) { var r = (1.7 - l * 0.45) * tall, hh2 = 1.9 * tall; trees.addGeo(new THREE.ConeGeometry(r, hh2, 7), mat(x, y + (1.3 + l * 1.05) * tall + hh2 / 2, z, rng() * 6), PAL.pine[Math.floor(rng() * 3)], 0.18, rng); }
+        } else {
+          trees.addGeo(new THREE.CylinderGeometry(0.18, 0.26, 2.2 * tall, 5), mat(x, y + 1.1 * tall, z), PAL.trunk);
+          var cr2 = 1.5 * tall;
+          trees.addGeo(new THREE.IcosahedronGeometry(cr2, 0), mat(x, y + 2.6 * tall + cr2 * 0.4, z, rng() * 6, 1, 0.85, 1), PAL.leaf[Math.floor(rng() * 4)], 0.35, rng);
+          trees.addGeo(new THREE.IcosahedronGeometry(cr2 * 0.7, 0), mat(x + 0.7 * tall, y + 2.2 * tall + cr2 * 0.3, z + 0.3, rng() * 6), PAL.leaf[Math.floor(rng() * 4)], 0.25, rng);
+        }
+        addCollCyl(x, z, 0.32, y - 1, y + 4 * tall);
+      }
+      var MF = REGIONS[6], placed = 0, guard = 0;
+      while (placed < 90 && guard++ < 3000) { var a = rng() * 6.28, r = Math.sqrt(rng()) * MF.r, x = MF.x + Math.cos(a) * r, z = MF.z + Math.sin(a) * r; if (!freeSpot(x, z)) continue; tree(x, z); placed++; }
+      placed = 0; guard = 0;
+      var nb = function (x, z) { return (Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.06 - 0.7) + Math.sin(x * 0.023 - z * 0.031) + 2) / 4; };
+      while (placed < 330 && guard++ < 9000) { var x3 = 8 + rng() * (SIZE - 16), z3 = 8 + rng() * (SIZE - 16); if (nb(x3, z3) < 0.5 && rng() < 0.8) continue; if (!freeSpot(x3, z3)) continue; if (Math.hypot(x3 - VX, z3 - VZ) < 28) continue; tree(x3, z3); placed++; }
+      for (var rk = 0; rk < 70; rk++) { var rx = 10 + rng() * (SIZE - 20), rz = 10 + rng() * (SIZE - 20); if (!freeSpot(rx, rz)) continue; var rs = 0.8 + rng() * 2.4, ryy = World.ground(rx, rz); props.addGeo(new THREE.DodecahedronGeometry(rs, 0), mat(rx, ryy + rs * 0.35, rz, rng() * 6, 1, 0.75, 1), PAL.rock[Math.floor(rng() * 3)], 0.12, rng); addCollCyl(rx, rz, rs * 0.8, ryy - 1, ryy + rs * 1.1); }
+    }
+    // pontos de nascimento do time
+    World.spawns = [[40, 40], [216, 40], [40, 216], [216, 216]];
+    buildNewWorld(rng);
+    // mais pontos de itens pelo campo
+    for (var ls = 0; ls < 70; ls++) { var lx = 20 + rng() * 216, lz = 20 + rng() * 216; if (World.ground(lx, lz) > WATER + 0.4) World.lootSpots.push([lx, lz]); }
+  }
+  World.isRoad = function (x, z) { var i = clamp(Math.round(x / STEP), 0, N - 1), j = clamp(Math.round(z / STEP), 0, N - 1); return !!World.road[i + j * N]; };
+  World.Builder = Builder; World.mat = mat; World.BOX = BOX; World.hexRgb = hexRgb;
+  World.propsGeometry = function () { return props.geometries(); };
+  World.treesGeometry = function () { return trees.geometries(); };
+
+  // ---------------- grade espacial (só testa as caixas perto) ----------------
+  var CELL = 8, GN = SIZE / CELL, gridB = [], gridC = [], stamp = 1;
+  function buildIndex() {
+    gridB = []; gridC = []; for (var i = 0; i < GN * GN; i++) { gridB.push([]); gridC.push([]); }
+    World.boxes.forEach(function (b) { b.st = 0; cellsOf(b.x0 - 0.5, b.z0 - 0.5, b.x1 + 0.5, b.z1 + 0.5, function (k) { gridB[k].push(b); }); });
+    World.cyls.forEach(function (c) { c.st = 0; cellsOf(c.x - c.r - 0.5, c.z - c.r - 0.5, c.x + c.r + 0.5, c.z + c.r + 0.5, function (k) { gridC[k].push(c); }); });
+  }
+  function cellsOf(x0, z0, x1, z1, fn) {
+    var i0 = clamp(Math.floor(x0 / CELL), 0, GN - 1), i1 = clamp(Math.floor(x1 / CELL), 0, GN - 1), j0 = clamp(Math.floor(z0 / CELL), 0, GN - 1), j1 = clamp(Math.floor(z1 / CELL), 0, GN - 1);
+    for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) fn(i + j * GN);
+  }
+  function boxesAt(x, z) { var i = clamp(Math.floor(x / CELL), 0, GN - 1), j = clamp(Math.floor(z / CELL), 0, GN - 1); return gridB.length ? gridB[i + j * GN] : World.boxes; }
+  function cylsAt(x, z) { var i = clamp(Math.floor(x / CELL), 0, GN - 1), j = clamp(Math.floor(z / CELL), 0, GN - 1); return gridC.length ? gridC[i + j * GN] : World.cyls; }
+  function alongRay(ox, oz, dx, dz, max, fnB, fnC) {
+    if (!gridB.length) { World.boxes.forEach(fnB); World.cyls.forEach(fnC); return; }
+    stamp++; var step = CELL * 0.5, hl = Math.hypot(dx, dz), n = Math.ceil(max * Math.max(hl, 0.0001) / step) + 1;
+    for (var s = 0; s <= n; s++) {
+      var t = Math.min(max, s * step / Math.max(hl, 0.0001)), x = ox + dx * t, z = oz + dz * t;
+      if (x < -CELL || z < -CELL || x > SIZE + CELL || z > SIZE + CELL) break;
+      var ci = clamp(Math.floor(x / CELL), 0, GN - 1), cj = clamp(Math.floor(z / CELL), 0, GN - 1);
+      for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
+        var ii = ci + a, jj = cj + b; if (ii < 0 || jj < 0 || ii >= GN || jj >= GN) continue;
+        var k = ii + jj * GN;
+        var L = gridB[k]; for (var q = 0; q < L.length; q++) if (L[q].st !== stamp) { L[q].st = stamp; fnB(L[q]); }
+        var C = gridC[k]; for (var w = 0; w < C.length; w++) if (C[w].st !== stamp) { C[w].st = stamp; fnC(C[w]); }
+      }
+      if (t >= max) break;
+    }
+  }
+  // ---------------- colisão ----------------
+  var PR = 0.32;
+  // chão "pisável" sob o ator: terreno ou topo de caixa baixa
+  World.floorAt = function (x, z, y) {
+    var g = World.ground(x, z), bx = boxesAt(x, z);
+    for (var i = 0; i < bx.length; i++) {
+      var b = bx[i];
+      if (x + PR * 0.6 < b.x0 || x - PR * 0.6 > b.x1 || z + PR * 0.6 < b.z0 || z - PR * 0.6 > b.z1) continue;
+      if (b.y1 <= y + 0.6 && b.y1 > g) g = b.y1;
+    }
+    return g;
+  };
+  World.collide = function (a, h) {
+    var bx = boxesAt(a.x, a.z), cy = cylsAt(a.x, a.z), feet = a.y + 0.55, head = a.y + h;
+    for (var it = 0; it < 2; it++) {
+      for (var i = 0; i < bx.length; i++) {
+        var b = bx[i];
+        if (b.y1 <= feet || b.y0 >= head) continue;
+        if (a.x + PR < b.x0 || a.x - PR > b.x1 || a.z + PR < b.z0 || a.z - PR > b.z1) continue;
+        var cx = clamp(a.x, b.x0, b.x1), cz = clamp(a.z, b.z0, b.z1);
+        var dx = a.x - cx, dz = a.z - cz, d2 = dx * dx + dz * dz;
+        if (d2 > PR * PR) continue;
+        if (d2 < 1e-8) { // centro dentro: empurra pelo lado mais perto
+          var l = a.x - b.x0, r = b.x1 - a.x, f = a.z - b.z0, k = b.z1 - a.z, m = Math.min(l, r, f, k);
+          if (m === l) a.x = b.x0 - PR; else if (m === r) a.x = b.x1 + PR; else if (m === f) a.z = b.z0 - PR; else a.z = b.z1 + PR;
+        } else { var d = Math.sqrt(d2), push = PR - d; a.x += dx / d * push; a.z += dz / d * push; }
+        a.blocked = true;
+      }
+      for (var j = 0; j < cy.length; j++) {
+        var c = cy[j];
+        if (c.y1 <= feet || c.y0 >= head) continue;
+        var ex = a.x - c.x, ez = a.z - c.z, rr = c.r + PR, e2 = ex * ex + ez * ez;
+        if (e2 >= rr * rr) continue;
+        var e = Math.sqrt(e2) || 0.001; a.x = c.x + ex / e * rr; a.z = c.z + ez / e * rr; a.blocked = true;
+      }
+    }
+    a.x = clamp(a.x, 3, SIZE - 3); a.z = clamp(a.z, 3, SIZE - 3);
+  };
+  World.move = function (a, dx, dz, dt, h) {
+    h = h || 1.75; a.blocked = false;
+    var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));
+    for (var s = 0; s < steps; s++) { a.x += dx / steps; a.z += dz / steps; World.collide(a, h); }
+    var fl = World.floorAt(a.x, a.z, a.y);
+    a.vy -= 24 * dt; if (a.vy < -30) a.vy = -30;
+    a.y += a.vy * dt;
+    if (a.y <= fl) {
+      if (fl - a.y > 0.05 && a.ground) a.step = Math.min(0.6, (a.step || 0) + (fl - a.y));
+      a.y = fl; a.vy = 0; a.ground = true;
+    } else a.ground = a.y - fl < 0.05;
+    // água rasa: deixa mais lento
+    a.wet = World.ground(a.x, a.z) < WATER - 0.2;
+    return a.blocked;
+  };
+
+  // ---------------- raios ----------------
+  World.ray = function (ox, oy, oz, dx, dy, dz, max) {
+    var best = max;
+    // terreno: passos de 0.7m e refinamento
+    var st = 0.7, t = 0.2, prev = 0.2;
+    while (t < best) {
+      var x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
+      if (x < 0 || z < 0 || x > SIZE || z > SIZE) break;
+      if (y < World.ground(x, z)) {
+        var lo = prev, hi = t;
+        for (var k = 0; k < 6; k++) { var m = (lo + hi) / 2; if (oy + dy * m < World.ground(ox + dx * m, oz + dz * m)) hi = m; else lo = m; }
+        best = hi; break;
+      }
+      prev = t; t += st;
+    }
+    alongRay(ox, oz, dx, dz, best, function (b) {
+      var vx = b.cx - ox, vy = b.cy - oy, vz = b.cz - oz, tc = vx * dx + vy * dy + vz * dz;
+      if (tc < -b.r || tc > best + b.r) return;
+      if (vx * vx + vy * vy + vz * vz - tc * tc > b.r * b.r) return;
+      var tb = World.rayBox(ox, oy, oz, dx, dy, dz, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
+      if (tb >= 0 && tb < best) best = tb;
+    }, function (c) {
+      var wx = c.x - ox, wz = c.z - oz, a = dx * dx + dz * dz;
+      if (a < 1e-6) return;
+      var tcl = (wx * dx + wz * dz) / a;
+      if (tcl < -c.r || tcl > best + c.r) return;
+      var px = ox + dx * tcl - c.x, pz = oz + dz * tcl - c.z, d2 = px * px + pz * pz;
+      if (d2 > c.r * c.r) return;
+      var tin = tcl - Math.sqrt((c.r * c.r - d2) / a);
+      if (tin < 0 || tin > best) return;
+      var hy = oy + dy * tin;
+      if (hy >= c.y0 && hy <= c.y1) best = tin;
+    });
+    return { t: best, hit: best < max };
+  };
+  World.rayBox = function (ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
+    var tmin = -1e9, tmax = 1e9, o = [ox, oy, oz], d = [dx, dy, dz], a = [x0, y0, z0], b = [x1, y1, z1];
+    for (var i = 0; i < 3; i++) {
+      if (Math.abs(d[i]) < 1e-9) { if (o[i] < a[i] || o[i] > b[i]) return -1; continue; }
+      var t1 = (a[i] - o[i]) / d[i], t2 = (b[i] - o[i]) / d[i];
+      if (t1 > t2) { var tt = t1; t1 = t2; t2 = tt; }
+      if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return -1;
+    }
+    return tmax < 0 ? -1 : Math.max(0, tmin);
+  };
+  World.los = function (ax, ay, az, bx, by, bz) {
+    var dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 0.01) return true;
+    return !World.ray(ax, ay, az, dx / d, dy / d, dz / d, d - 0.1).hit;
+  };
+  World.openSpot = function (rng, avoid, minD) {
+    for (var i = 0; i < 400; i++) {
+      var x = 22 + rng() * (SIZE - 44), z = 22 + rng() * (SIZE - 44);
+      var y = World.ground(x, z);
+      if (y < WATER + 0.4 || y > 12) continue;
+      if (avoid && avoid(x, z) < minD) continue;
+      var a = { x: x, y: y, z: z };
+      World.collide(a, 1.8);
+      if (Math.hypot(a.x - x, a.z - z) > 0.01) continue;
+      return { x: x, y: World.floorAt(x, z, y + 0.2), z: z };
+    }
+    return { x: CX, y: World.ground(CX, CZ), z: CZ };
+  };
+})();

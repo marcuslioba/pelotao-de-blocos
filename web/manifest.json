@@ -1,0 +1,14 @@
+{
+  "version": "2026.12.29-1",
+  "server": 2,
+  "files": {
+    "audio.js": "1668c6ba8aa5a391e4ceddc8c212e8c20cfd8728b952d1f7520f9719ff155c5e",
+    "common.js": "8801db181221d35a86b530bae7f0f295136db25f4eeeeb1c70a9a772e31ab02b",
+    "game.js": "c819e3e7576b0edbb635cdadd52312b656d1de3de01cdb22d287d960c44ab3fd",
+    "index.html": "7a5ac020c7990c9ad0bdeef5aee0889c04df0d894e8b021c94285bca67891287",
+    "pad.js": "d43c9ec151b5e4dcc0e5cb90b4b51fcd9657c10a6be422deb1ed92d05af4661f",
+    "qrcode.min.js": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
+    "three.min.js": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
+    "world.js": "2ce0b44379c7330c9a3576478ff8c8e7f91f2b08fd0fba5da13482e64a1741f3"
+  }
+}

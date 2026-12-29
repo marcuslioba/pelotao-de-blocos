@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pelotão de Blocos</title>
+<meta name="claude:search" content="Jogo de tiro em primeira pessoa low-poly de guerra para jogar no navegador, em battle royale cooperativo contra soldados bots. Na TV, até quatro jogadores dividem a tela e usam o celular como controle lendo um QR code; em rede, cada um joga na própria tela do computador, tablet ou celular entrando com um código de sala. Tem salto de avião com paraquedas, baús, suprimento aéreo, coletes e armas.">
+<style>
+:root{color-scheme:dark;--sand:#efe3c4;--ink:#f6f2e6;--dim:#c4bea8;--fire:#ff7a1a;--olive:#2f3d22}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0b0f08;color:var(--ink);font:17px/1.4 "Barlow Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+h1,h2,.stencil{font-family:"Black Ops One",Impact,"Arial Black",sans-serif;font-weight:400;letter-spacing:.02em}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offset:3px}
+[hidden]{display:none!important}
+#game{position:fixed;inset:0}
+#gl,#hud{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{pointer-events:none}
+
+/* telas por cima da cena */
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,3vh) max(16px,4vw);background:linear-gradient(90deg,rgba(11,15,8,.9) 0,rgba(11,15,8,.72) 50%,rgba(11,15,8,.12) 100%);overflow:auto}
+.panel{width:min(1400px,100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:4vw;align-items:center}
+.brand h1{font-size:clamp(38px,6.2vw,104px);line-height:.95;margin:0 0 .25em;color:var(--sand);text-shadow:0 .06em 0 #000}
+.brand h1 span{color:var(--fire)}
+.brand p{font-size:clamp(17px,1.6vw,28px);margin:0 0 1em;max-width:32em}
+.choices{display:grid;gap:14px;max-width:640px}
+.choice{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;text-align:left;background:#00000070;border:3px solid #ffffff2a;padding:16px 18px;min-height:64px}
+.choice b{font-family:"Black Ops One",Impact,sans-serif;font-weight:400;font-size:clamp(20px,1.8vw,30px);color:var(--sand)}
+.choice small{grid-column:2;font-size:clamp(15px,1.15vw,20px);color:var(--dim)}
+.choice i{grid-row:span 2;width:46px;height:46px;border-radius:8px;background:var(--fire);display:grid;place-items:center;font-style:normal;font-family:"Black Ops One",Impact,sans-serif;color:#1a1209;font-size:22px}
+.choice:hover,.choice:focus{border-color:var(--fire);background:#000a}
+.field{display:grid;gap:6px;margin:0 0 14px;max-width:420px}
+.field label{color:var(--dim);font-size:16px}
+.field input{font:inherit;font-size:20px;padding:10px 12px;border:3px solid #ffffff40;background:#0008;color:var(--ink);min-height:48px}
+.big{background:var(--fire);color:#1a1209;border:0;padding:12px 28px;font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(19px,1.6vw,26px);box-shadow:0 5px 0 #000a;min-height:52px}
+.big.alt{background:#d9d2b8}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw;margin:1.4vw 0}
+.slot{border:3px solid #ffffff22;background:#00000055;padding:.7vw .8vw;min-height:4.6vw}
+.slot b{display:block;font-family:"Black Ops One",Impact,sans-serif;font-weight:400;font-size:clamp(14px,1.25vw,22px)}
+.slot small{display:block;font-size:clamp(13px,1.05vw,19px);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.on{background:#000a;border-color:currentColor}
+.hint{font-size:clamp(15px,1.2vw,21px);color:var(--dim);margin:.3em 0}
+.hint kbd{font:inherit;color:var(--ink);background:#ffffff1c;padding:0 .35em;border-radius:3px}
+.join{justify-self:center;text-align:center;background:var(--sand);color:#1b1f14;padding:1.4vw;box-shadow:.5vw .5vw 0 #000;max-width:100%}
+.join canvas{display:block;width:min(24vw,40vh);height:min(24vw,40vh);image-rendering:pixelated;margin:0 auto}
+.join .code{font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(30px,3.6vw,64px);letter-spacing:.14em;margin:.15em 0 0;line-height:1}
+.join .lbl{font-size:clamp(14px,1.2vw,22px);font-weight:700;margin:.4em 0 0}
+.join .url{font-size:clamp(13px,.95vw,17px);max-width:24vw;margin:.4em auto 0}
+.net{font-weight:700}.net.ok{color:#8be37f}.net.bad{color:#ff9a6a}
+.result{text-align:center;max-width:1100px;width:100%}
+.result h1{font-size:clamp(36px,6vw,100px);margin:0;color:var(--sand)}
+.result h1.win{color:#9fe36f}.result h1.lose{color:#ff8a5a}
+.result table{margin:2vw auto;border-collapse:collapse;font-size:clamp(17px,1.7vw,30px)}
+.result td,.result th{padding:.3em 1em;border-bottom:2px solid #ffffff22;text-align:left}
+.result th{color:var(--dim);font-weight:500}
+#toast{position:absolute;left:50%;top:9%;transform:translateX(-50%);background:#000c;padding:.4em 1em;font-size:clamp(16px,1.6vw,28px);border-left:6px solid var(--fire);max-width:90vw;text-align:center;pointer-events:none}
+#err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:#0b0f08;text-align:center;z-index:20}
+#err h2{color:var(--sand);font-size:28px;margin:0 0 10px}
+#qbar{position:absolute;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));display:flex;gap:6px;z-index:7}
+#qbar[hidden]{display:none}
+.qroom{width:auto;padding:0 10px;gap:6px;font-size:15px}.qroom b{font-family:"Black Ops One",Impact,sans-serif;letter-spacing:2px;color:#ffd37a}
+#invite{position:absolute;inset:0;z-index:12;background:#0b0f08cc;display:flex;align-items:center;justify-content:center}
+#invite[hidden]{display:none}
+#invite .ibox{background:#141a0f;border:2px solid #ffffff30;border-radius:12px;padding:18px 22px;max-width:min(92vw,460px);text-align:center}
+#invite h2{margin:0 0 6px;color:var(--sand)}
+#iqr{width:min(46vmin,220px);height:auto;image-rendering:pixelated;background:#fff;padding:6px;border-radius:6px}
+.icode{font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(34px,7vmin,54px);letter-spacing:8px;margin:6px 0;color:#ffd37a}
+.iurl{font-size:12px;opacity:.7;word-break:break-all;margin:0 0 8px}
+.qi{width:38px;height:38px;padding:0;border-radius:8px;background:#0008;border:1px solid #ffffff40;color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;opacity:.85}
+.qi:hover,.qi:focus{opacity:1;border-color:#ffd37a}
+#set{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0f08ee;z-index:12;padding:20px;text-align:center}
+#set h2{margin:0;color:var(--sand)}
+.setline{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:18px}
+.setline input[type=range]{width:min(240px,60vw)}
+.qbtn{background:#ffffff18;border:2px solid #ffffff30;padding:8px 14px;min-height:44px}
+.qbtn.sel,.bsz.sel{border-color:var(--fire);background:#ff7a1a33}
+@media(max-width:900px){
+  .panel{grid-template-columns:minmax(0,1fr);gap:18px}
+  .screen{align-items:flex-start;background:rgba(11,15,8,.84)}
+  .join{padding:14px}.join canvas{width:min(46vw,34vh);height:min(46vw,34vh)}.join .url{max-width:80vw}
+  .slots{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.slot{min-height:0;padding:8px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .screen{padding:10px 18px}
+  .brand h1{font-size:34px;margin:0 0 6px}.brand p{font-size:16px;margin:0 0 8px}
+  .panel{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+  .choice{padding:10px 12px;min-height:52px}.choice i{width:36px;height:36px;font-size:18px}
+  .join canvas{width:34vh;height:34vh}.slots{grid-template-columns:repeat(4,minmax(0,1fr));margin:6px 0}
+  .hint{font-size:14px}.field{margin:0 0 8px}
+}
+
+/* controles de toque (no jogo e no celular-controle) */
+.ctl{position:absolute;inset:0;touch-action:none;z-index:3;-webkit-user-select:none;user-select:none}
+.ctl .cz{position:absolute;bottom:0}
+.ctl .cl{left:0;width:45%}.ctl .cr{right:0;width:55%}
+.ctl.lefty .cl{left:auto;right:0}.ctl.lefty .cr{right:auto;left:0}
+.stick{position:absolute;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:3px solid #ffffff66;background:#00000026;pointer-events:none}
+.knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#f2ead6dd;box-shadow:0 3px 0 #0008}
+.chint{position:absolute;bottom:22px;left:22px;font-size:15px;color:#ffffffaa;text-shadow:0 1px 2px #000;pointer-events:none}
+.cr .chint{left:auto;right:calc(var(--f) + var(--u) + 40px)}
+.ctl.lefty .cl .chint{left:auto;right:22px}.ctl.lefty .cr .chint{right:auto;left:calc(var(--f) + var(--u) + 40px)}
+.ctl{--k:1;--f:calc(clamp(84px,21vmin,132px) * var(--k));--u:calc(clamp(50px,12vmin,74px) * var(--k));--g:12px;--fs:calc(clamp(11px,2.3vmin,14px) * var(--k));--sr:max(22px,env(safe-area-inset-right));--sl:max(22px,env(safe-area-inset-left));--sb:max(20px,env(safe-area-inset-bottom));--rr:calc(var(--f) / 2 + var(--g) + var(--u) / 2)}
+.ctl.sz-s{--k:.82}.ctl.sz-l{--k:1.22}
+.ctl .btns{position:absolute;inset:0;pointer-events:none}
+.ctl.lefty .btns{transform:scaleX(-1)}
+.ctl.lefty .btns .pb>span{display:inline-block;transform:scaleX(-1)}
+.pb{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid #ffffffcc;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;font-family:"Black Ops One",Impact,sans-serif;color:#fff;text-shadow:0 1px 2px #000;box-shadow:0 3px 0 #0008;touch-action:none;padding:4px;width:var(--u);height:var(--u);font-size:var(--fs);background:#1b1f14a6}
+.pb.on{transform:translateY(2px);box-shadow:0 1px 0 #0008;background:#ffffff40}
+.bf{right:var(--sr);bottom:var(--sb);width:var(--f);height:var(--f);background:#e8620fcc;border-color:#ffd2a8;font-size:calc(var(--fs) * 1.45)}
+.bf.on{background:#ff8a3a}
+.bj{right:calc(var(--sr) + var(--f) / 2 + var(--rr) - var(--u) / 2);bottom:calc(var(--sb) + var(--f) / 2 - var(--u) / 2)}
+.bc{right:calc(var(--sr) + var(--f) / 2 + var(--rr) * .707 - var(--u) / 2);bottom:calc(var(--sb) + var(--f) / 2 + var(--rr) * .707 - var(--u) / 2);width:calc(var(--u) * .86);height:calc(var(--u) * .86)}
+.bm{right:calc(var(--sr) + var(--f) / 2 - var(--u) / 2);bottom:calc(var(--sb) + var(--f) / 2 + var(--rr) - var(--u) / 2);border-color:#9fd0ff}
+.bm.on{background:#2f7fd0e6;transform:none;box-shadow:0 0 0 4px #9fd0ff88}
+.bi{right:calc(var(--sr) + var(--f) + var(--u) + 3 * var(--g));bottom:calc(var(--sb) + var(--f) + var(--g));width:auto;height:calc(var(--u) * .9);min-width:calc(var(--u) * 2);border-radius:999px;padding:0 18px;background:#2f8a3ae6;border-color:#c8f5b8;font-size:calc(var(--fs) * 1.25);white-space:nowrap;animation:pulse 1.4s ease-in-out infinite}
+.ctl.lefty .bi{right:auto;left:calc(var(--sl) + var(--f) + var(--u) + 3 * var(--g))}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #8be37f55,0 3px 0 #0008}}
+.ctop{position:absolute;right:var(--sr);display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.ctop .pb{position:relative;pointer-events:auto}
+.bw{width:auto;min-width:120px;height:48px;border-radius:12px;flex-direction:column;align-items:flex-end;padding:3px 12px;background:#1b1f14b3;font-family:inherit}
+.bw small{font-size:12px;color:#e9dfc4;font-family:system-ui,sans-serif}.bw small:after{content:"  ⇄";color:#ffd37a}
+.bw b{font-size:20px;font-family:"Black Ops One",Impact,sans-serif;letter-spacing:.5px}
+.bw.low b{color:#ff8a6a}
+.bx{width:48px;height:48px;border-radius:12px;font-size:26px;font-family:system-ui,sans-serif}
+.bx.open{background:#ffffff40}
+.tray{position:absolute;top:56px;right:0;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.tray .pb{position:relative;width:132px;height:46px;border-radius:12px;font-size:15px;font-family:system-ui,sans-serif;font-weight:700}
+.tray .bg{border-color:#c9e59a}.tray .bk{border-color:#f0c48e}.tray .pb.off{opacity:.45}
+.ctl.air .bf,.ctl.air .bm,.ctl.air .bc,.ctl.air .ctop,.ctl.air .bi{display:none}
+.ctl.drive .bf,.ctl.drive .bm,.ctl.drive .bc,.ctl.drive .bj,.ctl.drive .bx,.ctl.drive .tray{display:none}
+.ctl.ride .bj,.ctl.ride .bc{display:none}
+
+#sndon{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;background:#000c;border:2px solid #ffd37a;color:#fff;border-radius:12px;padding:12px 20px;font-size:18px}
+.diff{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:.4em 0}
+.diff button{background:#ffffff14;border:3px solid #ffffff30;padding:6px 14px;min-height:44px;font-size:clamp(15px,1.2vw,20px)}
+.diff button.sel{border-color:var(--fire);background:#ff7a1a33}
+#prog{position:absolute;inset:0;z-index:13;background:#0b0f08f2;overflow:auto;padding:max(16px,3vh) max(16px,4vw)}
+#prog h2{margin:0;color:var(--sand);font-size:clamp(26px,3vw,44px)}
+#prog .xpbar{height:14px;background:#ffffff1a;max-width:560px;margin:8px 0 18px}#prog .xpbar i{display:block;height:100%;background:var(--fire);width:0}
+#prog .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px 40px;max-width:1200px}
+#prog h3{margin:0 0 6px;color:var(--fire);font-weight:700}
+#prog ul{margin:0;padding:0;list-style:none}#prog li{padding:5px 0;border-bottom:1px solid #ffffff18;color:#ffffff70}#prog li.on{color:var(--ink)}
+
+/* celular como controle da TV */
+#pad{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 110%,#3b4c27 0,#1a2311 55%,#0d1209 100%)}
+#pad .bar{position:absolute;left:0;right:0;top:0;height:52px;display:flex;align-items:center;gap:12px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#0008;font-size:17px;z-index:4}
+#pad .chip{width:18px;height:18px;border-radius:3px;flex:none;background:#777}
+#pad .who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:24vw}
+#pad .bars{flex:1;display:grid;gap:4px;max-width:240px}
+#pad .bars i{display:block;height:9px;background:#ffffff22;position:relative;overflow:hidden}
+#pad .bars i u{position:absolute;inset:0 auto 0 0;background:#6ad25a;width:100%}
+#pad .bars i.ar u{background:#4aa8ff;width:0}
+#pad .ammo{font-family:"Black Ops One",Impact,sans-serif;font-size:19px;white-space:nowrap}
+#pad .st{font-size:15px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gear{margin-left:auto;background:#ffffff14;border:0;width:44px;height:40px;border-radius:6px;font-size:22px;line-height:1}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:#0d1209f2;z-index:8;overflow:auto}
+.over h2{margin:0;font-size:28px;color:var(--sand)}
+.over p{margin:0;max-width:34em;font-size:18px}
+.over input{font:inherit;font-size:20px;padding:10px 12px;width:min(320px,80vw);border:3px solid #ffffff40;background:#0006;color:var(--ink);text-align:center;min-height:48px}
+.over label{font-size:16px;color:var(--dim)}
+.rot{display:none}
+@media (orientation:portrait) and (max-width:700px){.rot.on{display:flex;z-index:15}}
+</style>
+</head>
+<body>
+
+<div id="game" hidden>
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+  <div id="touch" hidden data-x="1"></div>
+  <div id="qbar" hidden data-ui="1"><button class="qi" id="qset" title="Ajustes" aria-label="Ajustes" data-ui="1">⚙</button><button class="qi" id="qsnd" title="Som" aria-label="Som" data-ui="1">🔊</button><button class="qi qfull" id="qfull" title="Tela cheia (F)" aria-label="Tela cheia" data-ui="1">⛶</button><button class="qi qroom" id="qroom" title="Convidar para a sala" aria-label="Convidar" data-ui="1">👥 <b id="qcode">----</b></button></div>
+  <div id="invite" hidden data-ui="1"><div class="ibox"><h2>Chame mais gente</h2><p id="ihint">Aponte a câmera do celular para o código ou digite o código da sala.</p><canvas id="iqr" width="33" height="33"></canvas><p class="icode" id="icode">----</p><p class="iurl" id="iurl"></p><div class="row" style="justify-content:center"><button class="big alt" id="icopy">Copiar link</button><button class="big" id="iclose">Voltar ao jogo</button></div><p class="hint">Quem entrar agora cai junto do time na próxima chance.</p></div></div><button id="sndon" hidden data-ui="1">🔇 Toque aqui para ligar o som</button>
+
+  <div id="menu" class="screen">
+    <button class="qi qfull" id="mfull" title="Tela cheia (F)" aria-label="Tela cheia" style="position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:3">⛶</button>
+    <div class="panel">
+      <div class="brand">
+        <h1>Pelotão <span>de</span> Blocos</h1>
+        <p>Battle royale em equipe: até quatro no mesmo time, saltando do avião num vale em guerra. Peguem armas e coletes, abram baús, corram da área que fecha e derrubem todos os bots.</p>
+        <div class="choices" id="menuMain">
+          <button class="choice" id="mtv"><i>TV</i><b>TV com celulares</b><small>A tela da TV se divide e cada celular vira um controle.</small></button>
+          <button class="choice" id="mdev"><i>⇄</i><b>Cada um no seu aparelho</b><small>Computador, tablet ou celular, todos na mesma partida.</small></button>
+          <button class="choice" id="mprog"><i>★</i><b>Meu progresso</b><small>Nível, habilidades liberadas e evolução de cada arma.</small></button>
+        </div>
+        <div id="menuDev" hidden>
+          <div class="field"><label for="hname">Seu nome no jogo</label><input id="hname" maxlength="12" autocomplete="off" placeholder="Jogador"></div>
+          <div class="choices">
+            <button class="choice" id="mhost"><i>+</i><b>Criar sala</b><small>Você recebe um código para os amigos entrarem.</small></button>
+            <button class="choice" id="mjoin"><i>→</i><b>Entrar numa sala</b><small>Digite o código que apareceu para quem criou.</small></button>
+            <button class="big alt" id="mback" style="justify-self:start">Voltar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="joinDev" class="screen" hidden>
+    <div class="panel">
+      <div class="brand">
+        <h1>Entrar <span>na</span> sala</h1>
+        <div class="field"><label for="jname">Seu nome no jogo</label><input id="jname" maxlength="12" autocomplete="off" placeholder="Jogador"></div>
+        <div class="field"><label for="jcode">Código da sala (4 letras)</label><input id="jcode" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div>
+        <div class="row"><button class="big" id="jgo">Entrar</button><button class="big alt" id="jback">Voltar</button></div>
+        <p class="hint" id="jmsg">No computador: teclado e mouse. No celular ou tablet: controles de toque na tela.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="lobby" class="screen" hidden>
+    <div class="panel">
+      <div class="brand">
+        <h1>Pelotão <span>de</span> Blocos</h1>
+        <p id="lmode" class="stencil" style="color:var(--fire)">TV com celulares</p>
+        <div class="slots" id="slots"></div>
+        <p class="hint" id="lhint1"></p>
+        <p class="hint" id="lhint2">Sem celular: <kbd>OK</kbd> do controle remoto entra no jogo, setas andam e viram, <kbd>OK</kbd> atira.</p>
+        <div class="diff" id="diffrow"><span class="hint" style="margin:0">Dificuldade dos bots:</span><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div>
+        <p class="hint">Conexão: <span id="net" class="net">ligando…</span> <span id="lstatus"></span></p>
+        <div class="row"><button class="big" id="lstart" hidden>Começar</button><button class="big alt" id="lleave">Voltar</button></div>
+      </div>
+      <div class="join" id="qrbox">
+        <canvas id="qr" width="41" height="41"></canvas>
+        <p class="lbl">Código da sala</p>
+        <p class="code" id="code">----</p>
+        <p class="url" id="url"></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="end" class="screen" hidden style="background:rgba(11,15,8,.86)">
+    <div class="result">
+      <h1 id="endt">Vitória</h1>
+      <p id="ends" style="font-size:clamp(18px,1.8vw,32px)"></p>
+      <table><thead><tr><th>Jogador</th><th>Bots abatidos</th><th>Situação</th></tr></thead><tbody id="endb"></tbody></table>
+      <p class="hint" id="endhint"></p>
+      <div class="row" style="justify-content:center"><button class="big" id="endgo">Jogar de novo</button><button class="big alt" id="endleave">Sair da sala</button></div>
+    </div>
+  </div>
+
+  <div id="set" hidden data-ui="1">
+    <h2>Ajustes</h2>
+    <div class="setline"><span>Gráficos:</span><button class="qbtn gp" data-g="auto">Automático</button><button class="qbtn gp" data-g="baixo">Baixo</button><button class="qbtn gp" data-g="medio">Médio</button><button class="qbtn gp" data-g="alto">Alto</button><button class="qbtn gp" data-g="ultra">Ultra</button></div>
+    <div class="setline"><label><input type="checkbox" id="gaa"> Antisserrilhado</label><label><input type="checkbox" id="gfx"> Efeitos de cor e vinheta</label><label>Sombras <select id="gsh"><option value="0">Desligadas</option><option value="1">Simples</option><option value="2">Completas</option></select></label></div>
+    <div class="setline"><label for="gres">Resolução</label><input type="range" id="gres" min="50" max="100" step="5" value="100"><label for="gdist">Distância de visão</label><input type="range" id="gdist" min="80" max="220" step="5" value="140"></div>
+    <div class="setline"><label for="sens">Velocidade da mira</label><input type="range" id="sens" min="2" max="20" step="1" value="8"></div>
+    <div class="setline"><label><input type="checkbox" id="inv"> Inverter mira para cima e para baixo</label></div>
+    <div class="setline tonly"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
+    <div class="setline"><label for="svol">Volume</label><input type="range" id="svol" min="0" max="100" step="5" value="80"></div>
+    <div class="setline"><label for="svstep">Passos</label><input type="range" id="svstep" min="0" max="100" step="5" value="35"><label for="svmus">Música</label><input type="range" id="svmus" min="0" max="100" step="5" value="80"><label for="svfx">Tiros e efeitos</label><input type="range" id="svfx" min="0" max="100" step="5" value="100"></div>
+    <div class="setline"><label><input type="checkbox" id="smus" checked> Música</label><label><input type="checkbox" id="sfps" checked> Mostrar FPS</label></div>
+    <div class="row" style="justify-content:center"><button class="big alt" id="sfull">Tela cheia</button><button class="big alt" id="sleave" hidden>Sair da partida</button><button class="big" id="sclose">Voltar ao jogo</button></div>
+  </div>
+
+  <div id="prog" hidden data-ui="1">
+    <h2 id="pglv">Nível 1</h2>
+    <p id="pgxp" class="hint"></p>
+    <div class="xpbar"><i id="pgbar"></i></div>
+    <div class="cols">
+      <div><h3>Habilidades</h3><ul id="pgsk"></ul></div>
+      <div><h3>Evolução das armas</h3><p class="hint" style="margin:0 0 6px">Nível 1: 5 abates · 2: laser (+ golpe mais forte nas brancas) · 3: pente maior · 4: pintura dourada</p><ul id="pgw"></ul></div>
+    </div>
+    <p class="hint">O progresso fica salvo neste aparelho.</p>
+    <button class="big" id="pgclose">Voltar</button>
+  </div>
+  <div id="toast" hidden></div>
+  <div class="over rot" id="rotg"><h2>Vire o aparelho de lado</h2><p>O jogo funciona com a tela deitada.</p></div>
+  <div id="err" hidden><div><h2>Não deu para abrir o jogo aqui</h2><p id="errm"></p></div></div>
+</div>
+
+<div id="pad" hidden>
+  <div class="bar">
+    <span class="chip" id="pchip"></span>
+    <span class="who" id="pwho">Jogador</span>
+    <span class="bars"><i class="hp"><u id="php"></u></i><i class="ar"><u id="par"></u></i></span>
+    <span class="ammo" id="pammo">--</span>
+    <span class="st" id="pst">conectando…</span>
+    <button class="gear" id="pgear" aria-label="Ajustes" data-ui="1">⚙</button>
+  </div>
+  <div id="pctl" style="position:absolute;inset:52px 0 0 0"></div>
+  <div class="over" id="pjoin" data-ui="1">
+    <h2>Pelotão de Blocos</h2>
+    <p id="pjmsg">Seu celular vai ser o controle da TV. Escolha um nome e entre.</p>
+    <label for="pname">Seu nome no jogo</label>
+    <input id="pname" maxlength="12" autocomplete="off" placeholder="Jogador">
+    <div id="pcodebox" hidden><label for="pcode">Código que aparece na TV</label><br><input id="pcode" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div>
+    <button class="big" id="pgo">Entrar</button>
+  </div>
+  <div class="over" id="plobby" hidden data-ui="1">
+    <h2 id="plt">Você entrou</h2>
+    <p id="plm">Quando todos entrarem, aperte Começar.</p>
+    <div class="row" style="justify-content:center"><button class="big" id="pstart">Começar</button></div>
+  </div>
+  <div class="over" id="pset" hidden data-ui="1">
+    <h2>Ajustes do controle</h2>
+    <div class="setline"><label for="psens">Velocidade da mira</label><input type="range" id="psens" min="2" max="20" step="1" value="8"></div>
+    <div class="setline"><label><input type="checkbox" id="pinv"> Inverter mira para cima e para baixo</label></div>
+    <div class="setline"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
+    <div class="row" style="justify-content:center"><button class="big alt" id="pfull">Tela cheia</button><button class="big alt" id="pleave">Sair</button><button class="big" id="pclose">Voltar ao jogo</button></div>
+  </div>
+  <div class="over rot" id="rotp"><h2>Vire o celular de lado</h2><p>O controle funciona com o celular deitado.</p></div>
+</div>
+
+<script src="qrcode.min.js"></script>
+<script>window.__PDB_LOCAL = true;</script>
+<script src="common.js"></script>
+<script src="pad.js"></script>
+<script>
+(function () {
+  if (window.PDB.isPad()) return;
+  document.getElementById('game').hidden = false;
+  function load(src, ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.body.appendChild(s); }
+  load('three.min.js', function () {
+    load('world.js', function () { load('audio.js', function () { load('game.js'); }); });
+  }, function () {
+    document.getElementById('err').hidden = false;
+    document.getElementById('errm').textContent = 'Não consegui carregar o motor 3D. Feche e abra o programa do jogo de novo.';
+  });
+})();
+</script>
+</body>
+</html>
