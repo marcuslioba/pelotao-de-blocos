@@ -289,7 +289,7 @@ func handleMsg(c *client, b []byte) {
 		T string          `json:"t"`
 		P json.RawMessage `json:"p"`
 	}
-	if json.Unmarshal(b, &m) != nil || m.T != "p" || len(m.P) > 16384 {
+	if json.Unmarshal(b, &m) != nil || m.T != "p" || len(m.P) > 65536 {
 		return
 	}
 	mu.Lock()
@@ -303,7 +303,7 @@ func handleMsg(c *client, b []byte) {
 }
 
 // ---------- atualização automática pelo GitHub ----------
-const serverVersion = 4
+const serverVersion = 5
 const repoRaw = "https://raw.githubusercontent.com/marcuslioba/pelotao-de-blocos/main/"
 const zipURL = "https://github.com/marcuslioba/pelotao-de-blocos/raw/main/casa/PelotaoDeBlocos-casa.zip"
 
@@ -461,6 +461,10 @@ func main() {
 		urlMu.RUnlock()
 		w.Write([]byte(b))
 	})
+	mux.HandleFunc("/https", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		fmt.Fprintf(w, "%d", httpsPort)
+	})
 	mux.HandleFunc("/ips", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
@@ -543,6 +547,10 @@ func main() {
 	}
 	if len(ips) == 0 {
 		host = ""
+	}
+	serveTLS(mux, ips)
+	if httpsPort > 0 && len(ips) > 0 {
+		fmt.Printf("  Microfone no celular (aceite o aviso de segurança uma vez):\n      https://%s:%d/\n\n", ips[0], httpsPort)
 	}
 	go watchNetwork(port, host)
 	if err := http.Serve(ln, mux); err != nil {

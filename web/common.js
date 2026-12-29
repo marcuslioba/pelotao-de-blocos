@@ -139,7 +139,7 @@
   P.Controls = function (root, opts) {
     opts = opts || {};
     var self = this;
-    var st = this.st = { mx: 0, my: 0, yaw: 0, pit: 0, f: 0, s: 0, j: 0, r: 0, i: 0, ih: 0, w: 0, a: 0, n: 0, c: 0, sp: 0, mm: 0, gt: 0, dr: 0, pg: 0 };
+    var st = this.st = { mx: 0, my: 0, yaw: 0, pit: 0, f: 0, s: 0, j: 0, r: 0, i: 0, ih: 0, w: 0, wb: 0, a: 0, n: 0, c: 0, sp: 0, mm: 0, gt: 0, dr: 0, pg: 0 };
     this.sens = P.num(P.store.get('pdb-sens'), 2, 20, 8);
     this.inv = P.store.get('pdb-inv') === '1';
     var onChange = opts.onChange || function () { };
@@ -190,7 +190,7 @@
     var idle = { x: 0, y: 0 };
     function place(el, cx, cy, w, h, W, H) { el.style.right = Math.round(W - cx - w / 2) + 'px'; el.style.bottom = Math.round(H - cy - h / 2) + 'px'; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; el.style.left = 'auto'; el.style.top = 'auto'; }
     var EDITABLE = ['fire', 'jump', 'crouch', 'aim', 'grab', 'top', 'stick'];
-    function editable() { return EDITABLE.filter(function (n) { return !(n === 'fire' && self.tapFire); }); }
+    function editable() { return EDITABLE.filter(function (n) { return !((n === 'fire' || n === 'aim') && self.tapFire); }); }
     function layKey() { return 'pdb-lay-' + (root.clientWidth >= root.clientHeight ? 'l' : 'p'); }
     function getLay() { try { return JSON.parse(P.store.get(layKey()) || '{}') || {}; } catch (e) { return {}; } }
     self.tapFire = P.store.get('pdb-tapfire') !== '0';
@@ -298,6 +298,18 @@
     this.layout();
     ['resize', 'orientationchange'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(self.layout, 60); }); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(self.layout, 60); });
+    // dois dedos no lado direito deslizando juntos: para cima troca para a próxima arma, para baixo volta
+    var tapT = 0;
+    function twoCheck(id) {
+      var ids = Object.keys(ptr).filter(function (k) { return ptr[k].role === 'rfire'; });
+      if (ids.length === 2 && Date.now() - Math.min(ptr[ids[0]].t0, ptr[ids[1]].t0) < 350) ids.forEach(function (k) { var q = ptr[k]; q.two = true; q.ty = 0; q.done = false; clearTimeout(q.tm); clearTimeout(q.tg); });
+    }
+    function swipe() {
+      var ids = Object.keys(ptr).filter(function (k) { return ptr[k].two; }); if (ids.length < 2 || ptr[ids[0]].done) return;
+      var a = ptr[ids[0]].ty, b = ptr[ids[1]].ty;
+      if (a < -45 && b < -45) { st.w++; vib(20); ids.forEach(function (k) { ptr[k].done = true; }); onChange(st); }
+      else if (a > 45 && b > 45) { st.wb++; vib(20); ids.forEach(function (k) { ptr[k].done = true; }); onChange(st); }
+    }
     root.addEventListener('pointerdown', function (e) {
       if (opts.onTouch) opts.onTouch();
       if (self.editing) { if (!(editBar && editBar.contains(e.target))) editDown(e); return; }
@@ -314,11 +326,17 @@
       if (p.role !== 'more' && !tray.hidden && !(p.role === 'gren' || p.role === 'melee' || p.role === 'reload') && (p.role === 'move' || p.role === 'aim')) { }
       if (p.role === 'move') { stick.classList.remove('idle'); stick.style.left = (p.cx - rect.left) + 'px'; stick.style.top = (p.cy - rect.top) + 'px'; knob.style.transform = ''; }
       else if (p.role === 'fire') { st.f = 1; st.s++; btn.fire.classList.add('on'); if (opts.vibrate !== false) vib(12); }
-      else if (p.role === 'rfire') { p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.tm = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look) { p.firing = true; st.f = 1; st.s++; onChange(st); } }, 140); }
+      else if (p.role === 'rfire') {
+        p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.gren = false;
+        // segurar parado 2 segundos: joga granada (vibra ao começar a contar e ao lançar)
+        p.tm = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { vib(15); st.ga = 1; onChange(st); } }, 600);
+        p.tg = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { p.gren = true; st.n++; st.ga = 0; vib([30, 40, 60]); onChange(st); } }, 2000);
+        twoCheck(e.pointerId);
+      }
       else if (p.role === 'jump') { st.j++; btn.jump.classList.add('on'); }
       else if (p.role === 'reload') { st.r++; btn.reload.classList.add('on'); showTray(false); }
       else if (p.role === 'grab') { st.i++; st.ih = 1; btn.grab.classList.add('on'); vib(10); }
-      else if (p.role === 'swap') { st.w++; btn.swap.classList.add('on'); vib(8); }
+      else if (p.role === 'swap') { btn.swap.classList.add('on'); p.tl = setTimeout(function () { if (ptr[e.pointerId] === p) { p.long = true; showTray(tray.hidden); vib(20); } }, 600); }
       else if (p.role === 'aim2') { st.a = st.a ? 0 : 1; btn.aim.classList.toggle('on', !!st.a); }
       else if (p.role === 'gren') { st.n++; btn.gren.classList.add('on'); vib(20); showTray(false); }
       else if (p.role === 'crouch') { st.c++; btn.crouch.classList.add('on'); }
@@ -340,8 +358,11 @@
         st.mx = Math.round(ox / R * 100) / 100; st.my = Math.round(-oy / R * 100) / 100;
         st.sp = Math.hypot(ox, oy) > R * 0.93 && -oy > R * 0.5 ? 1 : 0;
       } else if (p.role === 'aim' || p.role === 'fire' || p.role === 'rfire') {
-        if (p.role === 'rfire') { p.dist += Math.abs(dx) + Math.abs(dy); if (!p.firing && p.dist > 14) p.look = true; }
-        var k = self.sens * 0.0007;
+        if (p.role === 'rfire') {
+          p.dist += Math.abs(dx) + Math.abs(dy); if (!p.firing && !st.ga && p.dist > 14) { p.look = true; clearTimeout(p.tm); clearTimeout(p.tg); }
+          if (p.two) { p.ty = (p.ty || 0) + dy; swipe(); return; } // dois dedos: troca de arma, não mexe a câmera
+        }
+        var k = self.sens * 0.0007 * (st.a ? 0.45 : 1); // na mira gira mais devagar
         st.yaw = Math.round((st.yaw + dx * k) * 10000) / 10000;
         st.pit = Math.round((st.pit + (self.inv ? dy : -dy) * k) * 10000) / 10000;
       } else return;
@@ -352,13 +373,18 @@
       delete ptr[e.pointerId];
       if (p.role === 'move') { stick.classList.add('idle'); stick.style.left = idle.x + 'px'; stick.style.top = idle.y + 'px'; knob.style.transform = ''; st.mx = 0; st.my = 0; st.sp = 0; }
       else if (p.role === 'rfire') {
-        clearTimeout(p.tm);
-        if (!p.firing && !p.look && Date.now() - p.t0 < 400) { st.s++; vib(10); } // toque rápido: um tiro
+        clearTimeout(p.tm); clearTimeout(p.tg); st.ga = 0;
+        if (!p.firing && !p.look && !p.gren && !p.two && Date.now() - p.t0 < 350) {
+          // toque rápido: um tiro; dois toques rápidos: entra ou sai da mira (sem tiro perdido)
+          if (tapT) { clearTimeout(tapT); tapT = 0; st.a = st.a ? 0 : 1; btn.aim.classList.toggle('on', !!st.a); vib(st.a ? [20, 30, 20] : 25); }
+          else tapT = setTimeout(function () { tapT = 0; st.s++; vib(10); onChange(st); }, 230);
+        }
         var any = false; for (var k2 in ptr) if (ptr[k2].role === 'fire' || (ptr[k2].role === 'rfire' && ptr[k2].firing)) any = true;
         if (!any) st.f = 0;
       }
       else if (p.role === 'fire') { var still = false; for (var k in ptr) if (ptr[k].role === 'fire') still = true; if (!still) { st.f = 0; btn.fire.classList.remove('on'); } }
       else if (p.role === 'grab') { st.ih = 0; btn.grab.classList.remove('on'); }
+      else if (p.role === 'swap') { clearTimeout(p.tl); btn.swap.classList.remove('on'); if (!p.long) { st.w++; vib(8); } }
       else if (p.role === 'aim2' || p.role === 'more') { }
       else if (btn[p.role]) btn[p.role].classList.remove('on');
       onChange(st);

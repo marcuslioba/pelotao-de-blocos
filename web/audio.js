@@ -157,6 +157,25 @@
     if (src && dist > 12) { var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; try { src.gain.disconnect(); src.gain.connect(f); f.connect(vox); } catch (e) { } }
     return true;
   };
+  // vozes ao vivo: pedacinho de fala que veio do celular (mu-law 8 kHz em base64), tocado com cara de rádio
+  A.decodeClip = function (b64) {
+    if (!ctx) return null;
+    try {
+      var bin = atob(b64), n = Math.min(bin.length, 8000 * 3); if (n < 800) return null;
+      var b = ctx.createBuffer(1, n, 8000), d = b.getChannelData(0);
+      for (var i = 0; i < n; i++) { var c = bin.charCodeAt(i), sg = c & 0x80 ? -1 : 1, m = (c & 0x7f) / 127; d[i] = sg * (Math.pow(256, m) - 1) / 255; }
+      return b;
+    } catch (e) { return null; }
+  };
+  A.playClip = function (b, rate) {
+    if (!A.ready() || !b) return;
+    var s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1;
+    var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 280;
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    var g = ctx.createGain(); g.gain.value = 1.1;
+    s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(vox || sfx); s.start(now() + 0.05);
+    osc('square', 1600, 1600, 0.05, 0.05, vox || sfx, now()); osc('square', 1300, 1300, 0.05, 0.05, vox || sfx, now() + 0.07 + b.duration / (rate || 1)); // bipe de rádio
+  };
   A.dry = function () { if (A.ready()) osc('square', 1800, 1400, 0.03, 0.08); };
   A.reload = function (kind) {
     if (!A.ready()) return;

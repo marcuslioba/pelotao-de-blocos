@@ -56,7 +56,55 @@
   Array.prototype.forEach.call(document.querySelectorAll('#pset .tapfire'), function (c) { c.checked = ctl.tapFire; c.addEventListener('change', function () { ctl.setTapFire(c.checked); }); });
   Array.prototype.forEach.call(document.querySelectorAll('#pset .autofire'), function (c) { c.checked = P.store.get('pdb-autofire') !== '0'; c.addEventListener('change', function () { P.store.set('pdb-autofire', c.checked ? '1' : '0'); dirty = true; }); });
   Array.prototype.forEach.call(document.querySelectorAll('#pset .bedit'), function (b) { b.addEventListener('click', function () { $('pset').hidden = true; ctl.edit(true); }); });
-  var st = ctl.st;
+  var st = ctl.st; window.__padSt = st;
+  // ---- vozes ao vivo: escuta o microfone e manda pedacinhos de fala para a TV repetir (só na memória) ----
+  var mic = window.__padMic = { on: false, ctx: null, stream: null, rec: null, quiet: 0, seq: 0, out: null, outT: 0, last: 0 };
+  var tvState = '';
+  function micMsg(t) { if ($('pmicmsg')) $('pmicmsg').textContent = t; }
+  function micStop() {
+    mic.on = false; mic.rec = null; dirty = true;
+    try { if (mic.stream) mic.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+    try { if (mic.ctx) mic.ctx.close(); } catch (e) { }
+    mic.stream = null; mic.ctx = null; if ($('pmicdot')) $('pmicdot').hidden = true;
+  }
+  function micStart() {
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      var hp = 0; try { var xr = new XMLHttpRequest(); xr.open('GET', '/https', false); xr.send(); hp = +xr.responseText || 0; } catch (e) { }
+      if (hp) { micMsg('O celular só libera o microfone no endereço seguro. Abrindo… Se aparecer um aviso, toque em Mostrar detalhes e depois em Visitar site.'); setTimeout(function () { location.href = 'https://' + location.hostname + ':' + hp + '/#controle' + (code ? '-' + code.toLowerCase() : ''); }, 1800); }
+      else micMsg('Este aparelho não libera o microfone neste endereço.');
+      Array.prototype.forEach.call(document.querySelectorAll('#pset .vmic'), function (c) { c.checked = false; });
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
+      mic.stream = stream; mic.on = true; dirty = true; micMsg('Microfone ligado. Nada é gravado em arquivo: a TV guarda só durante a partida.');
+      if ($('pmicdot')) $('pmicdot').hidden = false;
+      var AC = window.AudioContext || window.webkitAudioContext; mic.ctx = new AC();
+      var src = mic.ctx.createMediaStreamSource(stream), proc = mic.ctx.createScriptProcessor(2048, 1, 1), sr = mic.ctx.sampleRate;
+      proc.onaudioprocess = function (ev) {
+        if (!mic.on || tvState !== 'play') { mic.rec = null; return; }
+        var d = ev.inputBuffer.getChannelData(0), sum = 0; for (var i = 0; i < d.length; i++) sum += d[i] * d[i];
+        var rms = Math.sqrt(sum / d.length), dur = d.length / sr;
+        if (!mic.rec) { if (rms > 0.03 && Date.now() - mic.last > 5000) mic.rec = { parts: [new Float32Array(d)], t: dur, quiet: 0 }; return; }
+        mic.rec.parts.push(new Float32Array(d)); mic.rec.t += dur; mic.rec.quiet = rms < 0.015 ? mic.rec.quiet + dur : 0;
+        if (mic.rec.quiet > 0.45 || mic.rec.t > 2.4) { var r = mic.rec; mic.rec = null; if (r.t > 0.6) sendClip(r.parts, sr); }
+      };
+      src.connect(proc); proc.connect(mic.ctx.destination);
+    }).catch(function () { micMsg('O microfone não foi liberado. Confira a permissão do navegador.'); Array.prototype.forEach.call(document.querySelectorAll('#pset .vmic'), function (c) { c.checked = false; }); });
+  }
+  function sendClip(parts, sr) {
+    var n = 0; parts.forEach(function (a) { n += a.length; });
+    var ratio = sr / 8000, outN = Math.floor(n / ratio), bytes = new Uint8Array(outN), all = new Float32Array(n), o = 0;
+    parts.forEach(function (a) { all.set(a, o); o += a.length; });
+    var peak = 0.001; for (var i = 0; i < n; i++) peak = Math.max(peak, Math.abs(all[i]));
+    for (var j = 0; j < outN; j++) {
+      var a0 = Math.floor(j * ratio), a1 = Math.min(n, Math.floor((j + 1) * ratio)), acc = 0; for (var k2 = a0; k2 < a1; k2++) acc += all[k2];
+      var x = Math.max(-1, Math.min(1, acc / Math.max(1, a1 - a0) / peak * 0.9)), sg = x < 0 ? 0x80 : 0; x = Math.abs(x);
+      var m = Math.log(1 + 255 * x) / Math.log(256); bytes[j] = sg | Math.min(127, Math.round(m * 127)); // mu-law simples
+    }
+    var bin = ''; for (var b = 0; b < bytes.length; b++) bin += String.fromCharCode(bytes[b]);
+    mic.out = { s: ++mic.seq, d: btoa(bin) }; mic.outT = Date.now(); mic.last = Date.now(); dirty = true;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#pset .vmic'), function (c) { c.addEventListener('change', function () { if (c.checked) micStart(); else { micStop(); micMsg(''); } }); });
   if ($('pleave')) $('pleave').addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search + '#controle'); } catch (e) { } location.reload(); });
   if ($('pchange')) $('pchange').addEventListener('click', function () { try { if (room) room.leave(); } catch (e) { } room = null; joined = false; $('plobby').hidden = true; $('pjoin').hidden = false; $('pgo').disabled = false; $('pjmsg').textContent = 'Digite o código que aparece na TV agora, ou leia o QR Code.'; $('pcode').focus(); });
   $('psens').value = ctl.sens; $('pinv').checked = ctl.inv;
@@ -67,7 +115,8 @@
     if (!room || !joined) return;
     if (!dirty && now - lastSend < 2000) return;
     dirty = false; lastSend = now;
-    var pr = { pad: code, id: myId, n: name, af: P.store.get('pdb-autofire') === '0' ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, dr: st.dr, pg: st.pg, g: gCount, t: Math.round(now) };
+    var pr = { pad: code, id: myId, n: name, af: P.store.get('pdb-autofire') === '0' ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, wb: st.wb, ga: st.ga ? 1 : 0, mic: mic.on ? 1 : 0, dr: st.dr, pg: st.pg, g: gCount, t: Math.round(now) };
+    if (mic.out && Date.now() - mic.outT < 1500) pr.vc = mic.out; else pr.vc = null;
     try { room.presence(pr).catch(function () { }); } catch (e) { }
   }
   var gCount = 0;
@@ -111,12 +160,11 @@
       if (now - joinedAt > 3000 && now - lastSeenTv > 3000) {
         $('plobby').hidden = false; $('plt').textContent = 'Procurando a TV…';
         $('plm').textContent = 'Não achei a TV com o código ' + code + '. Confira o código que aparece na TV' + (P.LOCAL ? ' e se o programa do jogo está aberto no PC.' : '.');
-        if ($('pchange')) $('pchange').hidden = false;
         $('pstart').hidden = true; $('pst').textContent = 'sem TV';
       }
       return;
     }
-    lastSeenTv = now; if ($('pchange')) $('pchange').hidden = true;
+    lastSeenTv = now; tvState = tv.st;
     var me = null, list = Array.isArray(tv.pl) ? tv.pl : [];
     for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === myId) me = list[j];
     var slot = me ? P.num(me.sl, 0, 3, 0) : -1;

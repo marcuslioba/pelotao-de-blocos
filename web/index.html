@@ -131,7 +131,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .bw small{font-size:12px;color:#e9dfc4;font-family:system-ui,sans-serif}.bw small:after{content:"  ⇄";color:#ffd37a}
 .bw b{font-size:20px;font-family:"Black Ops One",Impact,sans-serif;letter-spacing:.5px}
 .bw.low b{color:#ff8a6a}
-.bx{width:48px;height:48px;border-radius:12px;font-size:26px;font-family:system-ui,sans-serif}
+.bx{display:none!important}
 .bx.open{background:#ffffff40}
 .tray{position:absolute;top:56px;right:0;display:grid;grid-template-columns:repeat(2,132px);gap:8px;pointer-events:auto}
 .tray[hidden]{display:none}
@@ -141,7 +141,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .ctl.air .bf,.ctl.air .bm,.ctl.air .bc,.ctl.air .ctop,.ctl.air .bi{display:none}
 .ctl.drive .bf,.ctl.drive .bm,.ctl.drive .bc,.ctl.drive .bj,.ctl.drive .bx,.ctl.drive .tray{display:none}
 .ctl.ride .bj,.ctl.ride .bc{display:none}
-.ctl.tapfire .bf{display:none}
+.ctl.tapfire .bf,.ctl.tapfire .bm{display:none}
 .ctl.editing .pb,.ctl.editing .stick{outline:2px dashed #ffffff99;outline-offset:2px}
 .ctl.editing .esel{outline:3px solid #ffcf4a!important}
 .ctl.editing .stick{opacity:.9}
@@ -286,7 +286,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
   </div>
   <div id="toast" hidden></div>
   <div class="over rot" id="rotg"><h2>Vire o aparelho de lado</h2><p>O jogo funciona com a tela deitada.</p></div>
-  <div id="err" hidden><div><h2>Não deu para abrir o jogo aqui</h2><p id="errm"></p></div></div>
+  <div id="err" hidden><div><h2>Não deu para abrir o jogo aqui</h2><p id="errm"></p><button class="big" id="errback" onclick="try{history.replaceState(null,'',location.pathname+'#menu')}catch(e){};location.reload()">Voltar ao menu</button></div></div>
 </div>
 
 <div id="pad" hidden>
@@ -306,20 +306,24 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <input id="pname" maxlength="12" autocomplete="off" placeholder="Jogador">
     <div id="pcodebox" hidden><label for="pcode">Código que aparece na TV</label><br><input id="pcode" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div>
     <div class="row" style="justify-content:center"><button class="big" id="pgo">Entrar</button><button class="big alt" id="pscan">Ler QR Code da TV</button></div>
-    <p class="hint" style="margin-top:14px"><button class="qbtn" id="pmenu">Jogar neste aparelho (sem TV)</button></p>
+    <p class="hint" style="margin-top:14px"><button class="big alt" id="pmenu">Voltar ao menu</button></p>
     <input type="file" id="pqrfile" accept="image/*" capture="environment" hidden>
     <p class="hint" id="pios" hidden style="max-width:30em;font-size:15px">Dica para iPhone e iPad: no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Abrindo pelo ícone, o controle ocupa a tela inteira, sem a barra do navegador.</p>
   </div>
   <div class="over" id="plobby" hidden data-ui="1">
     <h2 id="plt">Você entrou</h2>
     <p id="plm">Quando todos entrarem, aperte Começar.</p>
-    <div class="row" style="justify-content:center"><button class="big" id="pstart">Começar</button><button class="big alt" id="pchange" hidden>Trocar código</button></div>
+    <p class="hint" id="pgest" style="font-size:15px;max-width:34em">Sem olhar para o celular: <b>esquerda</b> anda · <b>direita</b> toque atira e arraste mira · <b>segure 2 segundos</b> parado: granada · <b>dois dedos</b> para cima ou para baixo: troca a arma · segure a arma no topo: mais ações</p>
+    <div class="row" style="justify-content:center"><button class="big" id="pstart">Começar</button><button class="big alt" id="pchange">Voltar</button></div>
   </div>
+  <div id="pmicdot" hidden style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:20;background:#c0261c;color:#fff;border-radius:12px;padding:2px 10px;font-size:13px;pointer-events:none">● microfone</div>
   <div class="over" id="pset" hidden data-ui="1">
     <h2>Ajustes do controle</h2>
     <div class="setline"><label for="psens">Velocidade da mira</label><input type="range" id="psens" min="2" max="20" step="1" value="8"></div>
     <div class="setline"><label><input type="checkbox" id="pinv"> Inverter mira para cima e para baixo</label></div>
     <div class="setline"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
+    <div class="setline"><label><input type="checkbox" class="vmic"> Vozes ao vivo: a TV repete pedaços do que você fala</label></div>
+    <p class="hint" id="pmicmsg" style="font-size:14px;max-width:34em"></p>
     <div class="setline"><label><input type="checkbox" class="tapfire"> Tocar na metade direita atira</label><label><input type="checkbox" class="autofire"> Tiro automático na mira</label><button class="qbtn bedit">Editar botões</button></div>
     <div class="row" style="justify-content:center"><button class="big alt" id="pfull">Tela cheia</button><button class="big alt" id="pleave">Sair</button><button class="big" id="pclose">Voltar ao jogo</button></div>
   </div>
