@@ -945,7 +945,7 @@
     bots.forEach(function (b, i) { b.name = botName(i); b.kills = 0; });
     showScreen(null);
     if (isArena()) { arenaStart(); return; }
-    toast('Todos no avião! Aperte PULAR para saltar.', 4); setTimeout(function () { A.say('v-bora', { gap: 30 }); }, 1500);
+    toast(G.tv ? 'Todos no avião! Aperte PULAR para saltar.' : G.touch ? 'Todos no avião! Toque em PULAR para saltar.' : 'Todos no avião! Aperte ESPAÇO para saltar.', 4); setTimeout(function () { A.say('v-bora', { gap: 30 }); }, 1500);
   }
   function resetPlayer(p) {
     var rp = routePos(0);
@@ -2395,7 +2395,7 @@
         }
       }
       net.hs = []; net.tk = []; net.op = []; net.dp = []; net.od = 0; net.gt = [];
-      if (!isArena()) toast('Todos no avião! Toque em PULAR para saltar.', 4); else toast(KINDS_M[G.kind] + '!', 3);
+      if (!isArena()) toast(G.touch ? 'Todos no avião! Toque em PULAR para saltar.' : 'Todos no avião! Aperte ESPAÇO para saltar.', 4); else toast(KINDS_M[G.kind] + '!', 3);
     } else if (st === 'lobby' && G.st !== 'lobby') { G.st = 'lobby'; clearItems(); showScreen('lobby'); }
     else if (st === 'end' && G.st !== 'end') { G.st = 'end'; G.win = !!h.win; if (me) gainXP(me, (G.win ? 500 : 100) + Math.round(G.t)); showEnd(); }
     if (typeof h.md === 'string' && /^(coop|ffa|ffab)$/.test(h.md)) { if (G.mode !== h.md) { G.mode = h.md; markMode(); } }
@@ -3434,15 +3434,17 @@
       if (many && shadowsOn && list.length > 2 && frameAvg > 30) setShadows(false);
       var botVis = bots.map(function (b) { return b.m.root.visible; }), blobVis = bots.map(function (b) { return b.m.blob.visible; });
       var vehVis = vehicles.map(function (v) { return v.g.visible; });
+      // matrizes do mundo atualizadas uma vez por quadro (antes eram 1 vez por tela: 4x na TV dividida em 4)
+      scene.updateMatrixWorld(); scene.autoUpdate = false;
       list.forEach(function (p, i) {
         var r = L[i], x = Math.round(r[0] * RW), y = Math.round((1 - r[1] - r[3]) * RH), w = Math.round(r[2] * RW), h = Math.round(r[3] * RH);
         bindTarget(x, y, w, h, true);
         p.cam.aspect = w / h; p.cam.fov = w / h < 1.1 ? 80 : 72; p.cam.updateProjectionMatrix();
         list.forEach(function (q) { q.gun.visible = q === p && isGroundState(q.state) && !(q.veh && q.seat === 0) ? true : false; q.model.root.visible = (q !== p || !!(q.veh && q.seat === 0) || q.state === 'fall' || q.state === 'chute') && q.state !== 'plane' && q.state !== 'out'; });
-        sky.position.copy(p.cam.position);
+        sky.position.copy(p.cam.position); sky.updateMatrixWorld(true);
         if (weather.rain) {
           if (!(p.covT > 0)) { p.covT = 0.3; p.covered = isGroundState(p.state) && W.ray(p.x, p.y + 1.9, p.z, 0, 1, 0, 14).hit; } p.covT -= dt / Math.max(1, list.length);
-          rainMesh.visible = !p.covered; rainMesh.position.set(p.cam.position.x, p.cam.position.y - weather.drop + 13, p.cam.position.z);
+          rainMesh.visible = !p.covered; rainMesh.position.set(p.cam.position.x, p.cam.position.y - weather.drop + 13, p.cam.position.z); rainMesh.updateMatrixWorld(true);
         }
         p.cam.fov = (w / h < 1.1 ? 80 : 72) / (p.zoom || 1) + (p.runK || 0) * 6; p.cam.updateProjectionMatrix();
         if (i === 0) { fogBase.c.copy(scene.fog.color); fogBase.n = scene.fog.near; fogBase.f = scene.fog.far; }
@@ -3459,6 +3461,7 @@
         renderer.render(scene, p.cam);
         if (i === list.length - 1) { scene.fog.color.copy(fogBase.c); scene.fog.near = fogBase.n; scene.fog.far = fogBase.f; }
       });
+      scene.autoUpdate = true;
       bots.forEach(function (b, k) { b.m.root.visible = botVis[k]; b.m.blob.visible = blobVis[k]; });
       vehicles.forEach(function (v, k) { v.g.visible = vehVis[k]; });
       finishPost();
