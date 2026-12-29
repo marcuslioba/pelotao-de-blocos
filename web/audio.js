@@ -322,11 +322,11 @@
   }
   A.musicMode = function (m) {
     mode = m === 'menu' || m === 'final' ? (m === 'final' ? 'fight' : 'calm') : m;
-    if (buf['musica-menu'] && buf['musica-partida']) {
+    if (buf['musica-partida']) {
       if (seq && seq !== 'files') clearInterval(seq);
       seq = 'files';
-      var want = m === 'menu' ? 'musica-menu' : m === 'final' && buf['musica-final'] ? 'musica-final' : 'musica-partida';
-      switchTrack(want, (m === 'calm' ? 1.1 : 1.5));
+      var want = m === 'menu' && buf['musica-menu'] ? 'musica-menu' : m === 'final' && buf['musica-final'] ? 'musica-final' : 'musica-partida';
+      switchTrack(want, m === 'menu' ? 0.9 : m === 'calm' ? 1.0 : 1.25);
       return;
     }
     if (!seq && ctx) startMusic();

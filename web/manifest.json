@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.29-7",
+  "version": "2026.12.29-8",
   "server": 5,
   "files": {
     "app.webmanifest": "b75b8da939b2ae60eb36c8137b954b4033a3c37a3e8fb7e51ebfbcae40a0cea4",
-    "audio.js": "e0e7c209b15e42f8933b6bd7504d10212781e47a2fc7714942168a42019cf038",
+    "audio.js": "cbdc43154e18b1010940fc6586063d294b0510f63f4d2b197d01eb7edce36615",
     "b-ataque-1.mp3": "7f9642620a5921245f8d9b27e49a8f97ffe86453e0d069c2c2070886644742f2",
     "b-ataque-2.mp3": "bb573e99e5e6f6263419a08438856ed8d277f082eea82e606c98ebf5da8c1113",
     "b-ataque-3.mp3": "14b4f079b8027c630ad163dd201c89889ea8d328bebd57f5aa362287820983c9",
@@ -29,9 +29,7 @@
     "icone-64.png": "1ceaa61ffde379a2e29fe759b49a9c7ce835dd77ac822305d0d9209e55324ae2",
     "index.html": "edc81c0bbd346382fa1ecb4f162098c3771c99e1a0dc505c585366aa1ab7bd83",
     "jsqr.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
-    "musica-final.mp3": "4d2e384f2e72384dd138065a2eda6efbfd0662b6fa2191365a3cdb0300e5c4e0",
-    "musica-menu.mp3": "cb8fc0097e94ffa5ce1536201a6acb9eb33d4c7233ee657bde338debf3e95884",
-    "musica-partida.mp3": "d1fab72469068c70020cfd334d80df68743da812b740e96bddc2ac18527a0f11",
+    "musica-partida.mp3": "3ffb0dc0d4f15cacdcf29d7506b955d21d550c8efda59ff2f413fdcf777ae6b7",
     "pad.js": "e6d9b7f8925036499432a66a07ba28f740f38759034549cde0ce93c507bc8231",
     "qrcode.min.js": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
     "recarga-pente.mp3": "573f7bca6006e2e36dbeed1d0667e7cb0c042776076af1cf560432952f837dab",
