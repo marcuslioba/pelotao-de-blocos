@@ -327,7 +327,7 @@
       if (p.role === 'move') { stick.classList.remove('idle'); stick.style.left = (p.cx - rect.left) + 'px'; stick.style.top = (p.cy - rect.top) + 'px'; knob.style.transform = ''; }
       else if (p.role === 'fire') { st.f = 1; st.s++; btn.fire.classList.add('on'); if (opts.vibrate !== false) vib(12); }
       else if (p.role === 'rfire') {
-        p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.gren = false;
+        p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.gren = false; p.sx = e.clientX; p.sy = e.clientY; p.yaw0 = st.yaw; p.pit0 = st.pit;
         // segurar parado 2 segundos: joga granada (vibra ao começar a contar e ao lançar)
         p.tm = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { vib(15); st.ga = 1; onChange(st); } }, 600);
         p.tg = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { p.gren = true; st.n++; st.ga = 0; vib([30, 40, 60]); onChange(st); } }, 2000);
@@ -361,6 +361,21 @@
         if (p.role === 'rfire') {
           p.dist += Math.abs(dx) + Math.abs(dy); if (!p.firing && !st.ga && p.dist > 14) { p.look = true; clearTimeout(p.tm); clearTimeout(p.tg); }
           if (p.two) { p.ty = (p.ty || 0) + dy; swipe(); return; } // dois dedos: troca de arma, não mexe a câmera
+          // puxada rápida e curta para cima = pulo (a câmera volta para onde estava; arrastar devagar continua girando)
+          if (!p.jumped && !st.ga && Date.now() - p.t0 < 260) {
+            var fy = e.clientY - p.sy, fxd = Math.abs(e.clientX - p.sx);
+            if (fy < -42 && fxd < -fy * 0.6) { p.jumped = true; p.look = true; clearTimeout(p.tm); clearTimeout(p.tg); st.j++; st.yaw = p.yaw0; st.pit = p.pit0; vib(18); onChange(st); return; }
+          }
+          if (p.jumped && Date.now() - p.t0 < 400) return;
+          if (st.ga && !p.gren) {
+            // preparando a granada: deslizar o mesmo dedo para cima ou para baixo troca explosiva/fumaça (a câmera fica parada)
+            p.gy = (p.gy || 0) + dy;
+            if (Math.abs(p.gy) > 32) {
+              p.gy = 0; st.gt++; vib(14); onChange(st);
+              clearTimeout(p.tg); p.tg = setTimeout(function () { if (ptr[e.pointerId] === p && !p.two) { p.gren = true; st.n++; st.ga = 0; vib([30, 40, 60]); onChange(st); } }, 1300);
+            }
+            return;
+          }
         }
         var k = self.sens * 0.0007 * (st.a ? 0.45 : 1); // na mira gira mais devagar
         st.yaw = Math.round((st.yaw + dx * k) * 10000) / 10000;
@@ -391,6 +406,11 @@
     }
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
+    // iPhone: segurar um dedo parado faz o sistema abrir lupa/menu e cancelar TODOS os toques (o boneco parava de andar).
+    // Bloquear o gesto do sistema no toque em si mantém cada dedo independente.
+    ['touchstart', 'touchmove'].forEach(function (ev) {
+      root.addEventListener(ev, function (e) { if (self.editing) return; if (ev === 'touchstart' && role(e.target) === 'ui') return; if (e.cancelable) e.preventDefault(); }, { passive: false });
+    });
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     this.setSens = function (v) { self.sens = P.num(v, 2, 20, 8); P.store.set('pdb-sens', String(self.sens)); };
     this.setInv = function (v) { self.inv = !!v; P.store.set('pdb-inv', v ? '1' : '0'); };

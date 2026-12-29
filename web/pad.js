@@ -57,6 +57,45 @@
   Array.prototype.forEach.call(document.querySelectorAll('#pset .autofire'), function (c) { c.checked = P.store.get('pdb-autofire') !== '0'; c.addEventListener('change', function () { P.store.set('pdb-autofire', c.checked ? '1' : '0'); dirty = true; }); });
   Array.prototype.forEach.call(document.querySelectorAll('#pset .bedit'), function (b) { b.addEventListener('click', function () { $('pset').hidden = true; ctl.edit(true); }); });
   var st = ctl.st; window.__padSt = st;
+  // ---- notebook/PC: teclado e mouse em vez do controle de toque ----
+  var kbm = { on: false, keys: {}, locked: false }; window.__padKbm = kbm;
+  (function () {
+    var hasTouch = P.isTouch && P.isTouch();
+    var box = document.createElement('div'); box.id = 'pkbm'; box.setAttribute('data-ui', '1');
+    box.style.cssText = 'position:absolute;inset:52px 0 0 0;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(11,15,8,.92);color:#e9dfc4;text-align:center;padding:16px;cursor:pointer';
+    box.innerHTML = '<div style="font:28px Impact,sans-serif;color:#ffcf4a">Clique para jogar com teclado e mouse</div>' +
+      '<div style="max-width:46em;font-size:16px;line-height:1.6">W A S D: andar · Mouse: mirar · Clique esquerdo: atirar · Clique direito (segurar): mira/luneta<br>Espaço: pular · Shift: correr · C ou Ctrl: agachar · R: recarregar · E: pegar/abrir/dirigir<br>G (segurar mostra a linha, soltar joga): granada · H: troca o tipo · 1 e 2: armas · 3: arma branca · 4: granada (clique joga) · Rodinha ou Q: troca a arma · V: arma branca · X: soltar · T: marcar<br>Esc solta o mouse</div>' +
+      '<button class="big alt" id="pkbmtouch" data-ui="1" style="margin-top:10px">Usar controle de toque</button>';
+    $('pad').appendChild(box);
+    var note = document.createElement('div'); note.style.cssText = 'position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:5;display:none;background:rgba(0,0,0,.55);color:#e9dfc4;padding:3px 12px;border-radius:12px;font-size:13px;pointer-events:none'; note.textContent = 'Teclado e mouse · Esc solta o mouse'; $('pad').appendChild(note);
+    function setOn(v) {
+      kbm.on = v; ctl.disabled = v; box.style.display = v && !kbm.locked ? 'flex' : 'none'; note.style.display = v && kbm.locked ? 'block' : 'none';
+      $('pctl').style.visibility = v ? 'hidden' : '';
+      P.store.set('pdb-kbm', v ? '1' : '0');
+    }
+    kbm.set = setOn;
+    $('pkbmtouch').addEventListener('click', function (e) { e.stopPropagation(); setOn(false); });
+    box.addEventListener('click', function () { try { box.requestPointerLock ? $('pad').requestPointerLock() : 0; } catch (e) { } });
+    document.addEventListener('pointerlockchange', function () { kbm.locked = document.pointerLockElement === $('pad'); setOn(kbm.on); if (!kbm.locked) { st.f = 0; st.a = 0; st.mx = st.my = 0; st.sp = 0; st.ga = 0; kbm.keys = {}; dirty = true; } });
+    function upd() { var k = kbm.keys; st.mx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); st.my = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); st.sp = (k.ShiftLeft || k.ShiftRight) && st.my > 0 ? 1 : 0; dirty = true; }
+    document.addEventListener('keydown', function (e) {
+      if (!kbm.on || !kbm.locked) return; if (e.repeat && !/^(Key[WASD]|Arrow)/.test(e.code)) return;
+      kbm.keys[e.code] = 1; var c = e.code;
+      if (c === 'Space') st.j++; else if (c === 'KeyR') st.r++; else if (c === 'KeyE') { st.i++; st.ih = 1; } else if (c === 'KeyC' || c === 'ControlLeft') st.c++;
+      else if (c === 'KeyG') st.ga = 1; else if (c === 'KeyH') st.gt++; else if (c === 'KeyQ') st.w++; else if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { st.sl = +c.slice(5) - 1; st.sls = (st.sls || 0) + 1; kbm.gr = false; st.ga = 0; } else if (c === 'Digit4') { kbm.gr = !kbm.gr; st.ga = kbm.gr ? 1 : 0; } else if (c === 'KeyV') st.mm++; else if (c === 'KeyX') st.dr++; else if (c === 'KeyT') st.pg++;
+      upd(); e.preventDefault();
+    });
+    document.addEventListener('keyup', function (e) {
+      if (!kbm.on) return; delete kbm.keys[e.code];
+      if (e.code === 'KeyG' && st.ga) { st.ga = 0; st.n++; } if (e.code === 'KeyE') st.ih = 0; upd();
+    });
+    document.addEventListener('mousemove', function (e) { if (!kbm.on || !kbm.locked) return; var k = (P.num(P.store.get('pdb-sens'), 2, 20, 8)) * 0.00028 * (st.a ? 0.5 : 1); st.yaw = Math.round((st.yaw + e.movementX * k) * 10000) / 10000; st.pit = Math.round((st.pit - e.movementY * k) * 10000) / 10000; dirty = true; });
+    document.addEventListener('mousedown', function (e) { if (!kbm.on || !kbm.locked) return; if (e.button === 0) { if (kbm.gr) { kbm.gr = false; st.ga = 0; st.n++; } else { st.f = 1; st.s++; } } else if (e.button === 2) st.a = 1; dirty = true; e.preventDefault(); });
+    document.addEventListener('mouseup', function (e) { if (!kbm.on) return; if (e.button === 0) st.f = 0; else if (e.button === 2) st.a = 0; dirty = true; });
+    document.addEventListener('contextmenu', function (e) { if (kbm.on) e.preventDefault(); });
+    document.addEventListener('wheel', function (e) { if (!kbm.on || !kbm.locked) return; if (e.deltaY > 0) st.w++; else st.wb++; dirty = true; }, { passive: true });
+    if (!hasTouch && P.store.get('pdb-kbm') !== '0') setOn(true);
+  })();
   // ---- vozes ao vivo: escuta o microfone e manda pedacinhos de fala para a TV repetir (só na memória) ----
   var mic = window.__padMic = { on: false, ctx: null, stream: null, rec: null, quiet: 0, seq: 0, out: null, outT: 0, last: 0 };
   var tvState = '';
@@ -115,7 +154,7 @@
     if (!room || !joined) return;
     if (!dirty && now - lastSend < 2000) return;
     dirty = false; lastSend = now;
-    var pr = { pad: code, id: myId, n: name, af: P.store.get('pdb-autofire') === '0' ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, wb: st.wb, ga: st.ga ? 1 : 0, mic: mic.on ? 1 : 0, dr: st.dr, pg: st.pg, g: gCount, t: Math.round(now) };
+    var pr = { pad: code, id: myId, n: name, af: P.store.get('pdb-autofire') === '0' ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, wb: st.wb, ga: st.ga ? 1 : 0, mic: mic.on ? 1 : 0, dr: st.dr, pg: st.pg, sl: st.sl || 0, sls: st.sls || 0, kb: kbm.on ? 1 : 0, g: gCount, t: Math.round(now) };
     if (mic.out && Date.now() - mic.outT < 1500) pr.vc = mic.out; else pr.vc = null;
     try { room.presence(pr).catch(function () { }); } catch (e) { }
   }
@@ -144,7 +183,7 @@
   $('pclose').addEventListener('click', function () { $('pset').hidden = true; });
   $('pfull').addEventListener('click', P.fullscreen);
 
-  var lastHp = -1, lastK = -1, lastSeenTv = 0;
+  var lastHp = -1, lastK = -1, lastSeenTv = 0, lastSh = -1, lastHs = -1, lastCv = -1, heartV = 0;
   function readTv(now) {
     if (!room) return;
     var peers; try { peers = room.peers(); } catch (e) { return; }
@@ -195,6 +234,12 @@
       ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); ctl.tick();
       if (lastHp >= 0 && hp < lastHp) ctl.vib(hp <= 0 ? [60, 40, 120] : 40);
       var k = P.num(me.k, 0, 999, 0); if (lastK >= 0 && k > lastK) ctl.vib([15, 40, 15]);
+      var sh = P.num(me.sh, 0, 999, 0), hs = P.num(me.hs, 0, 999, 0);
+      if (lastSh >= 0 && hs !== lastHs) ctl.vib([12, 25, 35]); // acertou a cabeça
+      else if (lastSh >= 0 && sh !== lastSh) ctl.vib(9); // seu tiro (sente no celular que foi você)
+      var cv = P.num(me.cv, 0, 999, 0); if (lastCv >= 0 && cv !== lastCv) ctl.vib([20, 30, 20]); lastCv = cv; // entrou na cobertura
+      lastSh = sh; lastHs = hs;
+      if (hp > 0 && hp < 30 && Date.now() - heartV > 1150) { heartV = Date.now(); ctl.vib([35, 90, 25]); } // morrendo: o celular bate como coração
       lastHp = hp; lastK = k;
     }
   }

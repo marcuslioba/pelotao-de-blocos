@@ -121,16 +121,18 @@
     }
   };
   var lastPick = {};
-  A.gun = function (kind, dist, pan) {
+  // mine = tiro de quem está jogando aqui: mais alto e encorpado; o dos outros fica mais baixo, abafado de longe e vem do lado de onde saiu
+  A.gun = function (kind, dist, pan, mine) {
     if (!A.ready()) return;
     var v = 1 / (1 + (dist || 0) * 0.1); if (v < 0.03) return;
     kind = GUN[kind] ? kind : 'fuzil';
     if (buf['tiro-' + kind + '-1']) {
       var d = dist || 0, near = Math.max(0, Math.min(1, 1 - d / 45)), far = 1 - near * 0.7, rate = rnd(0.95, 1.05);
       var loud = { pistola: 0.85, rajada: 0.8, fuzil: 0.95, escopeta: 1.0, precisao: 1.0 }[kind];
-      var vv = Math.min(1, 1.6 / (1 + d * 0.06)) * loud;
+      var vv = mine ? loud * 1.15 : Math.min(0.6, 1.1 / (1 + d * 0.09)) * loud;
       var n = GUNN[kind] || 2, pick = 1 + Math.floor(Math.random() * n);
       if (pick === lastPick[kind] && n > 1) pick = pick % n + 1; lastPick[kind] = pick; // nunca o mesmo som duas vezes seguidas
+      if (mine) { play('tiro-' + kind + '-' + pick, loud * 0.35, rate * 0.62, 0); osc('square', 2600, 1800, 0.012, 0.05); } // corpo grave + estalo curto do próprio tiro
       if (near > 0.02) play('tiro-' + kind + '-' + pick, vv * near, rate, pan);
       if (d > 8) play('tiro-' + kind + '-longe', vv * far * 0.9, rate, pan, Math.min(0.35, d / 340));
       return;
@@ -138,6 +140,7 @@
     (GUN[kind] || GUN.fuzil)(v, pan || 0);
     if (dist > 25) nz(0.6, 0.12 * v, 'lowpass', 500, 0.5, null, now() + 0.12, 0.6); // estrondo ao longe
   };
+  A.heart = function (v) { if (!A.ready()) return; var t = now(); osc('sine', 62, 40, 0.13, 0.5 * v, null, t); osc('sine', 58, 38, 0.12, 0.38 * v, null, t + 0.24); };
   A.swing = function (kind) { if (!A.ready()) return; var heavy = kind === 'taco' || kind === 'machadinha' || kind === 'foice'; nz(0.18, 0.35, 'bandpass', heavy ? 700 : 1600, 1.2, null, 0, 0.18); };
   A.meleeHit = function (kind) { if (!A.ready()) return; if (kind === 'taco') { osc('sine', 180, 60, 0.15, 0.5); nz(0.08, 0.4, 'lowpass', 900); } else { nz(0.1, 0.45, 'bandpass', 2400, 1.5); osc('square', 900, 500, 0.06, 0.08); } };
   // depois do tiro de quem está jogando aqui: bombeio, ferrolho e cápsula caindo no chão
