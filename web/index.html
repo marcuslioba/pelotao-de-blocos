@@ -77,7 +77,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .iurl{font-size:12px;opacity:.7;word-break:break-all;margin:0 0 8px}
 .qi{width:38px;height:38px;padding:0;border-radius:8px;background:#0008;border:1px solid #ffffff40;color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;opacity:.85}
 .qi:hover,.qi:focus{opacity:1;border-color:#ffd37a}
-#set{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0f08ee;z-index:12;padding:20px;text-align:center}
+#set{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;gap:14px;background:#0b0f08ee;z-index:12;padding:20px;text-align:center}
+#set>:first-child{margin-top:auto}#set>:last-child{margin-bottom:auto} /* centraliza quando cabe e rola quando a tela é baixa (TV 960x540) */
+@media (max-height:600px){#set{gap:8px;padding:10px 14px}}
 #set h2{margin:0;color:var(--sand)}
 .setline{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:18px}
 .setline input[type=range]{width:min(240px,60vw)}

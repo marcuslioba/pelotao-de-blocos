@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-13",
+  "version": "2026.12.29-14",
   "server": 5,
   "files": {
     "app.webmanifest": "b75b8da939b2ae60eb36c8137b954b4033a3c37a3e8fb7e51ebfbcae40a0cea4",
@@ -22,12 +22,12 @@
     "common.js": "ba190647b24ffa51f587b0ff7fe8bbfb90526634992d7225a773ca63ec4cb4e4",
     "engatilha.mp3": "dd8ee9c84fd96aef9640882aa9f4023c8bb7c1d1f1624caa90c086a39dc71dd2",
     "ferrolho.mp3": "c4a938360bb1c26004cfdded5ca4d2c7af2fb4dc3e5463d3b0a5aeb4500873a1",
-    "game.js": "957b75e94f8756baf1a846f6ee57fda26ef9571c15bf082207dd05c3dc21bb71",
+    "game.js": "773d3ae10f439f95a9866c7b6380730c269bfcd1457258c4463928b0d0dd442c",
     "icone-180.png": "87d99ccb46021001b544ab4d844bbec469b6143b550d7878f49a608994773b7c",
     "icone-192.png": "eabd77fc7660798f13027b1833829518ac8c9e617e67e5a91653e50f4b637988",
     "icone-512.png": "097472919444d269187796cd13d4e82ec1c89121bb414de13e5e14b6fbb92399",
     "icone-64.png": "1ceaa61ffde379a2e29fe759b49a9c7ce835dd77ac822305d0d9209e55324ae2",
-    "index.html": "bfa2c95e6bcde39e6458832a905ef72afd087fdf57c625cad0797c9ac7b14414",
+    "index.html": "bb705f2ed8389d79fd31a8ad9f4215f339f10dfdb9cffa935d624e0623d851a4",
     "jsqr.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
     "musica-2.mp3": "ed23774af8d58d93c8ab0ae7dcfd8b6483ea3f7e643ed78993923072f39c5542",
     "musica-3.mp3": "b24c0291266b4cd4fa8551608622be61806fe517385fbba91ec76dd72aeae59e",
