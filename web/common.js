@@ -184,63 +184,132 @@
     function px(v) { return parseFloat(v) || 0; }
     var idle = { x: 0, y: 0 };
     function place(el, cx, cy, w, h, W, H) { el.style.right = Math.round(W - cx - w / 2) + 'px'; el.style.bottom = Math.round(H - cy - h / 2) + 'px'; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; el.style.left = 'auto'; el.style.top = 'auto'; }
+    var EDITABLE = ['fire', 'jump', 'crouch', 'aim', 'grab', 'top', 'stick'];
+    function editable() { return EDITABLE.filter(function (n) { return !(n === 'fire' && self.tapFire); }); }
+    function layKey() { return 'pdb-lay-' + (root.clientWidth >= root.clientHeight ? 'l' : 'p'); }
+    function getLay() { try { return JSON.parse(P.store.get(layKey()) || '{}') || {}; } catch (e) { return {}; } }
+    self.tapFire = P.store.get('pdb-tapfire') !== '0';
+    this.setTapFire = function (on) { self.tapFire = !!on; P.store.set('pdb-tapfire', on ? '1' : '0'); self.layout(); };
+    var last = {};
     this.layout = function () {
       var W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
       var cs = getComputedStyle(probe), iT = px(cs.paddingTop), iR = px(cs.paddingRight), iB = px(cs.paddingBottom), iL = px(cs.paddingLeft);
       var sz = P.store.get('pdb-bsize') || 'm', k = sz === 's' ? 0.84 : sz === 'l' ? 1.18 : 1;
       var avail = H - top, sr = Math.max(14, iR), sb = Math.max(12, iB), sl = Math.max(14, iL);
       var cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
-      var ctop = q('.ctop'); ctop.style.top = (top + Math.max(6, iT)) + 'px';
-      var ctopB = top + Math.max(6, iT) + Math.max(44, btn.swap.offsetHeight || 48);
-      var f, u, g, c, fx, fy, jx, jy, cx, cy, ax, ay, tries = 0;
-      var scale = 1;
-      do {
-        f = cl(avail * 0.30, 56, 124) * k * scale; u = cl(avail * 0.17, 38, 72) * k * scale; g = cl(avail * 0.03, 6, 14); c = u * 0.86;
-        fx = W - sr - f / 2; fy = H - sb - f / 2;
-        jx = fx - (f / 2 + g + u / 2); jy = fy + f * 0.1;
-        cx = jx - (u / 2 + g + c / 2); cy = jy + (u - c) / 2;
-        ax = fx - f * 0.4; ay = fy - (f / 2 + g + u / 2);
-        scale *= 0.9;
-      } while (ay - u / 2 < ctopB + 6 && ++tries < 5);
-      if (ay - u / 2 < ctopB + 6) { ax = cx - (c / 2 + g + u / 2); ay = jy; } // tela muito baixa: MIRAR vai para a fila de baixo
-      place(btn.fire, fx, fy, f, f, W, H); place(btn.jump, jx, jy, u, u, W, H); place(btn.crouch, cx, cy, c, c, W, H); place(btn.aim, ax, ay, u, u, W, H);
-      var fs = cl(u * 0.21, 10, 15);
-      [btn.jump, btn.crouch, btn.aim].forEach(function (b) { b.style.fontSize = fs + 'px'; }); btn.fire.style.fontSize = (fs * 1.4) + 'px';
-      // botão verde de ação: acima da fila de PULAR/AGACHAR, sem cobrir MIRAR
-      var ph = u * 0.82, rowTop = Math.min(jy - u / 2, cy - c / 2, ay - u / 2);
-      btn.grab.style.height = Math.round(ph) + 'px'; btn.grab.style.width = 'auto'; btn.grab.style.minWidth = Math.round(u * 2) + 'px'; btn.grab.style.fontSize = (fs * 1.1) + 'px';
-      btn.grab.style.right = Math.round(W - (jx + u / 2)) + 'px'; btn.grab.style.bottom = Math.round(H - rowTop + g) + 'px'; btn.grab.style.left = 'auto'; btn.grab.style.top = 'auto';
-      if (self.lefty) { btn.grab.style.left = btn.grab.style.right; btn.grab.style.right = 'auto'; }
-      // joystick sempre à vista no canto de baixo (esquerdo; direito para canhoto)
+      root.classList.toggle('tapfire', self.tapFire);
+      var topY = top + Math.max(6, iT), topH = Math.max(44, btn.swap.offsetHeight || 48);
+      var ctopB = topY + topH;
+      var L = {};
+      var u, g = cl(avail * 0.03, 6, 12);
+      if (self.tapFire) {
+        // metade direita atira; botões pequenos numa coluna na borda direita, ao alcance do polegar
+        u = cl(avail * 0.15, 40, 62) * k;
+        var x0 = W - sr - u / 2, yb = H - sb - u / 2, step = u + g;
+        if (yb - 2 * step - u / 2 < ctopB + 6) { u = Math.max(34, (H - sb - ctopB - 6 - 2 * g) / 3); step = u + g; x0 = W - sr - u / 2; yb = H - sb - u / 2; }
+        L.jump = { x: x0, y: yb, w: u, h: u }; L.crouch = { x: x0, y: yb - step, w: u, h: u }; L.aim = { x: x0, y: yb - 2 * step, w: u, h: u };
+        L.fire = { x: x0 - step, y: yb - step * 0.5, w: u, h: u };
+        L.grab = { x: x0 - step - u * 0.6 - g, y: yb, w: u * 2.1, h: u * 0.82 };
+      } else {
+        var f, c, fx, fy, jx, jy, cx, cy, ax, ay, tries = 0, scale = 1;
+        do {
+          f = cl(avail * 0.30, 56, 124) * k * scale; u = cl(avail * 0.17, 38, 72) * k * scale; c = u * 0.86;
+          fx = W - sr - f / 2; fy = H - sb - f / 2;
+          jx = fx - (f / 2 + g + u / 2); jy = fy + f * 0.1;
+          cx = jx - (u / 2 + g + c / 2); cy = jy + (u - c) / 2;
+          ax = fx - f * 0.4; ay = fy - (f / 2 + g + u / 2);
+          scale *= 0.9;
+        } while (ay - u / 2 < ctopB + 6 && ++tries < 5);
+        if (ay - u / 2 < ctopB + 6) { ax = cx - (c / 2 + g + u / 2); ay = jy; }
+        L.fire = { x: fx, y: fy, w: f, h: f }; L.jump = { x: jx, y: jy, w: u, h: u }; L.crouch = { x: cx, y: cy, w: c, h: c }; L.aim = { x: ax, y: ay, w: u, h: u };
+        var rowTop = Math.min(jy - u / 2, cy - c / 2, ay - u / 2);
+        L.grab = { x: jx + u / 2 - u, y: rowTop - g - u * 0.41, w: u * 2.1, h: u * 0.82 };
+      }
+      var tw = (btn.swap.offsetWidth || 150) + (btn.more.offsetWidth || 48) + 8;
+      L.top = { x: W - sr - tw / 2, y: topY + topH / 2, w: tw, h: topH };
       var st0 = cl(avail * 0.36, 92, 150) * k;
+      L.stick = { x: sl + st0 / 2 + 8, y: H - sb - st0 / 2 - 4, w: st0, h: st0 };
+      if (self.lefty) for (var n in L) L[n].x = W - L[n].x;
+      // posições e tamanhos que o jogador escolheu em "Editar botões"
+      var ov = getLay();
+      for (var n2 in ov) if (L[n2] && ov[n2]) {
+        var o = ov[n2], sc = P.num(o.s, 0.5, 2.2, 1);
+        if (n2 !== 'top') { L[n2].w *= sc; L[n2].h *= sc; }
+        if (typeof o.x === 'number') L[n2].x = o.x * W; if (typeof o.y === 'number') L[n2].y = o.y * H;
+      }
+      for (var n3 in L) { var b = L[n3]; b.x = cl(b.x, b.w / 2 + 2, W - b.w / 2 - 2); b.y = cl(b.y, Math.max(b.h / 2 + 2, n3 === 'top' ? 0 : top + b.h / 2), H - b.h / 2 - 2); }
+      last = L;
+      ['fire', 'jump', 'crouch', 'aim'].forEach(function (nm) { var b = L[nm]; place(btn[nm], b.x, b.y, b.w, b.h, W, H); btn[nm].style.fontSize = cl(b.w * 0.21, 10, 18) + 'px'; });
+      btn.fire.style.fontSize = cl(L.fire.w * 0.2, 11, 24) + 'px'; btn.crouch.style.fontSize = cl(L.crouch.w * 0.18, 9, 15) + 'px';
+      var gb = L.grab; place(btn.grab, gb.x, gb.y, gb.w, gb.h, W, H); btn.grab.style.width = 'auto'; btn.grab.style.minWidth = Math.round(gb.w) + 'px'; btn.grab.style.fontSize = cl(gb.h * 0.3, 11, 17) + 'px';
+      var ct = q('.ctop'), tb = L.top; ct.style.top = Math.round(tb.y - tb.h / 2) + 'px'; ct.style.right = Math.round(W - tb.x - tb.w / 2) + 'px'; ct.style.left = 'auto';
+      var sk = L.stick; st0 = sk.w;
       stick.style.width = stick.style.height = Math.round(st0) + 'px'; stick.style.margin = Math.round(-st0 / 2) + 'px 0 0 ' + Math.round(-st0 / 2) + 'px';
       knob.style.width = knob.style.height = Math.round(st0 * 0.44) + 'px'; knob.style.margin = Math.round(-st0 * 0.22) + 'px 0 0 ' + Math.round(-st0 * 0.22) + 'px';
-      R = st0 * 0.42;
-      idle.x = self.lefty ? W - sr - st0 / 2 - 8 : sl + st0 / 2 + 8; idle.y = H - sb - st0 / 2 - 4;
-      var rowL = Math.min(cx - c / 2, ax - u / 2);
-      if (!self.lefty && idle.x + st0 / 2 + 10 > rowL) idle.y = Math.min(idle.y, Math.min(jy - u / 2, cy - c / 2, ay - u / 2) - st0 / 2 - 14);
-      if (self.lefty && idle.x - st0 / 2 - 10 < W - rowL) idle.y = Math.min(idle.y, Math.min(jy - u / 2, cy - c / 2, ay - u / 2) - st0 / 2 - 14);
-      btn.crouch.style.fontSize = (fs * 0.86) + 'px';
+      R = st0 * 0.42; idle.x = sk.x; idle.y = sk.y;
       if (stick.classList.contains('idle')) { stick.style.left = idle.x + 'px'; stick.style.top = idle.y + 'px'; }
-      // bandeja de ações cabe na tela
       tray.style.maxHeight = Math.max(120, H - ctopB - 10) + 'px';
+      if (editBar) markSel();
     };
+    // ---- Editar botões: arrastar para mudar de lugar, − e + para o tamanho ----
+    var editBar = null, sel = '', drag = null;
+    function elOf(nm) { return nm === 'top' ? q('.ctop') : nm === 'stick' ? stick : btn[nm]; }
+    function markSel() { EDITABLE.forEach(function (nm) { var e = elOf(nm); if (e) e.classList.toggle('esel', nm === sel); }); if (editBar) editBar.querySelector('.ename').textContent = sel ? ({ fire: 'FOGO', jump: 'PULAR', crouch: 'AGACHAR', aim: 'MIRAR', grab: 'botão verde', top: 'arma e +', stick: 'joystick' })[sel] : 'toque num botão'; }
+    function saveOv(nm, patch) { var o = getLay(); o[nm] = o[nm] || {}; for (var kk in patch) o[nm][kk] = patch[kk]; P.store.set(layKey(), JSON.stringify(o)); self.layout(); }
+    this.edit = function (on) {
+      self.editing = !!on; root.classList.toggle('editing', self.editing);
+      if (on && !editBar) {
+        editBar = document.createElement('div'); editBar.className = 'editbar'; editBar.setAttribute('data-ui', '1');
+        editBar.innerHTML = '<p>Arraste os botões para onde quiser. Toque num botão e use − e + para o tamanho.</p><div><b class="ename"></b><button class="qbtn eminus">−</button><button class="qbtn eplus">+</button><button class="qbtn ereset">Restaurar padrão</button><button class="big edone">Pronto</button></div>';
+        root.appendChild(editBar);
+        editBar.querySelector('.eminus').onclick = function () { if (sel && sel !== 'top') { var o = getLay()[sel] || {}; saveOv(sel, { s: Math.max(0.5, (o.s || 1) - 0.12) }); } };
+        editBar.querySelector('.eplus').onclick = function () { if (sel && sel !== 'top') { var o = getLay()[sel] || {}; saveOv(sel, { s: Math.min(2.2, (o.s || 1) + 0.12) }); } };
+        editBar.querySelector('.ereset').onclick = function () { P.store.set(layKey(), ''); sel = ''; self.layout(); };
+        editBar.querySelector('.edone').onclick = function () { self.edit(false); };
+      }
+      if (editBar) editBar.hidden = !on;
+      btn.grab.hidden = on ? false : !lastAct; if (on && !lastAct) btn.grab.firstChild.textContent = 'AÇÃO';
+      if (!on) { sel = ''; if (!lastAct) btn.grab.firstChild.textContent = ''; }
+      markSel(); self.layout();
+      if (opts.onEdit) opts.onEdit(self.editing);
+    };
+    function editDown(e) {
+      var t = e.target, nm = '';
+      editable().forEach(function (n) { var el = elOf(n); if (el && (el === t || el.contains(t))) nm = n; });
+      if (!nm) { var r0 = root.getBoundingClientRect(), d0 = Math.hypot(e.clientX - r0.left - idle.x, e.clientY - r0.top - idle.y); if (d0 < R * 1.3) nm = 'stick'; }
+      if (!nm) return;
+      e.preventDefault(); sel = nm; markSel();
+      var r = root.getBoundingClientRect(), b = last[nm];
+      drag = { id: e.pointerId, nm: nm, dx: b.x - (e.clientX - r.left), dy: b.y - (e.clientY - r.top) };
+      try { root.setPointerCapture(e.pointerId); } catch (x) { }
+    }
+    root.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      var r = root.getBoundingClientRect(), W = root.clientWidth, H = root.clientHeight;
+      saveOv(drag.nm, { x: (e.clientX - r.left + drag.dx) / W, y: (e.clientY - r.top + drag.dy) / H });
+    }, { passive: false, capture: true });
+    root.addEventListener('pointerup', function (e) { if (drag && e.pointerId === drag.id) { drag = null; e.stopImmediatePropagation(); } }, true);
     this.layout();
     ['resize', 'orientationchange'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(self.layout, 60); }); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(self.layout, 60); });
     root.addEventListener('pointerdown', function (e) {
       if (opts.onTouch) opts.onTouch();
+      if (self.editing) { if (!(editBar && editBar.contains(e.target))) editDown(e); return; }
       var r = role(e.target);
       if (r === 'ui' || self.disabled) return;
       e.preventDefault();
       try { root.setPointerCapture(e.pointerId); } catch (x) { }
       var rect = root.getBoundingClientRect(), fx = (e.clientX - rect.left) / rect.width;
-      var p = { role: r || ((self.lefty ? fx > 0.55 : fx < 0.45) ? 'move' : 'aim'), x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY };
+      var half = r || ((self.lefty ? fx > 0.5 : fx < 0.5) ? 'move' : 'aim');
+      if (half === 'aim' && self.tapFire && !root.classList.contains('air') && !root.classList.contains('drive')) half = 'rfire'; // metade direita: toque atira, segurar rajada, arrastar gira a câmera
+      var p = { role: half, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY };
       ptr[e.pointerId] = p;
       if (p.role === 'move' || p.role === 'aim') { if (hints[0] && !hints[0].hidden) { for (var h = 0; h < hints.length; h++) hints[h].hidden = true; P.store.set('pdb-hinted', '1'); } }
       if (p.role !== 'more' && !tray.hidden && !(p.role === 'gren' || p.role === 'melee' || p.role === 'reload') && (p.role === 'move' || p.role === 'aim')) { }
       if (p.role === 'move') { stick.classList.remove('idle'); stick.style.left = (p.cx - rect.left) + 'px'; stick.style.top = (p.cy - rect.top) + 'px'; knob.style.transform = ''; }
       else if (p.role === 'fire') { st.f = 1; st.s++; btn.fire.classList.add('on'); if (opts.vibrate !== false) vib(12); }
+      else if (p.role === 'rfire') { p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.tm = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look) { p.firing = true; st.f = 1; st.s++; onChange(st); } }, 140); }
       else if (p.role === 'jump') { st.j++; btn.jump.classList.add('on'); }
       else if (p.role === 'reload') { st.r++; btn.reload.classList.add('on'); showTray(false); }
       else if (p.role === 'grab') { st.i++; st.ih = 1; btn.grab.classList.add('on'); vib(10); }
@@ -265,7 +334,8 @@
         knob.style.transform = 'translate(' + ox + 'px,' + oy + 'px)';
         st.mx = Math.round(ox / R * 100) / 100; st.my = Math.round(-oy / R * 100) / 100;
         st.sp = Math.hypot(ox, oy) > R * 0.93 && -oy > R * 0.5 ? 1 : 0;
-      } else if (p.role === 'aim' || p.role === 'fire') {
+      } else if (p.role === 'aim' || p.role === 'fire' || p.role === 'rfire') {
+        if (p.role === 'rfire') { p.dist += Math.abs(dx) + Math.abs(dy); if (!p.firing && p.dist > 14) p.look = true; }
         var k = self.sens * 0.0007;
         st.yaw = Math.round((st.yaw + dx * k) * 10000) / 10000;
         st.pit = Math.round((st.pit + (self.inv ? dy : -dy) * k) * 10000) / 10000;
@@ -276,6 +346,12 @@
       var p = ptr[e.pointerId]; if (!p) return;
       delete ptr[e.pointerId];
       if (p.role === 'move') { stick.classList.add('idle'); stick.style.left = idle.x + 'px'; stick.style.top = idle.y + 'px'; knob.style.transform = ''; st.mx = 0; st.my = 0; st.sp = 0; }
+      else if (p.role === 'rfire') {
+        clearTimeout(p.tm);
+        if (!p.firing && !p.look && Date.now() - p.t0 < 400) { st.s++; vib(10); } // toque rápido: um tiro
+        var any = false; for (var k2 in ptr) if (ptr[k2].role === 'fire' || (ptr[k2].role === 'rfire' && ptr[k2].firing)) any = true;
+        if (!any) st.f = 0;
+      }
       else if (p.role === 'fire') { var still = false; for (var k in ptr) if (ptr[k].role === 'fire') still = true; if (!still) { st.f = 0; btn.fire.classList.remove('on'); } }
       else if (p.role === 'grab') { st.ih = 0; btn.grab.classList.remove('on'); }
       else if (p.role === 'aim2' || p.role === 'more') { }

@@ -41,7 +41,7 @@
   });
 
   var room = null, joined = false, joinedAt = 0, dirty = true, lastSend = 0;
-  var ctl = new P.Controls($('pctl'), { top: 52, onChange: function () { dirty = true; } });
+  var ctl = new P.Controls($('pctl'), { top: 0, onChange: function () { dirty = true; } });
   if (P.isIOS && !navigator.standalone && $('pios')) $('pios').hidden = false;
   $('pammo').hidden = true;
   function markLook() {
@@ -52,6 +52,9 @@
   Array.prototype.forEach.call(document.querySelectorAll('#pset .bsz'), function (b) { b.addEventListener('click', function () { P.store.set('pdb-bsize', b.getAttribute('data-s')); ctl.applyLook(); markLook(); }); });
   Array.prototype.forEach.call(document.querySelectorAll('#pset .lefty'), function (c) { c.addEventListener('change', function () { P.store.set('pdb-lefty', c.checked ? '1' : '0'); ctl.applyLook(); markLook(); }); });
   markLook();
+  Array.prototype.forEach.call(document.querySelectorAll('#pset .tapfire'), function (c) { c.checked = ctl.tapFire; c.addEventListener('change', function () { ctl.setTapFire(c.checked); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('#pset .autofire'), function (c) { c.checked = P.store.get('pdb-autofire') !== '0'; c.addEventListener('change', function () { P.store.set('pdb-autofire', c.checked ? '1' : '0'); dirty = true; }); });
+  Array.prototype.forEach.call(document.querySelectorAll('#pset .bedit'), function (b) { b.addEventListener('click', function () { $('pset').hidden = true; ctl.edit(true); }); });
   var st = ctl.st;
   if ($('pleave')) $('pleave').addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search + '#controle'); } catch (e) { } location.reload(); });
   if ($('pchange')) $('pchange').addEventListener('click', function () { try { if (room) room.leave(); } catch (e) { } room = null; joined = false; $('plobby').hidden = true; $('pjoin').hidden = false; $('pgo').disabled = false; $('pjmsg').textContent = 'Digite o código que aparece na TV agora, ou leia o QR Code.'; $('pcode').focus(); });
@@ -63,7 +66,7 @@
     if (!room || !joined) return;
     if (!dirty && now - lastSend < 2000) return;
     dirty = false; lastSend = now;
-    var pr = { pad: code, id: myId, n: name, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, dr: st.dr, pg: st.pg, g: gCount, t: Math.round(now) };
+    var pr = { pad: code, id: myId, n: name, af: P.store.get('pdb-autofire') === '0' ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, dr: st.dr, pg: st.pg, g: gCount, t: Math.round(now) };
     try { room.presence(pr).catch(function () { }); } catch (e) { }
   }
   var gCount = 0;

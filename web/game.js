@@ -67,12 +67,14 @@
     alto: { res: 1, shadows: 1, aa: true, fx: true, dist: 160, lights: 4 },
     ultra: { res: 1, shadows: 2, aa: true, fx: true, dist: 200, lights: 6 }
   };
+  var TV_UA = /SmartTV|SMART-TV|Tizen|Web0S|webOS|HbbTV|NetCast|VIDAA|Android TV|AFT[A-Z]|BRAVIA|Roku|CrKey|\bTV\b/i.test(navigator.userAgent);
   var gfx = (function () {
     var g = null; try { g = JSON.parse(P.store.get('pdb-gfx') || 'null'); } catch (e) { }
     if (!g || !g.preset) g = { preset: 'auto' };
     var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-    var base = GFX_PRESETS[g.preset] || GFX_PRESETS[ios ? 'baixo' : P.isTouch() ? 'medio' : 'alto'];
+    var base = GFX_PRESETS[g.preset] || GFX_PRESETS[ios || TV_UA ? 'baixo' : P.isTouch() ? 'medio' : 'alto'];
     for (var k in base) if (g[k] === undefined) g[k] = base[k];
+    if (g.preset === 'auto' && TV_UA) g.res = 0.5;
     return g;
   })();
   function fail(msg) {
@@ -1083,8 +1085,9 @@
       if (I.gswap) switchGrenade(p);
       if (I.drop) dropCurrent(p);
       if (I.ping) makePing(p);
+      var af = autoFireNow(p, dt);
       if (p.blade) { if (I.fire || I.tap) meleeAttack(p); }
-      else if ((I.fire && WEAPONS[weapon(p)].auto) || I.tap) fire(p);
+      else if ((I.fire && WEAPONS[weapon(p)].auto) || I.tap || af) fire(p);
       if (I.gren) throwGrenade(p);
       if (I.melee) meleeAttack(p);
       interact(p);
@@ -1126,10 +1129,28 @@
     var m = p.model, s = p.state;
     m.root.visible = s !== 'plane' && s !== 'out';
     m.root.position.set(p.x, p.y - p.step, p.z); m.root.rotation.y = p.yaw;
-    m.root.rotation.x = s === 'down' ? -Math.PI / 2 * 0.9 : s === 'fall' ? -1.15 : 0;
+    m.root.rotation.order = 'YXZ';
+    m.root.rotation.x = s === 'down' ? -Math.PI / 2 * 0.9 : 0; m.root.rotation.z = 0;
     if (s === 'down') m.root.position.y += 0.25;
-    if (s === 'fall') m.root.position.y += 0.9;
-    animate(m, p.walk, speed, p.pose !== undefined ? p.pose : p.slide > 0 ? 3 : p.crouch ? 1 : p.sprint ? 2 : 0, p.flinch || 0, s === 'alive' && p.ground === false, p.pitch);
+    animate(m, p.walk, speed, s === 'chute' ? 4 : p.pose !== undefined ? p.pose : p.slide > 0 ? 3 : p.crouch ? 1 : p.sprint ? 2 : 0, p.flinch || 0, s === 'alive' && p.ground === false, p.pitch);
+    var tt = performance.now() / 1000;
+    if (s === 'fall') { // queda livre de paraquedista: barriga para baixo, braços e pernas abertos, balançando com o vento
+      m.root.position.y += 0.9;
+      var sw = Math.sin(tt * 2.3) * 0.06, turn = clamp((p.in ? p.in.mx || 0 : 0), -1, 1), dive = clamp(p.in ? p.in.my || 0 : 0, -1, 1);
+      m.root.rotation.x = -Math.PI / 2 + 0.18 - dive * 0.25; m.root.rotation.z = -turn * 0.35 + sw;
+      m.legL.rotation.set(-0.25, 0, -0.45); m.legR.rotation.set(-0.25, 0, 0.45); m.shinL.rotation.x = m.shinR.rotation.x = -0.85 + Math.sin(tt * 3.1) * 0.08;
+      m.torso.rotation.set(-0.12, 0, 0); m.head.rotation.set(0.75, 0, 0);
+      m.arms.rotation.set(1.9 + Math.sin(tt * 2.7) * 0.1, 0, 0); m.arms.position.set(0, SHO + 0.05, 0);
+    }
+    if (s === 'chute') { // pendurado nas alças, mãos nos comandos
+      m.arms.rotation.set(2.7, 0, 0); m.torso.rotation.set(0.05, 0, Math.sin(tt * 1.4) * 0.05);
+      m.legL.rotation.set(0.35 + Math.sin(tt * 1.7) * 0.1, 0, -0.1); m.legR.rotation.set(0.25 - Math.sin(tt * 1.7) * 0.1, 0, 0.1); m.shinL.rotation.x = -0.35; m.shinR.rotation.x = -0.25;
+      m.hips.position.y = HIP; m.legL.position.y = m.legR.position.y = HIP;
+      m.root.rotation.z = Math.sin(tt * 1.1) * 0.06;
+    }
+    // paraquedas abre com animação: cresce e se enche em meio segundo
+    if (s === 'chute') { m.chuteT = Math.min(1, (m.chuteT || 0) + 0.035); var e2 = 1 - Math.pow(1 - m.chuteT, 3); m.chute.scale.set(0.25 + 0.75 * e2, 0.2 + 0.8 * e2 + Math.sin(m.chuteT * 9) * 0.06 * (1 - m.chuteT), 0.25 + 0.75 * e2); }
+    else m.chuteT = 0;
     m.flash.visible = p.flash > 0; m.chute.visible = s === 'chute';
     m.blob.visible = m.root.visible && s !== 'chute' && s !== 'fall';
     m.blob.position.set(p.x, W.floorAt(p.x, p.z, p.y + 0.1) + 0.05, p.z);
@@ -1279,6 +1300,27 @@
   // ======================================================================
   // Tiros
   // ======================================================================
+  // tiro automático: a mira passou em cima de um inimigo visível e no alcance da arma
+  function autoFireNow(p, dt) {
+    var on = p.src === 'pad' ? p.autoFire !== false : p.src === 'dev' && G.touch ? P.store.get('pdb-autofire') !== '0' : false;
+    if (!on || p.state !== 'alive' || p.veh || p.blade || p.sprint || G.st !== 'play') { p.afT = 0; return false; }
+    p.afC = (p.afC || 0) - dt;
+    if (p.afC <= 0) {
+      p.afC = 0.08; p.afHit = false;
+      var Wd = WEAPONS[weapon(p)], cp = Math.cos(p.pitch), ox = p.x, oy = p.y + (p.eye || 1.6), oz = p.z;
+      var fx = -Math.sin(p.yaw) * cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * cp;
+      var test = function (x, y, z) {
+        var tx = x - ox, ty = y - oy, tz = z - oz, d = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        if (d > Wd.range || d < 0.5) return false;
+        var dot = (tx * fx + ty * fy + tz * fz) / d; if (dot < 0.9) return false;
+        var off = Math.sqrt(Math.max(0, 1 - dot * dot)) * d; // distância da linha da mira até o alvo, em metros
+        return off < 0.55 && W.los(ox, oy, oz, x, y, z) && !smokeBlocks(ox, oy, oz, x, y, z);
+      };
+      for (var i = 0; i < bots.length && !p.afHit; i++) { var b = bots[i]; if (!b.dead && !b.chute && test(b.x, b.y + 1.0, b.z)) p.afHit = true; }
+      if (!p.afHit && versus()) players.forEach(function (o) { if (o && o !== p && o.state === 'alive' && test(o.x, o.y + 1.0, o.z)) p.afHit = true; });
+    }
+    return !!p.afHit && p.cd <= 0 && p.reload <= 0;
+  }
   function fire(p) {
     var wk = weapon(p), Wd = WEAPONS[wk];
     if (p.reload > 0 || p.cd > 0 || p.sprint) return;
@@ -1695,7 +1737,7 @@
   }
   function readPad(p, pr, k) {
     var I = p.in;
-    I.mx = P.num(pr.mx, -1, 1, 0); I.my = P.num(pr.my, -1, 1, 0); I.fire = !!pr.f;
+    I.mx = P.num(pr.mx, -1, 1, 0); I.my = P.num(pr.my, -1, 1, 0); I.fire = !!pr.f; p.autoFire = pr.af !== 0;
     var yaw = P.num(pr.yaw, -1e6, 1e6, k.yaw), pit = P.num(pr.pit, -1e6, 1e6, k.pit);
     var dy = clamp(yaw - k.yaw, -1.2, 1.2), dp = clamp(pit - k.pit, -1, 1); k.yaw = yaw; k.pit = pit;
     if (p.state !== 'out') { p.yaw -= dy; p.pitch = clamp(p.pitch + dp, -1.4, 1.4); }
@@ -2811,6 +2853,7 @@
   function startHost(tvMode) {
     audio();
     G.role = 'host'; G.tv = tvMode; G.st = 'lobby';
+    if (tvMode && gfx.preset === 'auto') { var bx = GFX_PRESETS.baixo; for (var gk in bx) gfx[gk] = bx[gk]; gfx.res = 0.5; applyGfx(); } // TV: começa leve para não travar
     var saved = P.store.get('pdb-tvcode'); G.code = P.validCode(saved) ? saved : P.newCode(); P.store.set('pdb-tvcode', G.code);
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { window.claude.hot.snapshot(function () { return { code: G.code, tv: G.tv }; }); } catch (e) { } }
     G.wseed = 1000 + (G.code.charCodeAt(0) * 131 + G.code.charCodeAt(1) * 31 + G.code.charCodeAt(2) * 7 + G.code.charCodeAt(3));
@@ -3030,6 +3073,9 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('#set .bsz'), function (b) { b.addEventListener('click', function () { P.store.set('pdb-bsize', b.getAttribute('data-s')); if (touchCtl) touchCtl.applyLook(); markLook(); }); });
   Array.prototype.forEach.call(document.querySelectorAll('#set .lefty'), function (c) { c.addEventListener('change', function () { P.store.set('pdb-lefty', c.checked ? '1' : '0'); if (touchCtl) touchCtl.applyLook(); markLook(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('#set .tapfire'), function (c) { c.checked = P.store.get('pdb-tapfire') !== '0'; c.addEventListener('change', function () { P.store.set('pdb-tapfire', c.checked ? '1' : '0'); if (touchCtl) touchCtl.setTapFire(c.checked); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('#set .autofire'), function (c) { c.checked = P.store.get('pdb-autofire') !== '0'; c.addEventListener('change', function () { P.store.set('pdb-autofire', c.checked ? '1' : '0'); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('#set .bedit'), function (b) { b.addEventListener('click', function () { if (!touchCtl) { toast('Os botões aparecem quando a partida começa.', 2); return; } $('set').hidden = true; touchCtl.edit(true); }); });
   function fullFail() { toast('A tela cheia foi bloqueada nesta página. Abra o jogo direto no navegador ou use F11 no computador.', 4); }
   function toggleFull() { P.toggleFullscreen(fullFail); }
   $('sfull').addEventListener('click', toggleFull); $('qfull').addEventListener('click', toggleFull); $('mfull').addEventListener('click', toggleFull);

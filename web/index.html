@@ -141,6 +141,13 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .ctl.air .bf,.ctl.air .bm,.ctl.air .bc,.ctl.air .ctop,.ctl.air .bi{display:none}
 .ctl.drive .bf,.ctl.drive .bm,.ctl.drive .bc,.ctl.drive .bj,.ctl.drive .bx,.ctl.drive .tray{display:none}
 .ctl.ride .bj,.ctl.ride .bc{display:none}
+.ctl.tapfire .bf{display:none}
+.ctl.editing .pb,.ctl.editing .stick{outline:2px dashed #ffffff99;outline-offset:2px}
+.ctl.editing .esel{outline:3px solid #ffcf4a!important}
+.ctl.editing .stick{opacity:.9}
+.ctl.editing .cz,.ctl.editing .tray{display:none}
+.editbar{position:absolute;left:50%;top:calc(var(--etop,60px));transform:translateX(-50%);z-index:30;background:rgba(10,12,8,.9);border:2px solid #ffcf4a;border-radius:12px;padding:8px 12px;max-width:min(92vw,560px);text-align:center;color:#fff;font-size:14px}
+.editbar p{margin:0 0 6px}.editbar div{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}.editbar .qbtn{min-width:44px;font-size:18px}.editbar .big{padding:8px 16px;min-height:40px}
 
 #sndon{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;background:#000c;border:2px solid #ffd37a;color:#fff;border-radius:12px;padding:12px 20px;font-size:18px}
 .diff{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:.4em 0}
@@ -259,6 +266,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <div class="setline"><label for="sens">Velocidade da mira</label><input type="range" id="sens" min="2" max="20" step="1" value="8"></div>
     <div class="setline"><label><input type="checkbox" id="inv"> Inverter mira para cima e para baixo</label></div>
     <div class="setline tonly"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
+    <div class="setline tonly"><label><input type="checkbox" class="tapfire"> Tocar na metade direita atira</label><label><input type="checkbox" class="autofire"> Tiro automático na mira</label><button class="qbtn bedit">Editar botões</button></div>
     <div class="setline"><label for="svol">Volume</label><input type="range" id="svol" min="0" max="100" step="5" value="80"></div>
     <div class="setline"><label for="svstep">Passos</label><input type="range" id="svstep" min="0" max="100" step="5" value="35"><label for="svmus">Música</label><input type="range" id="svmus" min="0" max="100" step="5" value="80"><label for="svfx">Tiros e efeitos</label><input type="range" id="svfx" min="0" max="100" step="5" value="100"><label for="svvox">Vozes</label><input type="range" id="svvox" min="0" max="100" step="5" value="90"></div>
     <div class="setline"><label><input type="checkbox" id="smus" checked> Música</label><label><input type="checkbox" id="sfps" checked> Mostrar FPS</label></div>
@@ -311,6 +319,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <div class="setline"><label for="psens">Velocidade da mira</label><input type="range" id="psens" min="2" max="20" step="1" value="8"></div>
     <div class="setline"><label><input type="checkbox" id="pinv"> Inverter mira para cima e para baixo</label></div>
     <div class="setline"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
+    <div class="setline"><label><input type="checkbox" class="tapfire"> Tocar na metade direita atira</label><label><input type="checkbox" class="autofire"> Tiro automático na mira</label><button class="qbtn bedit">Editar botões</button></div>
     <div class="row" style="justify-content:center"><button class="big alt" id="pfull">Tela cheia</button><button class="big alt" id="pleave">Sair</button><button class="big" id="pclose">Voltar ao jogo</button></div>
   </div>
   <div class="over rot" id="rotp"><h2>Vire o celular de lado</h2><p>O controle funciona com o celular deitado.</p></div>
