@@ -1387,6 +1387,7 @@
       if (vk >= 1) { p.vault = null; p.y = V.y1; p.ground = true; p.blockT = 0; A.land(); }
     } else {
       W.move(p, p.hvx * dt, p.hvz * dt, dt, down ? 0.7 : 1.75);
+      if (vehicles.length) pushFromVehicles(p);
       p.blockT = p.blocked && p.ground ? (p.blockT || 0) + dt : 0;
     }
     if (p.blocked && !p.vault) { p.hvx = (p.x - ox) / Math.max(dt, 0.001); p.hvz = (p.z - oz) / Math.max(dt, 0.001); }
@@ -2004,6 +2005,7 @@
     // aceleração e frenagem suaves (não muda de direção num quadro)
     var ka = 1 - Math.exp(-7 * dt); b.svx = (b.svx || 0) + (mx * spd - (b.svx || 0)) * ka; b.svz = (b.svz || 0) + (mz * spd - (b.svz || 0)) * ka;
     var blocked = W.move(b, b.svx * dt, b.svz * dt, dt, 1.75);
+    if (vehicles.length && !b.chute) { pushFromVehicles(b); blocked = b.blocked; }
     if (playing && blocked && ml > 0.1 && !b.detour) { b.blockT = (b.blockT || 0) + dt; if (b.blockT > 0.5) { b.blockT = 0; b.detour = findDetour(b, mx, mz); } } else b.blockT = Math.max(0, (b.blockT || 0) - dt);
     b.sprint = Math.hypot(b.svx, b.svz) > 5;
     if (blocked && b.ground) b.vy = 6.5;
@@ -2834,6 +2836,96 @@
     p.x = clamp(v.x + r * side * (VT[v.t].w / 2 + 0.9), 4, W.SIZE - 4); p.z = clamp(v.z + rz * side * (VT[v.t].w / 2 + 0.9), 4, W.SIZE - 4);
     p.y = W.floorAt(p.x, p.z, v.y + 2); p.vy = 0; p.veh = null; p.seat = -1;
   }
+  // ---- colisão de veículos (cápsulas no chão) ----
+  function vehCap(v, x, z, yaw) {
+    var V = VT[v.t], r = V.w / 2, h = Math.max(0, V.l / 2 - r), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    return [x + fx * h, z + fz * h, x - fx * h, z - fz * h, r];
+  }
+  function capDist(a, b) { // menor distância entre dois segmentos (2D) e a normal de b para a
+    var d1x = a[2] - a[0], d1z = a[3] - a[1], d2x = b[2] - b[0], d2z = b[3] - b[1], rx = a[0] - b[0], rz = a[1] - b[1];
+    var A1 = d1x * d1x + d1z * d1z, E = d2x * d2x + d2z * d2z, F = d2x * rx + d2z * rz, s = 0, t = 0;
+    if (A1 < 1e-6 && E < 1e-6) { s = t = 0; }
+    else if (A1 < 1e-6) { t = clamp(F / E, 0, 1); }
+    else {
+      var C = d1x * rx + d1z * rz;
+      if (E < 1e-6) { s = clamp(-C / A1, 0, 1); }
+      else {
+        var Bd = d1x * d2x + d1z * d2z, den = A1 * E - Bd * Bd;
+        s = den > 1e-6 ? clamp((Bd * F - C * E) / den, 0, 1) : 0;
+        t = (Bd * s + F) / E;
+        if (t < 0) { t = 0; s = clamp(-C / A1, 0, 1); } else if (t > 1) { t = 1; s = clamp((Bd - C) / A1, 0, 1); }
+      }
+    }
+    var px = a[0] + d1x * s, pz = a[1] + d1z * s, qx = b[0] + d2x * t, qz = b[1] + d2z * t, dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
+    if (d < 1e-4) { dx = rx || 1; dz = rz; d = Math.hypot(dx, dz) || 1; return { d: 0, nx: dx / d, nz: dz / d, cx: px, cz: pz }; }
+    return { d: d, nx: dx / d, nz: dz / d, cx: (px + qx) / 2, cz: (pz + qz) / 2 };
+  }
+  function vehHit(v, x, z, yaw) {
+    var ca = vehCap(v, x, z, yaw), best = null, la = VT[v.t].l / 2;
+    for (var i = 0; i < vehicles.length; i++) {
+      var o = vehicles[i]; if (o === v) continue;
+      var lo = VT[o.t].l / 2, ex = o.x - x, ez = o.z - z, mr = la + lo + 0.3;
+      if (ex * ex + ez * ez > mr * mr || Math.abs((o.y || 0) - (v.y || 0)) > 2.5) continue;
+      var cb = vehCap(o, o.x, o.z, o.yaw), r = capDist(ca, cb), pen = ca[4] + cb[4] - r.d;
+      if (pen > 0 && (!best || pen > best.pen)) best = { o: o, pen: pen, nx: r.nx, nz: r.nz, cx: r.cx, cz: r.cz };
+    }
+    return best;
+  }
+  function vehFree(v, x, z) { // o veículo pode ir para (x,z) sem entrar no cenário?
+    if (x < 4 || z < 4 || x > W.SIZE - 4 || z > W.SIZE - 4) return false;
+    var dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz); if (d < 1e-4) return true;
+    var V = VT[v.t], fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), ux = dx / d, uz = dz / d;
+    var ext = Math.abs(ux * fx + uz * fz) * V.l / 2 + Math.abs(ux * fz - uz * fx) * V.w / 2;
+    if (W.ray(v.x, (v.y || 0) + 0.8, v.z, ux, 0, uz, ext + d + 0.1).hit) return false;
+    return W.floorAt(x + ux * ext, z + uz * ext, (v.y || 0) + 1.0) - (v.y || 0) <= 1.6;
+  }
+  function shoveVeh(o, dx, dz) { if (vehFree(o, o.x + dx, o.z + dz)) { o.x += dx; o.z += dz; placeVeh(o); return true; } return false; }
+  function vehHeavy(o) { return o.dead || o.seats[0] >= 0 || o.t === 'caminhao' || o.t === 'trator'; }
+  // separa veículos encostados e faz o empurrado deslizar um pouco (só quem manda na partida)
+  function vehPhysics(dt) {
+    var n = vehicles.length;
+    for (var i = 0; i < n; i++) {
+      var v = vehicles[i];
+      if (v.kvx || v.kvz) {
+        if (v.seats[0] >= 0 || v.dead) { v.kvx = v.kvz = 0; }
+        else {
+          var mx = v.kvx * dt, mz = v.kvz * dt;
+          if (!shoveVeh(v, mx, mz)) v.kvx = v.kvz = 0;
+          var dmp = Math.pow(0.05, dt); v.kvx *= dmp; v.kvz *= dmp; v.spin += Math.hypot(mx, mz) / 0.4;
+          if (Math.abs(v.kvx) + Math.abs(v.kvz) < 0.2) v.kvx = v.kvz = 0;
+        }
+      }
+    }
+    for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
+      var p = vehicles[a], q = vehicles[b], lr = (VT[p.t].l + VT[q.t].l) / 2 + 0.2, ex = p.x - q.x, ez = p.z - q.z;
+      if (ex * ex + ez * ez > lr * lr || Math.abs((p.y || 0) - (q.y || 0)) > 2.5) continue;
+      var r = capDist(vehCap(p, p.x, p.z, p.yaw), vehCap(q, q.x, q.z, q.yaw)), pen = VT[p.t].w / 2 + VT[q.t].w / 2 - r.d;
+      if (pen <= 0.01) continue;
+      var pd = p.seats[0] >= 0, qd = q.seats[0] >= 0;
+      if (pd && qd) continue; // os dois motoristas já se bloqueiam ao dirigir
+      var pm = pd ? 0 : qd ? 1 : 0.5, qm = 1 - pm; pen += 0.02;
+      if (pm && !shoveVeh(p, r.nx * pen * pm, r.nz * pen * pm)) qm = 1;
+      if (qm && !shoveVeh(q, -r.nx * pen * qm, -r.nz * pen * qm) && pm < 1 && !pd) shoveVeh(p, r.nx * pen * (1 - pm), r.nz * pen * (1 - pm));
+    }
+  }
+  // tira pessoas e bots de dentro dos veículos
+  function vehHeight(t) { return t === 'caminhao' ? 3.0 : t === 'trator' ? 2.4 : t === 'moto' || t === 'quadri' ? 1.3 : 2.0; }
+  function pushFromVehicles(a) {
+    for (var i = 0; i < vehicles.length; i++) {
+      var v = vehicles[i]; if (a.veh === v) continue;
+      var V = VT[v.t], dx = a.x - v.x, dz = a.z - v.z, rr = V.l / 2 + 0.4;
+      if (dx * dx + dz * dz > rr * rr || a.y > (v.y || 0) + vehHeight(v.t) || a.y + 1.6 < (v.y || 0) + 0.2) continue;
+      var fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), lon = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
+      var hl = V.l / 2 + 0.3, hw = V.w / 2 + 0.3, pl = hl - Math.abs(lon), pw = hw - Math.abs(lat);
+      if (pl <= 0 || pw <= 0) continue;
+      var ox = a.x, oz = a.z;
+      if (pw < pl) lat = lat < 0 ? -hw : hw; else lon = lon < 0 ? -hl : hl;
+      a.x = v.x + fx * lon - fz * lat; a.z = v.z + fz * lon + fx * lat;
+      var bx = a.x, bz = a.z; W.collide(a, 1.75);
+      if (Math.hypot(a.x - bx, a.z - bz) > 0.05) { a.x = ox; a.z = oz; } // parede do outro lado: deixa onde estava
+      a.blocked = true;
+    }
+  }
   function driveVehicle(v, I, dt, p) {
     var V = VT[v.t];
     var thr = I.my, steer = I.mx;
@@ -2855,7 +2947,25 @@
     if (probe.hit || slope > 1.6 || nx < 4 || nz < 4 || nx > W.SIZE - 4 || nz > W.SIZE - 4) {
       if (Math.abs(v.speed) > 8) { var dmg = Math.abs(v.speed) * 3; v.hp -= dmg; burst(v.x + fx * V.l / 2, v.y + 1, v.z + fz * V.l / 2, 'spark', 8); A.bounce(0); if (p) p.shake = Math.max(p.shake, 0.5); }
       v.speed *= -0.25;
-    } else { v.x = nx; v.z = nz; }
+    } else {
+      var vh = vehHit(v, nx, nz, v.yaw);
+      if (vh) {
+        var o = vh.o, imp = Math.abs(v.speed), host = G.role !== 'client';
+        if (imp > 8) {
+          var dmg2 = imp * 2; v.hp -= dmg2; if (host) damageVehicle(o, dmg2);
+          burst(vh.cx, v.y + 1, vh.cz, 'spark', 8); A.bounce(0); if (p) p.shake = Math.max(p.shake, 0.45);
+        }
+        if (!vehHeavy(o) && host && imp > 1) { // empurra o parado
+          var kx = -vh.nx * imp * 0.7, kz = -vh.nz * imp * 0.7;
+          o.kvx = (o.kvx || 0) + kx; o.kvz = (o.kvz || 0) + kz; shoveVeh(o, -vh.nx * vh.pen, -vh.nz * vh.pen);
+          v.speed *= 0.45;
+        } else v.speed *= imp > 3 ? -0.25 : 0;
+        var rx2 = nx + vh.nx * (vh.pen + 0.02), rz2 = nz + vh.nz * (vh.pen + 0.02);
+        var still = vehHit(v, rx2, rz2, v.yaw);
+        if ((!still || still.pen < vh.pen) && vehFree(v, rx2, rz2)) { v.x = rx2; v.z = rz2; }
+        else { var cur = vehHit(v, v.x, v.z, v.yaw); if (cur && vh.pen < cur.pen - 0.001) { v.x = nx; v.z = nz; } }
+      } else { v.x = nx; v.z = nz; }
+    }
     v.spin += v.speed * dt / 0.4;
     // atropelar bots
     if (Math.abs(v.speed) > 5) bots.forEach(function (b) {
@@ -3329,6 +3439,7 @@
     } else {
       bots.forEach(function (b) { updateBot(b, dt); });
     }
+    if (G.role !== 'client' && vehicles.length) vehPhysics(dt);
     updateGrenades(dt); updateWeather(dt); updateSmokeClouds(dt); updatePings(dt); updateArcs(); arenaVisuals(); detailLOD(dt);
     dmgNums.forEach(function (d) { d.t -= dt; }); while (dmgNums.length && dmgNums[0].t <= 0) dmgNums.shift();
     players.forEach(function (p) { if (p) { if (p.killMark > 0) p.killMark -= dt; if (p.armorBreak > 0) p.armorBreak -= dt; } });
