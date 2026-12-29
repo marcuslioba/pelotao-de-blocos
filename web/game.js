@@ -1730,7 +1730,7 @@
     var cp = Math.cos(p.pitch), ox = p.x, oy = p.y + p.eye, oz = p.z;
     var fx = -Math.sin(p.yaw) * cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * cp;
     // ajuda de mira
-    var assist = (p.src === 'key' ? 0.14 : G.touch || p.src === 'pad' ? 0.07 : 0.02) * skill(p, 'assist') * (p.ads ? 0.6 : 1), best = null, bestA = assist;
+    var assist = (p.src === 'key' ? 0.14 : p.kbm ? 0.02 : G.touch || p.src === 'pad' ? 0.07 : 0.02) /* mouse mira sozinho: ajuda pequena, igual ao PC */ * skill(p, 'assist') * (p.ads ? 0.6 : 1), best = null, bestA = assist;
     bots.forEach(function (b) {
       if (b.dead || b.chute) return;
       // a ajuda puxa para a parte do corpo mais perto da mira: mirando na cabeça, continua na cabeça (tiro na cabeça vale o dobro)
@@ -2229,7 +2229,7 @@
   }
   function readPad(p, pr, k) {
     var I = p.in;
-    I.mx = P.num(pr.mx, -1, 1, 0); I.my = P.num(pr.my, -1, 1, 0); I.fire = !!pr.f; p.autoFire = pr.af !== 0;
+    I.mx = P.num(pr.mx, -1, 1, 0); I.my = P.num(pr.my, -1, 1, 0); I.fire = !!pr.f; p.autoFire = pr.af !== 0; p.kbm = !!pr.km; // notebook com teclado e mouse
     var yaw = P.num(pr.yaw, -1e6, 1e6, k.yaw), pit = P.num(pr.pit, -1e6, 1e6, k.pit);
     var dy = clamp(yaw - k.yaw, -1.2, 1.2), dp = clamp(pit - k.pit, -1, 1); k.yaw = yaw; k.pit = pit;
     if (p.state !== 'out') { p.yaw -= dy; p.pitch = clamp(p.pitch + dp, -1.4, 1.4); }

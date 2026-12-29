@@ -390,9 +390,9 @@
       else if (p.role === 'rfire') {
         clearTimeout(p.tm); clearTimeout(p.tg); st.ga = 0;
         if (!p.firing && !p.look && !p.gren && !p.two && Date.now() - p.t0 < 350) {
-          // toque rápido: um tiro; dois toques rápidos: entra ou sai da mira (sem tiro perdido)
+          // toque rápido: o tiro sai na hora; um segundo toque logo em seguida entra ou sai da mira
           if (tapT) { clearTimeout(tapT); tapT = 0; st.a = st.a ? 0 : 1; btn.aim.classList.toggle('on', !!st.a); vib(st.a ? [20, 30, 20] : 25); }
-          else tapT = setTimeout(function () { tapT = 0; st.s++; vib(10); onChange(st); }, 230);
+          else { st.s++; vib(10); tapT = setTimeout(function () { tapT = 0; }, 230); }
         }
         var any = false; for (var k2 in ptr) if (ptr[k2].role === 'fire' || (ptr[k2].role === 'rfire' && ptr[k2].firing)) any = true;
         if (!any) st.f = 0;

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-16",
+  "version": "2026.12.29-17",
   "server": 5,
   "files": {
     "app.webmanifest": "b75b8da939b2ae60eb36c8137b954b4033a3c37a3e8fb7e51ebfbcae40a0cea4",
@@ -19,10 +19,10 @@
     "capsula-1.mp3": "4d2cf7531e9bc10391bfd8382b17023d181c5c3af68fcf51b77e6f8cc6fe8ac6",
     "capsula-2.mp3": "e18d4161f9c4ee582268292c6fab982b0530cc96549fc8ecadcc38635b48749c",
     "cartucho.mp3": "3f3c55511ed45a1fd3d702406a758f3d5691bea79145e27b91dcd9bd27e139bc",
-    "common.js": "ba190647b24ffa51f587b0ff7fe8bbfb90526634992d7225a773ca63ec4cb4e4",
+    "common.js": "e6d45b363d8ec36b80cf51ea8ce9656dd1d36464342f56f4eb5c979d0110aec6",
     "engatilha.mp3": "dd8ee9c84fd96aef9640882aa9f4023c8bb7c1d1f1624caa90c086a39dc71dd2",
     "ferrolho.mp3": "c4a938360bb1c26004cfdded5ca4d2c7af2fb4dc3e5463d3b0a5aeb4500873a1",
-    "game.js": "8ed6e0dc94952442c428f0f7de71b3e6e3cdd402797fc4330c670532edcef9ba",
+    "game.js": "686ff9b7a199bb65b51237f4a5587b21f8327f892b51b0966af79f27d73d0f90",
     "icone-180.png": "87d99ccb46021001b544ab4d844bbec469b6143b550d7878f49a608994773b7c",
     "icone-192.png": "eabd77fc7660798f13027b1833829518ac8c9e617e67e5a91653e50f4b637988",
     "icone-512.png": "097472919444d269187796cd13d4e82ec1c89121bb414de13e5e14b6fbb92399",
@@ -33,7 +33,7 @@
     "musica-3.mp3": "b24c0291266b4cd4fa8551608622be61806fe517385fbba91ec76dd72aeae59e",
     "musica-4.mp3": "c71d0f35f874fc8eb6bebc7303626f04ac82381668d8dffe8e220682a6989c11",
     "musica-partida.mp3": "3ffb0dc0d4f15cacdcf29d7506b955d21d550c8efda59ff2f413fdcf777ae6b7",
-    "pad.js": "e764ed0ccc8b9a54f68f48af97144ed713f47cccaef262f05c28e4e9e498197b",
+    "pad.js": "d26f875be04441346139e3ff21178c312d2a6b336e65672d6d6bb54b184ed534",
     "qrcode.min.js": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
     "recarga-pente.mp3": "f08acc403e465684575c3146f8380d33d5f3f634fe7729c530f4ca63ffac09d3",
     "recarga-pistola.mp3": "99f5ca1965afd492a1cafcd306aca42b1ce2d25bad6792ac9dc1b8e9104a9395",
