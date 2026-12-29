@@ -64,7 +64,7 @@
     var box = document.createElement('div'); box.id = 'pkbm'; box.setAttribute('data-ui', '1');
     box.style.cssText = 'position:absolute;inset:52px 0 0 0;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(11,15,8,.92);color:#e9dfc4;text-align:center;padding:16px;cursor:pointer';
     box.innerHTML = '<div style="font:28px Impact,sans-serif;color:#ffcf4a">Clique para jogar com teclado e mouse</div>' +
-      '<div style="max-width:46em;font-size:16px;line-height:1.6">W A S D: andar · Mouse: mirar · Clique esquerdo: atirar · Clique direito (segurar): mira/luneta<br>Espaço: pular · Shift: correr · C ou Ctrl: agachar · R: recarregar · E: pegar/abrir/dirigir<br>G (segurar mostra a linha, soltar joga): granada · H: troca o tipo · 1 e 2: armas · 3: arma branca · 4: granada (clique joga) · Rodinha ou Q: troca a arma · V: arma branca · X: soltar · T: marcar<br>Esc solta o mouse</div>' +
+      '<div style="max-width:46em;font-size:16px;line-height:1.6">W A S D: andar · Mouse: mirar · Clique esquerdo: atirar · Clique direito (segurar): mira/luneta<br>Espaço: pular · Shift: correr · C ou Ctrl: agachar · R: recarregar · E: pegar/abrir/dirigir (atrás da parede: inclina à direita) · Q: inclina à esquerda<br>G (segurar mostra a linha, soltar joga): granada · H ou rodinha com G segurado: troca o tipo · 1 e 2: armas · 3: arma branca · 4: granada (clique joga) · Rodinha: troca a arma · Tab: Arsenal · V: arma branca · X: soltar · T: marcar<br>Esc solta o mouse</div>' +
       '<button class="big alt" id="pkbmtouch" data-ui="1" style="margin-top:10px">Usar controle de toque</button>';
     $('pad').appendChild(box);
     var note = document.createElement('div'); note.style.cssText = 'position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:5;display:none;background:rgba(0,0,0,.55);color:#e9dfc4;padding:3px 12px;border-radius:12px;font-size:13px;pointer-events:none'; note.textContent = 'Teclado e mouse · Esc solta o mouse'; $('pad').appendChild(note);
@@ -82,18 +82,18 @@
       if (!kbm.on || !kbm.locked) return; if (e.repeat && !/^(Key[WASD]|Arrow)/.test(e.code)) return;
       kbm.keys[e.code] = 1; var c = e.code;
       if (c === 'Space') st.j++; else if (c === 'KeyR') st.r++; else if (c === 'KeyE') { st.i++; st.ih = 1; } else if (c === 'KeyC' || c === 'ControlLeft') st.c++;
-      else if (c === 'KeyG') st.ga = 1; else if (c === 'KeyH') st.gt++; else if (c === 'KeyQ') st.w++; else if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { st.sl = +c.slice(5) - 1; st.sls = (st.sls || 0) + 1; kbm.gr = false; st.ga = 0; } else if (c === 'Digit4') { kbm.gr = !kbm.gr; st.ga = kbm.gr ? 1 : 0; } else if (c === 'KeyV') st.mm++; else if (c === 'KeyX') st.dr++; else if (c === 'KeyT') st.pg++;
+      else if (c === 'KeyG') st.ga = 1; else if (c === 'KeyH') st.gt++; else if (c === 'KeyQ') st.lq = 1; else if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { st.sl = +c.slice(5) - 1; st.sls = (st.sls || 0) + 1; kbm.gr = false; st.ga = 0; } else if (c === 'Digit4') { kbm.gr = !kbm.gr; st.ga = kbm.gr ? 1 : 0; } else if (c === 'KeyV') st.mm++; else if (c === 'KeyX') st.dr++; else if (c === 'KeyT') st.pg++;
       upd(); e.preventDefault();
     });
     document.addEventListener('keyup', function (e) {
       if (!kbm.on) return; delete kbm.keys[e.code];
-      if (e.code === 'KeyG' && st.ga) { st.ga = 0; st.n++; } if (e.code === 'KeyE') st.ih = 0; upd();
+      if (e.code === 'KeyG' && st.ga) { st.ga = 0; st.n++; } if (e.code === 'KeyE') st.ih = 0; if (e.code === 'KeyQ') st.lq = 0; upd();
     });
     document.addEventListener('mousemove', function (e) { if (!kbm.on || !kbm.locked) return; var k = (P.num(P.store.get('pdb-sens'), 2, 20, 8)) * 0.00028 * (st.a ? 0.5 : 1); st.yaw = Math.round((st.yaw + e.movementX * k) * 10000) / 10000; st.pit = Math.round((st.pit - e.movementY * k) * 10000) / 10000; dirty = true; });
     document.addEventListener('mousedown', function (e) { if (!kbm.on || !kbm.locked) return; if (e.button === 0) { if (kbm.gr) { kbm.gr = false; st.ga = 0; st.n++; } else { st.f = 1; st.s++; } } else if (e.button === 2) st.a = 1; dirty = true; e.preventDefault(); });
     document.addEventListener('mouseup', function (e) { if (!kbm.on) return; if (e.button === 0) st.f = 0; else if (e.button === 2) st.a = 0; dirty = true; });
     document.addEventListener('contextmenu', function (e) { if (kbm.on) e.preventDefault(); });
-    document.addEventListener('wheel', function (e) { if (!kbm.on || !kbm.locked) return; if (e.deltaY > 0) st.w++; else st.wb++; dirty = true; }, { passive: true });
+    document.addEventListener('wheel', function (e) { if (!kbm.on || !kbm.locked) return; if (st.ga) st.gt++; else if (e.deltaY > 0) st.w++; else st.wb++; dirty = true; }, { passive: true }); // segurando G, a rodinha troca explosiva/fumaça
     if (!hasTouch && P.store.get('pdb-kbm') !== '0') setOn(true);
   })();
   // ---- vozes ao vivo: escuta o microfone e manda pedacinhos de fala para a TV repetir (só na memória) ----
@@ -150,12 +150,37 @@
   $('psens').addEventListener('input', function () { ctl.setSens($('psens').value); });
   $('pinv').addEventListener('change', function () { ctl.setInv($('pinv').checked); });
 
+  // ---- Arsenal no celular/notebook: os dados vêm da TV (o progresso fica salvo lá) ----
+  var ars = { open: false, data: null, sig: '', seq: +(P.store.get('pdb-loseq') || 0), lo: null, ui: null };
+  try { var lo0 = JSON.parse(P.store.get('pdb-lo') || 'null'); if (lo0 && typeof lo0 === 'object') ars.lo = lo0; } catch (e) { }
+  function arsModel() { var d = ars.data || {}; return { name: d.n || name || 'Jogador', lv: d.lv || 1, prog: d.xp !== undefined ? { xp: d.xp, w: d.w || {}, s: d.s || {}, u: d.u || [], done: d.done || [], lo: d.lo } : { w: {}, s: {}, u: [], done: [] }, lo: ars.lo || d.lo, inMatch: tvState === 'play', kbd: kbm.on }; }
+  function openArs() {
+    if (!joined) return;
+    try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) { }
+    ars.open = true; dirty = true; $('pset').hidden = true;
+    ars.ui = P.ARS.ui(arsModel(), { change: function (lo) { ars.lo = lo; ars.seq++; P.store.set('pdb-lo', JSON.stringify(lo)); P.store.set('pdb-loseq', String(ars.seq)); dirty = true; }, close: function () { ars.open = false; dirty = true; } });
+  }
+  function closeArs() { var r = document.getElementById('ars'); if (r) r.hidden = true; ars.open = false; dirty = true; }
+  document.addEventListener('keydown', function (e) {
+    if (e.code !== 'Tab' && !(ars.open && e.code === 'Escape')) return;
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    e.preventDefault(); if (ars.open) closeArs(); else openArs();
+  });
+  (function () {
+    var b1 = document.createElement('button'); b1.className = 'big alt'; b1.id = 'pars'; b1.textContent = 'Arsenal'; b1.setAttribute('data-ui', '1');
+    var r1 = $('pstart') && $('pstart').parentNode; if (r1) r1.insertBefore(b1, $('pchange'));
+    b1.addEventListener('click', openArs);
+    var b2 = document.createElement('button'); b2.className = 'big alt'; b2.id = 'psars'; b2.textContent = 'Arsenal'; b2.setAttribute('data-ui', '1');
+    var r2 = $('pclose') && $('pclose').parentNode; if (r2) r2.insertBefore(b2, $('pclose'));
+    b2.addEventListener('click', openArs);
+  })();
   function send(now) {
     if (!room || !joined) return;
     if (!dirty && now - lastSend < 2000) return;
     dirty = false; lastSend = now;
-    var pr = { pad: code, id: myId, n: name, km: kbm.on && kbm.locked ? 1 : 0, af: P.store.get('pdb-autofire') === '0' || (kbm.on && kbm.locked) ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, wb: st.wb, ga: st.ga ? 1 : 0, mic: mic.on ? 1 : 0, dr: st.dr, pg: st.pg, sl: st.sl || 0, sls: st.sls || 0, kb: kbm.on ? 1 : 0, g: gCount, t: Math.round(now) };
+    var pr = { pad: code, id: myId, n: name, km: kbm.on && kbm.locked ? 1 : 0, lq: st.lq ? 1 : 0, af: P.store.get('pdb-autofire') === '0' || (kbm.on && kbm.locked) ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, wb: st.wb, ga: st.ga ? 1 : 0, mic: mic.on ? 1 : 0, dr: st.dr, pg: st.pg, sl: st.sl || 0, sls: st.sls || 0, kb: kbm.on ? 1 : 0, g: gCount, t: Math.round(now) };
     if (mic.out && Date.now() - mic.outT < 1500) pr.vc = mic.out; else pr.vc = null;
+    pr.ao = ars.open ? 1 : 0; pr.gp = st.gp === undefined ? 0.5 : st.gp; if (ars.lo) pr.lo = [ars.seq, ars.lo];
     try { room.presence(pr).catch(function () { }); } catch (e) { }
   }
   var gCount = 0;
@@ -208,6 +233,10 @@
     var me = null, list = Array.isArray(tv.pl) ? tv.pl : [];
     for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === myId) me = list[j];
     var slot = me ? P.num(me.sl, 0, 3, 0) : -1;
+    if (ars.open && me && me.ars && typeof me.ars === 'object') { // atualiza o Arsenal quando a TV manda progresso novo (sem redesenhar à toa)
+      var a0 = me.ars, sg = JSON.stringify([a0.xp, a0.w, a0.s, a0.u, a0.done, a0.lv, a0.n]);
+      if (sg !== ars.sig) { ars.sig = sg; ars.data = a0; if (!ars.lo && a0.lo) ars.lo = a0.lo; var rt = document.getElementById('ars'); if (rt && !rt.hidden && rt.update) rt.update(arsModel()); }
+    }
     if (slot >= 0) { $('pchip').style.background = P.COLORS[slot]; $('pwho').textContent = name || ('Jogador ' + (slot + 1)); }
     if (tv.st === 'lobby') {
       $('plobby').hidden = false; $('pstart').hidden = false; $('pstart').textContent = 'Começar';
@@ -232,7 +261,7 @@
       ctl.mode(s === 'plane' || s === 'fall' || s === 'chute' ? 'air' : +me.dv === 1 ? 'drive' : +me.dv === 2 ? 'ride' : '');
       ctl.setAction(typeof me.pr === 'string' ? me.pr : '');
       ctl.setWeapon(+me.re ? 'recarregando…' : (typeof me.w === 'string' ? me.w.slice(0, 20) : 'arma'), P.num(me.am, 0, 999, 0) + ' / ' + P.num(me.rs, 0, 999, 0), !!+me.lo);
-      ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); ctl.tick();
+      ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); if (Array.isArray(me.ws) && ctl.setSlots) ctl.setSlots(me.ws.map(function (x, i) { return i < 3 ? (typeof x === 'string' && /^[a-z]{0,12}$/.test(x) ? x : '') : P.num(x, 0, 2, 0); })); ctl.tick();
       if (lastHp >= 0 && hp < lastHp) ctl.vib(hp <= 0 ? [60, 40, 120] : 40);
       var k = P.num(me.k, 0, 999, 0); if (lastK >= 0 && k > lastK) ctl.vib([15, 40, 15]);
       var sh = P.num(me.sh, 0, 999, 0), hs = P.num(me.hs, 0, 999, 0);

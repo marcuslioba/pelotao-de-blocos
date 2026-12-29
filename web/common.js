@@ -167,6 +167,7 @@
     function role(el) {
       while (el && el !== root) {
         for (var k in btn) if (el === btn[k]) return k === 'aim' ? 'aim2' : k;
+        if (el.dataset && el.dataset.sl !== undefined) return 'slot';
         if (el.dataset && el.dataset.ui) return 'ui';
         el = el.parentNode;
       }
@@ -302,7 +303,7 @@
     var tapT = 0;
     function twoCheck(id) {
       var ids = Object.keys(ptr).filter(function (k) { return ptr[k].role === 'rfire'; });
-      if (ids.length === 2 && Date.now() - Math.min(ptr[ids[0]].t0, ptr[ids[1]].t0) < 350) ids.forEach(function (k) { var q = ptr[k]; q.two = true; q.ty = 0; q.done = false; clearTimeout(q.tm); clearTimeout(q.tg); });
+      if (false && ids.length === 2 && Date.now() - Math.min(ptr[ids[0]].t0, ptr[ids[1]].t0) < 350) ids.forEach(function (k) { var q = ptr[k]; q.two = true; q.ty = 0; q.done = false; clearTimeout(q.tm); clearTimeout(q.tg); });
     }
     function swipe() {
       var ids = Object.keys(ptr).filter(function (k) { return ptr[k].two; }); if (ids.length < 2 || ptr[ids[0]].done) return;
@@ -321,6 +322,7 @@
       var half = r || ((self.lefty ? fx > 0.5 : fx < 0.5) ? 'move' : 'aim');
       if (half === 'aim' && self.tapFire && !root.classList.contains('air') && !root.classList.contains('drive')) half = 'rfire'; // metade direita: toque atira, segurar rajada, arrastar gira a câmera
       var p = { role: half, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY };
+      if (half === 'slot') { var se = e.target; while (se && se !== root && (!se.dataset || se.dataset.sl === undefined)) se = se.parentNode; p.slot = se && se.dataset ? se.dataset.sl : -1; }
       ptr[e.pointerId] = p;
       if (p.role === 'move' || p.role === 'aim') { if (hints[0] && !hints[0].hidden) { for (var h = 0; h < hints.length; h++) hints[h].hidden = true; P.store.set('pdb-hinted', '1'); } }
       if (p.role !== 'more' && !tray.hidden && !(p.role === 'gren' || p.role === 'melee' || p.role === 'reload') && (p.role === 'move' || p.role === 'aim')) { }
@@ -362,19 +364,18 @@
           p.dist += Math.abs(dx) + Math.abs(dy); if (!p.firing && !st.ga && p.dist > 14) { p.look = true; clearTimeout(p.tm); clearTimeout(p.tg); }
           if (p.two) { p.ty = (p.ty || 0) + dy; swipe(); return; } // dois dedos: troca de arma, não mexe a câmera
           // puxada rápida e curta para cima = pulo (a câmera volta para onde estava; arrastar devagar continua girando)
-          if (!p.jumped && !st.ga && Date.now() - p.t0 < 260) {
+          if (false && !p.jumped && !st.ga && Date.now() - p.t0 < 260) { // puxada para cima não pula mais (confundia com olhar para cima): há o botão PULAR
             var fy = e.clientY - p.sy, fxd = Math.abs(e.clientX - p.sx);
             if (fy < -42 && fxd < -fy * 0.6) { p.jumped = true; p.look = true; clearTimeout(p.tm); clearTimeout(p.tg); st.j++; st.yaw = p.yaw0; st.pit = p.pit0; vib(18); onChange(st); return; }
           }
           if (p.jumped && Date.now() - p.t0 < 400) return;
           if (st.ga && !p.gren) {
-            // preparando a granada: deslizar o mesmo dedo para cima ou para baixo troca explosiva/fumaça (a câmera fica parada)
-            p.gy = (p.gy || 0) + dy;
-            if (Math.abs(p.gy) > 32) {
-              p.gy = 0; st.gt++; vib(14); onChange(st);
-              clearTimeout(p.tg); p.tg = setTimeout(function () { if (ptr[e.pointerId] === p && !p.two) { p.gren = true; st.n++; st.ga = 0; vib([30, 40, 60]); onChange(st); } }, 1300);
-            }
-            return;
+            // preparando a granada: deslizar o mesmo dedo para cima joga mais longe, para baixo mais perto (a câmera fica parada); soltar o dedo joga
+            var g0 = st.gp; st.gp = Math.round(Math.max(0, Math.min(1, (st.gp === undefined ? 0.5 : st.gp) - dy * 0.006)) * 100) / 100;
+            if (Math.floor(g0 * 5) !== Math.floor(st.gp * 5)) vib(6);
+            st.yaw = Math.round((st.yaw + dx * self.sens * 0.0006) * 10000) / 10000; // para os lados: gira para escolher onde jogar
+            clearTimeout(p.tg); p.tg = setTimeout(function () { if (ptr[e.pointerId] === p && !p.two) { p.gren = true; st.n++; st.ga = 0; vib([30, 40, 60]); onChange(st); } }, 2500);
+            onChange(st); return;
           }
         }
         var k = self.sens * 0.0007 * (st.a ? 0.45 : 1); // na mira gira mais devagar
@@ -388,7 +389,9 @@
       delete ptr[e.pointerId];
       if (p.role === 'move') { stick.classList.add('idle'); stick.style.left = idle.x + 'px'; stick.style.top = idle.y + 'px'; knob.style.transform = ''; st.mx = 0; st.my = 0; st.sp = 0; }
       else if (p.role === 'rfire') {
-        clearTimeout(p.tm); clearTimeout(p.tg); st.ga = 0;
+        clearTimeout(p.tm); clearTimeout(p.tg);
+        if (st.ga && !p.gren && !p.two) { p.gren = true; st.n++; vib([30, 40, 60]); } // com a linha da granada na tela, soltar o dedo joga
+        st.ga = 0;
         if (!p.firing && !p.look && !p.gren && !p.two && Date.now() - p.t0 < 350) {
           // toque rápido: o tiro sai na hora; um segundo toque logo em seguida entra ou sai da mira
           if (tapT) { clearTimeout(tapT); tapT = 0; st.a = st.a ? 0 : 1; btn.aim.classList.toggle('on', !!st.a); vib(st.a ? [20, 30, 20] : 25); }
@@ -399,7 +402,8 @@
       }
       else if (p.role === 'fire') { var still = false; for (var k in ptr) if (ptr[k].role === 'fire') still = true; if (!still) { st.f = 0; btn.fire.classList.remove('on'); } }
       else if (p.role === 'grab') { st.ih = 0; btn.grab.classList.remove('on'); }
-      else if (p.role === 'swap') { clearTimeout(p.tl); btn.swap.classList.remove('on'); if (!p.long) { st.w++; vib(8); } }
+      else if (p.role === 'swap') { clearTimeout(p.tl); btn.swap.classList.remove('on'); if (!p.long) { showTray(tray.hidden); vib(8); } }
+      else if (p.role === 'slot') { var sl0 = +p.slot; if (sl0 === 3) { st.gt = (st.gt || 0) + 1; vib(10); } else if (slots[sl0] !== '') { st.sl = sl0; st.sls = (st.sls || 0) + 1; vib(10); } }
       else if (p.role === 'aim2' || p.role === 'more') { }
       else if (btn[p.role]) btn[p.role].classList.remove('on');
       onChange(st);
@@ -434,6 +438,19 @@
       btn.swap.firstChild.textContent = name || 'arma'; btn.swap.lastChild.textContent = ammo || '';
       btn.swap.classList.toggle('low', !!low);
     };
+    var wsl = document.createElement('div'); wsl.className = 'wsl'; q('.ctop').insertBefore(wsl, btn.swap);
+    var slots = ['', '', 'faca'], slotCur = -1, slotKey = '';
+    function wsvg(k) { var sh = PDB.WICON[k] || PDB.WICON.faca, sc = k === 'gren' || k === 'smoke' ? 2.4 : 1; return '<svg viewBox="-50 -20 100 40"><g transform="scale(' + sc + ')">' + sh.map(function (pl) { var d = 'M' + pl[0] + ' ' + pl[1]; for (var i = 2; i < pl.length; i += 2) d += 'L' + pl[i] + ' ' + pl[i + 1]; return '<path d="' + d + 'Z"/>'; }).join('') + '</g></svg>'; }
+    // armas: tocar no ícone da arma que você quer (a da mão fica amarela)
+    this.setSlots = function (ws) {
+      if (!Array.isArray(ws)) return; var key = ws.join('|'); if (key === slotKey) return; slotKey = key;
+      slots = [String(ws[0] || ''), String(ws[1] || ''), String(ws[2] || 'faca')]; slotCur = +ws[3];
+      wsl.textContent = '';
+      var gb = document.createElement('button'); gb.className = 'pb wsb wgr'; gb.dataset.sl = 3; gb.innerHTML = wsvg(ws[4] === 'smoke' ? 'smoke' : 'gren') + '<i>' + (ws[4] === 'smoke' ? 'fumaça' : 'explosiva') + ' ×' + (ws[5] | 0) + '</i>';
+      for (var i = 0; i < 3; i++) { var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) : '<span>vazio</span>'; wsl.appendChild(b); }
+      wsl.appendChild(gb);
+    };
+    if (!document.getElementById('wslCss')) { var cs1 = document.createElement('style'); cs1.id = 'wslCss'; cs1.textContent = '.wsl{display:flex;gap:6px;pointer-events:auto}.wsl .wsb{position:relative;width:64px;height:40px;border-radius:10px;background:#1b1f14b3;border:2px solid #ffffff55}.wsl .wsb svg{width:56px;height:24px;fill:#9a9a90}.wsl .wsb.on{border-color:#ffcf4a;background:#3a2f12d0}.wsl .wsb.on svg{fill:#ffcf4a}.wsl .wsb.empty{opacity:.45}.wsl .wsb span{font-size:11px;font-family:system-ui,sans-serif}.wsl .wgr{width:76px;flex-direction:column;border-color:#ff8a6a}.wsl .wgr svg{width:30px;height:18px;fill:#ffcf4a}.wsl .wgr i{font-style:normal;font-size:10px;font-family:system-ui,sans-serif;color:#ffd9a0}.bw small:after{content:""!important}.ctl.tapfire:not(.air):not(.drive):not(.ride):not(.editing) .pb.bj{display:flex}.ctl.air .wsl,.ctl.drive .wsl{display:none}'; document.head.appendChild(cs1); }
     this.setGren = function (n, s, smoke) {
       n = n | 0; s = s | 0; var key = n + '|' + s + '|' + (smoke ? 1 : 0); if (key === lastG) return; lastG = key;
       var cur = smoke ? s : n;
@@ -467,4 +484,239 @@
     else P.fullscreen(onFail);
   };
   P.isTouch = function () { return (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0); };
+
+  PDB.WICON = {
+    pistola: [[-26, -12, 22, -12, 25, -9, 25, -3, -2, -3, -5, 3, -9, 3, -10, -1, -13, -1, -15, 15, -27, 15, -23, -3, -27, -3]],
+    rajada: [[-30, -9, 16, -9, 16, -1, -30, -1], [16, -6, 34, -6, 34, -2, 16, -2], [-2, -1, 4, -1, 8, 17, 1, 18], [-17, -1, -10, -1, -13, 13, -20, 13], [-30, -8, -44, -6, -44, 5, -40, 5, -40, -2, -30, -2]],
+    fuzil: [[-48, -6, -30, -9, -30, 3, -48, 8], [-30, -10, 6, -10, 6, 1, -30, 1], [6, -9, 28, -9, 28, 0, 6, 0], [28, -7, 46, -7, 46, -4, 28, -4], [38, -12, 41, -12, 41, -7, 38, -7], [-6, 1, 4, 1, 9, 15, 0, 18], [-21, 1, -14, 1, -17, 13, -24, 13], [-24, -13, -4, -13, -4, -10, -24, -10]],
+    escopeta: [[-48, -3, -18, -8, -18, 1, -48, 9], [-18, -9, -4, -9, -4, 1, -18, 1], [-4, -8, 47, -8, 47, -4, -4, -4], [2, -3, 40, -3, 40, 0, 2, 0], [12, -4, 28, -4, 28, 3, 12, 3], [-14, 1, -8, 1, -11, 12, -16, 12]],
+    precisao: [[-48, -4, -30, -7, -30, 2, -37, 2, -41, 8, -48, 8], [-30, -7, 10, -7, 10, 0, -30, 0], [10, -6, 49, -6, 49, -3, 10, -3], [-22, -16, 8, -16, 11, -14, 8, -11, -22, -11, -25, -14], [-15, -11, -12, -11, -12, -7, -15, -7], [0, -11, 3, -11, 3, -7, 0, -7], [-12, 0, -8, 0, -4, 7, -7, 8], [-24, 0, -18, 0, -20, 11, -25, 11]],
+    faca: [[-28, -3, -6, -3, -6, 4, -28, 4], [-7, -8, -3, -8, -3, 9, -7, 9], [-3, -4, 28, -4, 38, 0, 28, 3, -3, 3]],
+    facao: [[-30, -3, -10, -3, -10, 4, -30, 4], [-11, -8, -7, -8, -7, 9, -11, 9], [-7, -5, 30, -7, 42, -3, 40, 3, 30, 6, -7, 4]],
+    katana: [[-40, -2, -14, -2, -14, 2, -40, 2], [-15, -7, -11, -7, -11, 7, -15, 7], [-11, -2, 30, -4, 46, -8, 47, -6, 30, 1, -11, 2]],
+    espada: [[-34, -3, -26, -3, -26, 3, -34, 3], [-26, -2, -12, -2, -12, 2, -26, 2], [-12, -11, -8, -11, -8, 11, -12, 11], [-8, -4, 36, -4, 46, 0, 36, 4, -8, 4]],
+    taco: [[-44, -3, -40, -4, -40, 4, -44, 3], [-40, -2, -20, -3, 38, -6, 46, -3, 46, 3, 38, 6, -20, 3, -40, 2]],
+    machadinha: [[-38, -2, 30, -2, 30, 2, -38, 2], [16, -15, 30, -12, 30, 3, 34, 9, 24, 12, 20, 2, 16, 2]],
+    foice: [[-40, 6, 26, -6, 27, -3, -39, 9], [22, -6, 30, -8, 36, -2, 34, 8, 24, 16, 8, 19, 22, 10, 28, 2, 26, -4]],
+    vest: [[-12, -15, -5, -15, 0, -11, 5, -15, 12, -15, 15, -9, 13, 15, -13, 15, -15, -9]],
+    gren: [[-11, -6, 11, -6, 14, 0, 14, 8, 9, 15, -9, 15, -14, 8, -14, 0], [-5, -11, 5, -11, 5, -6, -5, -6], [5, -11, 14, -15, 16, -13, 7, -8]],
+    smoke: [[-10, -8, 10, -8, 10, 16, -10, 16], [-6, -12, 6, -12, 6, -8, -6, -8], [6, -12, 14, -16, 16, -14, 8, -10]]
+  };
+  // ======================================================================
+  // Arsenal: armas, acessórios, skins, títulos e desafios (TV, notebook e celular usam o mesmo catálogo)
+  // ======================================================================
+  var ARS = PDB.ARS = {};
+  ARS.WL = ['pistola', 'rajada', 'fuzil', 'escopeta', 'precisao'];
+  ARS.W = { // espelho dos números da arma em game.js (só para mostrar)
+    pistola: { name: 'Pistola P9', dmg: 19, rate: 0.2, mag: 12, reload: 1.2, spread: 0.018, range: 45, pellets: 1 },
+    rajada: { name: 'Submetralhadora Vespa', dmg: 13, rate: 0.07, mag: 32, reload: 1.7, spread: 0.03, range: 38, pellets: 1 },
+    fuzil: { name: 'Fuzil Garra', dmg: 22, rate: 0.11, mag: 30, reload: 1.8, spread: 0.013, range: 75, pellets: 1 },
+    escopeta: { name: 'Escopeta Trovão', dmg: 13, rate: 0.75, mag: 6, reload: 2.1, spread: 0.075, range: 22, pellets: 8 },
+    precisao: { name: 'Precisão Falcão', dmg: 96, rate: 1.05, mag: 5, reload: 2.4, spread: 0.0012, range: 110, pellets: 1 }
+  };
+  ARS.SKINS = [
+    { id: '', name: 'Original', col: '' }, { id: 'deserto', name: 'Deserto', col: '#c8a96a' }, { id: 'floresta', name: 'Floresta', col: '#4f6b3a' },
+    { id: 'tigre', name: 'Tigre', col: '#e0802a' }, { id: 'gelo', name: 'Gelo', col: '#bfe3f2' }, { id: 'rubi', name: 'Rubi', col: '#b3202c' },
+    { id: 'noite', name: 'Noite', col: '#2a3046' }, { id: 'neon', name: 'Neon', col: '#2fe0c0' }, { id: 'ouro', name: 'Dourada', col: '#e0b24a' }
+  ];
+  ARS.ATTS = [
+    { id: 'holo', slot: 'optic', name: 'Mira holográfica', d: 'ponto vermelho ao mirar' },
+    { id: 'scope', slot: 'optic', name: 'Luneta 4x', d: 'aproxima 4 vezes ao mirar' },
+    { id: 'laser', slot: 'laser', name: 'Mira laser', d: 'linha vermelha mostra o tiro' },
+    { id: 'grip', slot: 'grip', name: 'Empunhadura', d: '30% menos coice' },
+    { id: 'barrel', slot: 'barrel', name: 'Cano longo', d: '+15% alcance, mais precisão' },
+    { id: 'mag', slot: 'mag', name: 'Pente estendido', d: '+20% de balas no pente' }
+  ];
+  ARS.TITLES = [
+    { id: 'recruta', name: 'Recruta' }, { id: 'atirador', name: 'Atirador' }, { id: 'cacador', name: 'Caçador de cabeças' }, { id: 'falcao', name: 'Olho de Falcão' },
+    { id: 'fantasma', name: 'Fantasma' }, { id: 'piloto', name: 'Piloto Maluco' }, { id: 'medico', name: 'Médico de Guerra' }, { id: 'lenda', name: 'Lenda do Vale' }
+  ];
+  ARS.CH = [
+    { id: 'pist10', t: 'Derrube 10 inimigos com a Pistola P9', st: 'w:pistola', n: 10, xp: 300, r: ['skin:deserto'] },
+    { id: 'raj15', t: 'Derrube 15 inimigos com a Submetralhadora Vespa', st: 'w:rajada', n: 15, xp: 400, r: ['att:grip'] },
+    { id: 'fuz20', t: 'Derrube 20 inimigos com o Fuzil Garra', st: 'w:fuzil', n: 20, xp: 500, r: ['att:holo'] },
+    { id: 'esc15', t: 'Derrube 15 inimigos com a Escopeta Trovão', st: 'w:escopeta', n: 15, xp: 500, r: ['skin:tigre'] },
+    { id: 'pre10', t: 'Derrube 10 inimigos com a Precisão Falcão', st: 'w:precisao', n: 10, xp: 500, r: ['att:scope'] },
+    { id: 'hs10', t: 'Faça 10 headshots', st: 'hs', n: 10, xp: 400, r: ['att:laser'] },
+    { id: 'hspre5', t: 'Faça 5 headshots com a Precisão Falcão', st: 'hs_precisao', n: 5, xp: 600, r: ['skin:gelo'] },
+    { id: 'hs40', t: 'Faça 40 headshots', st: 'hs', n: 40, xp: 1000, r: ['title:cacador'] },
+    { id: 'far5', t: 'Derrube 5 inimigos a mais de 50 metros', st: 'far', n: 5, xp: 600, r: ['title:falcao'] },
+    { id: 'k50', t: 'Derrube 50 inimigos no total', st: 'k', n: 50, xp: 600, r: ['att:barrel'] },
+    { id: 'mel5', t: 'Derrube 5 inimigos com arma branca', st: 'mel', n: 5, xp: 400, r: ['skin:rubi'] },
+    { id: 'gren3', t: 'Derrube 3 inimigos com granada', st: 'gren', n: 3, xp: 400, r: ['att:mag'] },
+    { id: 'veh3', t: 'Atropele 3 inimigos', st: 'veh', n: 3, xp: 400, r: ['title:piloto'] },
+    { id: 'rev3', t: 'Levante 3 colegas abatidos', st: 'rev', n: 3, xp: 400, r: ['title:medico'] },
+    { id: 'win1', t: 'Vença 1 partida', st: 'win', n: 1, xp: 300, r: ['skin:floresta', 'title:atirador'] },
+    { id: 'k200', t: 'Derrube 200 inimigos no total', st: 'k', n: 200, xp: 1500, r: ['skin:noite', 'title:fantasma'] },
+    { id: 'win10', t: 'Vença 10 partidas', st: 'win', n: 10, xp: 2000, r: ['skin:neon', 'title:lenda'] }
+  ];
+  ARS.rewardName = function (r) {
+    var a = r.split(':'), k = a[0], id = a[1], f = function (L) { for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i].name; return id; };
+    return k === 'skin' ? 'skin ' + f(ARS.SKINS) : k === 'att' ? f(ARS.ATTS) : k === 'title' ? 'título "' + f(ARS.TITLES) + '"' : r;
+  };
+  ARS.val = function (pr, st) { if (!pr) return 0; if (st.indexOf('w:') === 0) return +(pr.w && pr.w[st.slice(2)]) || 0; return +(pr.s && pr.s[st]) || 0; };
+  ARS.has = function (pr, r) { return r === 'skin:' || r === 'title:recruta' || !!(pr && pr.u && pr.u.indexOf(r) >= 0); };
+  ARS.mastery = function (pr, wk) { var k = +(pr && pr.w && pr.w[wk]) || 0, M = [0, 5, 15, 30, 50], l = 0; for (var i = 1; i < M.length; i++) if (k >= M[i]) l = i; return l; };
+  ARS.canStart = function (pr, wk) { return wk === 'pistola' || wk === 'fuzil' || ARS.mastery(pr, wk) >= 1; };
+  ARS.hasSkin = function (pr, wk, id) { return !id || (id === 'ouro' ? ARS.mastery(pr, wk) >= 4 : ARS.has(pr, 'skin:' + id)); };
+  ARS.hasAtt = function (pr, wk, id) { return id === 'laser' && ARS.mastery(pr, wk) >= 2 ? true : id === 'mag' && ARS.mastery(pr, wk) >= 3 ? true : ARS.has(pr, 'att:' + id); };
+  ARS.cleanLo = function (lo, pr) { // só deixa o que a pessoa já liberou
+    lo = lo && typeof lo === 'object' ? lo : {};
+    var o = { start: ARS.WL.indexOf(lo.start) >= 0 && ARS.canStart(pr, lo.start) ? lo.start : 'fuzil', title: 'recruta', b: {} };
+    if (typeof lo.title === 'string' && ARS.has(pr, 'title:' + lo.title)) o.title = lo.title;
+    ARS.WL.forEach(function (wk) {
+      var b = lo.b && lo.b[wk] && typeof lo.b[wk] === 'object' ? lo.b[wk] : {}, c = {};
+      if ((b.optic === 'holo' || b.optic === 'scope') && wk !== 'precisao' && ARS.hasAtt(pr, wk, b.optic)) c.optic = b.optic;
+      ['laser', 'grip', 'barrel', 'mag'].forEach(function (k) { if (b[k] && ARS.hasAtt(pr, wk, k)) c[k] = 1; });
+      if (typeof b.skin === 'string' && b.skin && ARS.hasSkin(pr, wk, b.skin)) c.skin = b.skin;
+      o.b[wk] = c;
+    });
+    return o;
+  };
+  ARS.skinCol = function (id) { for (var i = 0; i < ARS.SKINS.length; i++) if (ARS.SKINS[i].id === id) return ARS.SKINS[i].col; return ''; };
+  ARS.titleName = function (id) { for (var i = 0; i < ARS.TITLES.length; i++) if (ARS.TITLES[i].id === id) return ARS.TITLES[i].name; return 'Recruta'; };
+  // marca desafios cumpridos; devolve a lista dos que acabaram de ser cumpridos
+  ARS.check = function (pr) {
+    var out = []; pr.done = pr.done || []; pr.u = pr.u || [];
+    ARS.CH.forEach(function (c) {
+      if (pr.done.indexOf(c.id) >= 0 || ARS.val(pr, c.st) < c.n) return;
+      pr.done.push(c.id); c.r.forEach(function (r) { if (pr.u.indexOf(r) < 0) pr.u.push(r); }); out.push(c);
+    });
+    return out;
+  };
+  ARS.stats = function (wk, b) { // barras do Arsenal: [nome, valor, máximo]
+    var W = ARS.W[wk]; b = b || {};
+    var sp = W.spread * (b.barrel ? 0.85 : 1);
+    return [['Dano', Math.round(W.dmg * W.pellets), 125], ['Tiros por seg.', Math.round(10 / W.rate) / 10, 15], ['Alcance', Math.round(W.range * (b.barrel ? 1.15 : 1)), 120],
+      ['Precisão', Math.round(100 - sp * 1000), 100], ['Recarga (s)', W.reload, 3], ['Pente', Math.round(W.mag * (b.mag ? 1.2 : 1)), 45]];
+  };
+
+  // Tela do Arsenal (a mesma no menu da TV, no notebook e no celular). m = dados, cb = { change(lo), close(), profile(id) }
+  ARS.ui = function (m, cb) {
+    if (!document.getElementById('arsCss')) {
+      var css = document.createElement('style'); css.id = 'arsCss';
+      css.textContent = '#ars{position:fixed;inset:0;z-index:40;background:#0b0f08f4;color:#f2ead2;overflow:auto;-webkit-overflow-scrolling:touch;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;padding:max(12px,2.2vh) max(12px,3vw)}' +
+        '#ars h2{margin:0;font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(26px,3.4vw,56px);color:#ffcf4a;letter-spacing:.03em}' +
+        '#ars .ah{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}#ars .ah .who{font-size:clamp(17px,1.7vw,30px);opacity:.9}' +
+        '#ars button{font:inherit;font-size:clamp(15px,1.35vw,26px);font-weight:700;color:#f2ead2;background:#ffffff14;border:2px solid #ffffff30;border-radius:10px;padding:.35em .8em;cursor:pointer;min-height:2.1em}' +
+        '#ars button.sel{background:#ffcf4a;color:#1a1209;border-color:#ffcf4a}#ars button:focus{outline:3px solid #fff;outline-offset:2px}#ars button[disabled]{opacity:.42;cursor:default}' +
+        '#ars .tabs,#ars .wl,#ars .opts{display:flex;flex-wrap:wrap;gap:8px}#ars .row2{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.2fr);gap:14px 28px;margin-top:12px}' +
+        '#ars .card{background:#00000055;border:2px solid #ffffff22;border-radius:14px;padding:14px}#ars h3{margin:0 0 6px;font-size:clamp(18px,1.6vw,30px);color:#ffcf4a}' +
+        '#ars .st{display:grid;grid-template-columns:9.5em 1fr 3.2em;gap:6px 10px;align-items:center;font-size:clamp(15px,1.3vw,25px)}#ars .bar{height:.7em;background:#ffffff1c;border-radius:6px;overflow:hidden}#ars .bar i{display:block;height:100%;background:#ffcf4a}' +
+        '#ars .ol{margin:10px 0 4px;font-size:clamp(15px,1.3vw,25px);opacity:.85}#ars .lock{font-size:clamp(13px,1.05vw,20px);opacity:.75;margin:2px 0 0}' +
+        '#ars .sw{display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.12em;margin-right:.35em;border:2px solid #0006}' +
+        '#ars .ch{display:grid;grid-template-columns:1fr minmax(120px,22%);gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff18;font-size:clamp(15px,1.3vw,25px)}#ars .ch.ok{color:#8be37f}#ars .ch small{display:block;opacity:.75;font-size:.85em}' +
+        '#ars .ft{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}#ars .hint{opacity:.7;font-size:clamp(13px,1.1vw,20px)}' +
+        '@media (max-width:760px){#ars .row2{grid-template-columns:1fr}}';
+      document.head.appendChild(css);
+    }
+    var root = document.getElementById('ars');
+    if (!root) { root = document.createElement('div'); root.id = 'ars'; root.setAttribute('data-ui', '1'); document.body.appendChild(root); }
+    root.hidden = false;
+    var pr = m.prog || {}, lo = ARS.cleanLo(m.lo || pr.lo, pr), tab = m.tab || 'armas', wsel = m.wsel || lo.start || 'fuzil';
+    function el(tag, txt, cls) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (cls) e.className = cls; return e; }
+    function btn(txt, sel, on, dis) { var b = el('button', txt); if (sel) b.classList.add('sel'); if (dis) b.disabled = true; b.addEventListener('click', function () { if (!b.disabled) on(); }); return b; }
+    function chg() { lo = ARS.cleanLo(lo, pr); if (cb.change) cb.change(lo); draw(); }
+    function needFor(r) { for (var i = 0; i < ARS.CH.length; i++) if (ARS.CH[i].r.indexOf(r) >= 0) { var c = ARS.CH[i]; return '🔒 ' + c.t + ' (' + Math.min(ARS.val(pr, c.st), c.n) + '/' + c.n + ')'; } return '🔒'; }
+    function draw() {
+      var foc = document.activeElement && root.contains(document.activeElement) ? document.activeElement.textContent : null;
+      root.textContent = '';
+      var h = el('div', null, 'ah'); h.appendChild(el('h2', 'Arsenal'));
+      h.appendChild(el('span', (m.name || 'Jogador') + ' · Nível ' + (m.lv || 1) + ' · ' + ARS.titleName(lo.title), 'who'));
+      root.appendChild(h);
+      if (m.profiles && m.profiles.length > 1) {
+        var pf = el('div', null, 'tabs'); pf.appendChild(el('span', 'Jogador:', 'ol'));
+        m.profiles.forEach(function (q) { pf.appendChild(btn(q.name, q.id === m.pid, function () { if (cb.profile) cb.profile(q.id); })); });
+        root.appendChild(pf);
+      }
+      var tb = el('div', null, 'tabs'); tb.style.marginTop = '8px';
+      [['armas', 'Armas'], ['desafios', 'Desafios'], ['titulo', 'Título']].forEach(function (t) { tb.appendChild(btn(t[1], tab === t[0], function () { tab = t[0]; draw(); })); });
+      root.appendChild(tb);
+      if (tab === 'armas') {
+        var wl = el('div', null, 'wl'); wl.style.marginTop = '12px';
+        ARS.WL.forEach(function (wk) { wl.appendChild(btn(ARS.W[wk].name + (lo.start === wk ? ' ★' : ''), wsel === wk, function () { wsel = wk; draw(); })); });
+        root.appendChild(wl);
+        var b = lo.b[wsel] || {}, row = el('div', null, 'row2'), c1 = el('div', null, 'card'), c2 = el('div', null, 'card');
+        c1.appendChild(el('h3', ARS.W[wsel].name));
+        var ml = ARS.mastery(pr, wsel), kills = ARS.val(pr, 'w:' + wsel);
+        c1.appendChild(el('p', 'Nível da arma ' + ml + ' · ' + kills + ' abates com ela', 'ol'));
+        var st = el('div', null, 'st');
+        ARS.stats(wsel, b).forEach(function (s) { st.appendChild(el('span', s[0])); var br = el('div', null, 'bar'), i = el('i'); i.style.width = Math.round(Math.min(1, s[1] / s[2]) * 100) + '%'; if (b.skin) i.style.background = ARS.skinCol(b.skin); br.appendChild(i); st.appendChild(br); st.appendChild(el('b', String(s[1]))); });
+        c1.appendChild(st);
+        var canS = ARS.canStart(pr, wsel);
+        var sb = btn(lo.start === wsel ? '★ Arma inicial' : 'Usar como arma inicial', lo.start === wsel, function () { lo.start = wsel; chg(); }, !canS);
+        var sp = el('div'); sp.style.marginTop = '12px'; sp.appendChild(sb);
+        sp.appendChild(el('p', canS ? 'Arma inicial vale no Mata-mata, na Bandeira e na Bomba. No Battle Royale todos começam com a pistola.' : '🔒 Derrube 5 inimigos com ela para liberar como arma inicial (' + Math.min(kills, 5) + '/5)', 'lock'));
+        c1.appendChild(sp);
+        // acessórios
+        c2.appendChild(el('h3', 'Acessórios'));
+        function line(label, opts) { c2.appendChild(el('p', label, 'ol')); var o = el('div', null, 'opts'); opts.forEach(function (x) { o.appendChild(x); }); c2.appendChild(o); }
+        if (wsel === 'precisao') c2.appendChild(el('p', 'Mira: luneta já vem na arma', 'ol'));
+        else {
+          var locks = [];
+          line('Mira', [btn('Nenhuma', !b.optic, function () { b.optic = ''; lo.b[wsel] = b; chg(); })].concat(['holo', 'scope'].map(function (id) { var ok = ARS.hasAtt(pr, wsel, id); if (!ok) locks.push(needFor('att:' + id)); return btn((ok ? '' : '🔒 ') + (id === 'holo' ? 'Holográfica' : 'Luneta 4x'), b.optic === id, function () { b.optic = id; lo.b[wsel] = b; chg(); }, !ok); })));
+          locks.forEach(function (t) { c2.appendChild(el('p', t, 'lock')); });
+        }
+        [['laser', 'Laser'], ['grip', 'Empunhadura'], ['barrel', 'Cano'], ['mag', 'Pente']].forEach(function (a) {
+          var ok = ARS.hasAtt(pr, wsel, a[0]), A0 = ARS.ATTS.filter(function (x) { return x.id === a[0]; })[0];
+          line(a[1] + ': ' + A0.d, [btn(a[0] === 'barrel' ? 'Normal' : a[0] === 'mag' ? 'Normal' : 'Sem', !b[a[0]], function () { b[a[0]] = 0; lo.b[wsel] = b; chg(); }), btn((ok ? '' : '🔒 ') + A0.name, !!b[a[0]], function () { b[a[0]] = 1; lo.b[wsel] = b; chg(); }, !ok)]);
+          if (!ok) c2.appendChild(el('p', a[0] === 'laser' ? '🔒 Nível 2 da arma ou: ' + needFor('att:laser').slice(3) : a[0] === 'mag' ? '🔒 Nível 3 da arma ou: ' + needFor('att:mag').slice(3) : needFor('att:' + a[0]), 'lock'));
+        });
+        c2.appendChild(el('p', 'Skin', 'ol'));
+        var sk = el('div', null, 'opts'), skl = [];
+        ARS.SKINS.forEach(function (s) {
+          var ok = ARS.hasSkin(pr, wsel, s.id), bb = btn((ok ? '' : '🔒 ') + s.name, (b.skin || '') === s.id, function () { b.skin = s.id; lo.b[wsel] = b; chg(); }, !ok);
+          if (s.col) { var d = el('i', null, 'sw'); d.style.background = s.col; bb.insertBefore(d, bb.firstChild); }
+          sk.appendChild(bb); if (!ok && s.id) skl.push(s.id === 'ouro' ? '🔒 Dourada: nível 4 da arma (50 abates com ela)' : s.name + ': ' + needFor('skin:' + s.id).slice(3));
+        });
+        c2.appendChild(sk);
+        if (skl.length) c2.appendChild(el('p', '🔒 ' + skl.join(' · '), 'lock'));
+        row.appendChild(c1); row.appendChild(c2); root.appendChild(row);
+      } else if (tab === 'desafios') {
+        var cd = el('div', null, 'card'); cd.style.marginTop = '12px';
+        var nd = ARS.CH.filter(function (c) { return (pr.done || []).indexOf(c.id) >= 0; }).length;
+        cd.appendChild(el('h3', 'Desafios cumpridos: ' + nd + ' de ' + ARS.CH.length));
+        ARS.CH.forEach(function (c) {
+          var v = Math.min(ARS.val(pr, c.st), c.n), ok = (pr.done || []).indexOf(c.id) >= 0, r = el('div', null, 'ch' + (ok ? ' ok' : ''));
+          var t = el('div', (ok ? '✓ ' : '') + c.t); t.appendChild(el('small', 'Prêmio: ' + c.r.map(ARS.rewardName).join(' + ') + ' + ' + c.xp + ' XP')); r.appendChild(t);
+          var bw = el('div'); var br = el('div', null, 'bar'), i = el('i'); i.style.width = Math.round(v / c.n * 100) + '%'; if (ok) i.style.background = '#8be37f'; br.appendChild(i); bw.appendChild(br); bw.appendChild(el('small', v + ' / ' + c.n)); r.appendChild(bw);
+          cd.appendChild(r);
+        });
+        root.appendChild(cd);
+      } else {
+        var ct = el('div', null, 'card'); ct.style.marginTop = '12px'; ct.appendChild(el('h3', 'Título que aparece no seu nome'));
+        var to = el('div', null, 'opts'), tl = [];
+        ARS.TITLES.forEach(function (t) { var ok = ARS.has(pr, 'title:' + t.id); to.appendChild(btn((ok ? '' : '🔒 ') + t.name, lo.title === t.id, function () { lo.title = t.id; chg(); }, !ok)); if (!ok) tl.push(t.name + ': ' + needFor('title:' + t.id).slice(3)); });
+        ct.appendChild(to); tl.forEach(function (x) { ct.appendChild(el('p', '🔒 ' + x, 'lock')); });
+        root.appendChild(ct);
+      }
+      var ft = el('div', null, 'ft'), back = btn('Voltar', false, function () { root.hidden = true; if (cb.close) cb.close(); });
+      back.id = 'arsBack'; ft.appendChild(back);
+      ft.appendChild(el('span', m.inMatch ? 'A partida continua enquanto o Arsenal está aberto. O que você muda vale na hora para as armas que está carregando.' + (m.kbd ? ' Tab ou Esc fecha.' : '') : 'Suas escolhas ficam salvas.' + (m.kbd ? ' Tab ou Esc fecha.' : ''), 'hint'));
+      root.appendChild(ft);
+      var all = root.querySelectorAll('button:not([disabled])'), f = null;
+      if (foc) for (var q = 0; q < all.length; q++) if (all[q].textContent === foc) { f = all[q]; break; }
+      try { (f || all[0]).focus({ preventScroll: !!f }); } catch (e) { }
+    }
+    // setas do controle remoto: anda entre os botões
+    if (!root._nav) {
+      root._nav = true;
+      root.addEventListener('keydown', function (e) {
+        var c = e.keyCode; if (c < 37 || c > 40) return;
+        var L = Array.prototype.slice.call(root.querySelectorAll('button:not([disabled])')), i = L.indexOf(document.activeElement); if (!L.length) return;
+        e.preventDefault(); e.stopPropagation();
+        var cur = L[i] || L[0], r0 = cur.getBoundingClientRect(), best = null, bs = 1e9;
+        L.forEach(function (b) {
+          if (b === cur) return; var r = b.getBoundingClientRect(), dx = (r.left + r.width / 2) - (r0.left + r0.width / 2), dy = (r.top + r.height / 2) - (r0.top + r0.height / 2);
+          var ok = c === 39 ? dx > 4 : c === 37 ? dx < -4 : c === 40 ? dy > 4 : dy < -4; if (!ok) return;
+          var s = c === 39 || c === 37 ? Math.abs(dx) + Math.abs(dy) * 3 : Math.abs(dy) + Math.abs(dx) * 0.5; if (s < bs) { bs = s; best = b; }
+        });
+        if (!best) best = c === 40 || c === 39 ? L[(i + 1) % L.length] : L[(i - 1 + L.length) % L.length];
+        best.focus(); try { best.scrollIntoView({ block: 'nearest' }); } catch (e2) { }
+      }, true);
+    }
+    root.update = function (m2) { m = m2; pr = m.prog || {}; lo = ARS.cleanLo(m.lo || pr.lo, pr); draw(); };
+    draw();
+    return root;
+  };
 })();

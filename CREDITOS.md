@@ -45,3 +45,5 @@
 - **Leitor de QR Code (web/jsqr.js):** jsQR 1.4.0, licença Apache 2.0 (https://github.com/cozmo/jsQR).
 - **Gerador de QR Code (web/qrcode.min.js):** qrcode-generator, licença MIT.
 - **Motor 3D (web/three.min.js):** three.js r128, licença MIT.
+- **Chuva (web/chuva.mp3 e web/chuva-dentro.mp3):** gravações reais "RAINVege_ForestRain_LOOP_01" e "RAINInt_ForestCabinRain_LOOP_01" do "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Obtidas do repositório facebookincubator/Meta-open-sound, convertidas para MP3 mono. Licença completa em LICENCA-oculus-audio-pack-CC-BY-4.0.txt.
+- **Música da partida:** o jogo toca na partida só arquivos web/musica-guerra-1.mp3 a web/musica-guerra-3.mp3, quando existirem (trilha de guerra gravada, com licença que permita distribuir). As músicas animadas tocam só no menu.

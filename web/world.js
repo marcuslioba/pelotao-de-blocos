@@ -265,7 +265,8 @@
       var w = 7 + Math.floor(rng() * 3), d = 6 + Math.floor(rng() * 3), hh = 3.2;
       var x0 = L[0] - w / 2, z0 = L[1] - d / 2, fy = G(L[0], L[1]);
       // assenta o chão
-      var col = plaster(), ruin = li % 2 === 1 || rng() < 0.35;
+      // variedade: casas inteiras, casas danificadas (buraco no telhado, rachaduras) e ruínas
+      var col = plaster(), kind = [0, 2, 1, 0, 2, 1, 1, 0, 2, 1][li % 10], ruin = kind === 2, dmg = kind === 1;
       box(L[0], fy - 0.4, L[1], w + 0.6, 0.55, d + 0.6, PAL.base, 0, true, 1);
       fy += 0.15;
       box(L[0], fy - 0.05, L[1], w - 0.2, 0.06, d - 0.2, PAL.wood, 0, false);
@@ -304,7 +305,19 @@
         var rh = 1.6, rcol = PAL.roof[li % 2];
         var slope = Math.atan2(rh, d / 2), rl = Math.hypot(rh, d / 2) + 0.3;
         props.addGeo(BOX, mat(L[0], fy + hh + rh / 2, z0 + d / 4, 0, w + 0.6, 0.18, rl, slope), rcol);
-        props.addGeo(BOX, mat(L[0], fy + hh + rh / 2, z0 + d * 3 / 4, 0, w + 0.6, 0.18, rl, -slope), rcol);
+        if (!dmg) props.addGeo(BOX, mat(L[0], fy + hh + rh / 2, z0 + d * 3 / 4, 0, w + 0.6, 0.18, rl, -slope), rcol);
+        else {
+          // metade do telhado caiu: sobra um pedaço, as vigas aparecem e as telhas estão no chão
+          var keep = (w + 0.6) * 0.45;
+          props.addGeo(BOX, mat(x0 - 0.3 + keep / 2, fy + hh + rh / 2, z0 + d * 3 / 4, 0, keep, 0.18, rl, -slope), rcol);
+          for (var vb = 0; vb < 3; vb++) props.addGeo(BOX, mat(x0 - 0.3 + keep + 0.6 + vb * ((w - keep) / 3), fy + hh + rh / 2, z0 + d * 3 / 4, 0, 0.16, 0.16, rl, -slope), PAL.woodDark);
+          props.addGeo(BOX, mat(x0 + w * 0.68, fy + 0.5, z0 + d * 0.66, 0.4, w * 0.4, 0.16, rl * 0.8, 0.55), rcol);
+          for (var tb = 0; tb < 4; tb++) props.addGeo(BOX, mat(x0 + w * (0.5 + tb * 0.1), fy + 0.08, z0 + d * (0.4 + (tb % 2) * 0.25), tb, 0.5, 0.08, 0.35), rcol);
+          // rachaduras escuras nas paredes
+          props.addGeo(BOX, mat(x0 + w * 0.3, fy + hh * 0.62, z0 - 0.17, 0, 0.06, 1.3, 0.02, 0, 0.5), PAL.woodDark);
+          props.addGeo(BOX, mat(x0 + w + 0.17, fy + hh * 0.55, z0 + d * 0.4, 0, 0.02, 1.1, 0.06, -0.4), PAL.woodDark);
+          World.smokes.push([L[0] + w * 0.2, fy + hh + 1, L[1] + d * 0.2]);
+        }
         // empenas
         var tri = new THREE.BufferGeometry();
         tri.setAttribute('position', new THREE.Float32BufferAttribute([-d / 2, 0, 0, d / 2, 0, 0, 0, rh, 0, -d / 2, 0, -0.01, 0, rh, -0.01, d / 2, 0, -0.01], 3));

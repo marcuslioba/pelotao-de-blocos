@@ -287,16 +287,24 @@
     var lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 0.05; lfo.connect(lg); lg.connect(windGain.gain); lfo.start();
     s.connect(f); f.connect(windGain); windGain.connect(amb); s.start();
   }
+  // chuva: gravação real em loop (fora e dentro de casa), volume baixo; sem o arquivo, chuva sintética bem baixinha
+  var rainIn = null, rainK = 0;
+  function rainLoop(name, vol, cb) { var go = function () { if (!buf[name] || !rainGain) return cb(null); var s = ctx.createBufferSource(); s.buffer = buf[name]; s.loop = true; var g = ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(rainGain); s.start(); cb({ s: s, g: g }); }; if (buf[name]) go(); else loadOne(name, go); }
   A.setRain = function (on) {
     if (!ctx) return;
     if (on && !rainGain) {
-      var s = ctx.createBufferSource(); s.buffer = noise; s.loop = true;
-      var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.4;
-      var f2 = ctx.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 500;
-      rainGain = ctx.createGain(); rainGain.gain.value = 0; rainGain.gain.setTargetAtTime(0.32, now(), 1.5);
-      s.connect(f); f.connect(f2); f2.connect(rainGain); rainGain.connect(amb); s.start(); rainGain.src = s;
-    } else if (!on && rainGain) { var g = rainGain; rainGain = null; g.gain.setTargetAtTime(0, now(), 1); setTimeout(function () { try { g.src.stop(); } catch (e) { } }, 4000); }
+      rainGain = ctx.createGain(); rainGain.gain.value = 0; rainGain.gain.setTargetAtTime(0.5, now(), 2); rainGain.connect(amb); rainGain.parts = [];
+      var rg = rainGain;
+      rainLoop('chuva', 1, function (a) {
+        if (rg !== rainGain) { if (a) try { a.s.stop(); } catch (e) { } return; }
+        if (a) { rg.parts.push(a); rg.out = a; rainLoop('chuva-dentro', 0, function (b) { if (b) { rg.parts.push(b); rg.inn = b; A.rainIndoor(rainK); } }); return; }
+        var s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; // reserva: sem o arquivo
+        var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; var g = ctx.createGain(); g.gain.value = 0.25;
+        s.connect(f); f.connect(g); g.connect(rg); s.start(); rg.parts.push({ s: s, g: g });
+      });
+    } else if (!on && rainGain) { var g = rainGain; rainGain = null; g.gain.setTargetAtTime(0, now(), 1); setTimeout(function () { (g.parts || []).forEach(function (q) { try { q.s.stop(); } catch (e) { } }); }, 4000); }
   };
+  A.rainIndoor = function (k) { rainK = k; if (!rainGain || !rainGain.out) return; rainGain.out.g.gain.setTargetAtTime(1 - k * 0.85, now(), 0.4); if (rainGain.inn) rainGain.inn.g.gain.setTargetAtTime(k * 0.9, now(), 0.4); };
   A.thunder = function (dist) {
     if (!A.ready()) return;
     var t = now() + clamp(dist / 340, 0.2, 3), v = 1 / (1 + dist / 60);
@@ -321,13 +329,17 @@
   // ---- música: marcha tensa feita de sintetizador ----
   var seq = null, mode = 'calm';
   // músicas em rodízio: toca uma inteira e passa para a próxima; só a que está tocando fica na memória
-  var MUSIC_LIST = ['musica-partida', 'musica-2', 'musica-3', 'musica-4'], musIdx = 0, trk = null, musLevel = 1, musBusy = false, musTried = 0;
+  // menu: as músicas animadas; partida: só trilha de guerra gravada (musica-guerra-N.mp3); sem ela, a partida fica só com os sons do campo
+  var MENU_LIST = ['musica-partida', 'musica-2', 'musica-3', 'musica-4'], WAR_LIST = []; // só as que existem (o manifesto da versão de casa lista os arquivos): sem pedir arquivo que não existe
+  try { if (window.PDB && window.PDB.LOCAL) { var mx = new XMLHttpRequest(); mx.open('GET', 'manifest.json', true); mx.onload = function () { try { var mf = JSON.parse(mx.responseText); Object.keys(mf.files || {}).sort().forEach(function (f) { var m = /^(musica-guerra-\d+)\.mp3$/.exec(f); if (m) WAR_LIST.push(m[1]); }); } catch (e) { } }; mx.send(); } } catch (e) { }
+  var noFile = {}, MUSIC_LIST = MENU_LIST, musIdx = 0, trk = null, musLevel = 1, musBusy = false, musTried = 0, musList = 'menu';
   function playMusicIdx(i) {
-    if (musBusy || !ctx) return; musBusy = true;
+    if (musBusy || !ctx || !MUSIC_LIST.length) return; musBusy = true;
     var name = MUSIC_LIST[i % MUSIC_LIST.length];
     var go = function () {
       musBusy = false;
-      if (!buf[name]) { musTried++; if (musTried < MUSIC_LIST.length) { musIdx = (i + 1) % MUSIC_LIST.length; playMusicIdx(musIdx); } return; }
+      if (!buf[name]) { if (WAR_LIST.indexOf(name) >= 0) noFile[name] = 1; musTried++; if (musTried < MUSIC_LIST.length) { musIdx = (i + 1) % MUSIC_LIST.length; playMusicIdx(musIdx); } return; }
+      if (MUSIC_LIST.indexOf(name) < 0) return; // trocou de lista enquanto carregava
       musTried = 0;
       var old = trk; if (old) { old.gain.gain.setTargetAtTime(0.0001, now(), 0.6); setTimeout(function () { try { old.src.stop(); } catch (e) { } }, 3000); }
       trk = play(name, 0.0001, 1, 0, 0, mus, false); if (!trk) return;
@@ -336,10 +348,15 @@
       me.src.onended = function () { if (trk === me) { delete buf[name]; trk = null; musIdx = (i + 1) % MUSIC_LIST.length; playMusicIdx(musIdx); } };
       MUSIC_LIST.forEach(function (n) { if (n !== name) delete buf[n]; }); // libera a memória das outras
     };
-    if (buf[name]) go(); else loadOne(name, go);
+    if (buf[name]) go(); else if (noFile[name]) { musBusy = false; musTried++; if (musTried < MUSIC_LIST.length) { musIdx = (i + 1) % MUSIC_LIST.length; playMusicIdx(musIdx); } } else loadOne(name, go);
   }
   A.nextMusic = function () { if (trk) { try { trk.src.stop(); } catch (e) { } } };
   A.musicMode = function (m) {
+    var want = m === 'menu' ? 'menu' : 'war';
+    if (want !== musList && seq === 'files') {
+      MUSIC_LIST.forEach(function (n) { delete buf[n]; }); musList = want; MUSIC_LIST = want === 'menu' ? MENU_LIST : WAR_LIST; musIdx = 0; musTried = 0;
+      var old = trk; trk = null; if (old) { old.gain.gain.setTargetAtTime(0.0001, now(), 0.5); setTimeout(function () { try { old.src.stop(); } catch (e) { } }, 2500); }
+    }
     mode = m === 'menu' || m === 'final' ? (m === 'final' ? 'fight' : 'calm') : m;
     musLevel = m === 'menu' ? 0.9 : m === 'calm' ? 1.0 : 1.25;
     if (seq === 'files') { if (trk) trk.gain.gain.setTargetAtTime(musLevel, now(), 0.8); else if (!musBusy && musTried === 0) playMusicIdx(musIdx); return; }
