@@ -417,6 +417,14 @@ func updateGame() string {
 		}
 	}
 	mb, _ := json.MarshalIndent(m, "", "  ")
+	// apaga arquivos de versões antigas que saíram do jogo
+	if ents, err := os.ReadDir(dir); err == nil {
+		for _, e := range ents {
+			if _, ok := m.Files[e.Name()]; !ok && e.Name() != "manifest.json" && !e.IsDir() && safeName.MatchString(e.Name()) {
+				os.Remove(filepath.Join(dir, e.Name()))
+			}
+		}
+	}
 	os.WriteFile(filepath.Join(dir, "manifest.json"), mb, 0644)
 	if _, ok := cacheValid(dir); !ok {
 		return ""

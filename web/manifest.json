@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.29-8",
+  "version": "2026.12.29-9",
   "server": 5,
   "files": {
     "app.webmanifest": "b75b8da939b2ae60eb36c8137b954b4033a3c37a3e8fb7e51ebfbcae40a0cea4",
-    "audio.js": "cbdc43154e18b1010940fc6586063d294b0510f63f4d2b197d01eb7edce36615",
+    "audio.js": "f751f1fe2e5766c4d63364992c726a712223a25ec6e43549a50879a9c479dd03",
     "b-ataque-1.mp3": "7f9642620a5921245f8d9b27e49a8f97ffe86453e0d069c2c2070886644742f2",
     "b-ataque-2.mp3": "bb573e99e5e6f6263419a08438856ed8d277f082eea82e606c98ebf5da8c1113",
     "b-ataque-3.mp3": "14b4f079b8027c630ad163dd201c89889ea8d328bebd57f5aa362287820983c9",
