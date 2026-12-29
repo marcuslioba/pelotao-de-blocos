@@ -192,6 +192,22 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .over label{font-size:16px;color:var(--dim)}
 .rot{display:none}
 @media (orientation:portrait) and (max-width:700px){.rot.on{display:flex;z-index:15}}
+
+/* visual aprovado em 29/12: fonte militar, painel escuro quente, destaque laranja claro, sem ícones de desenho */
+@font-face{font-family:"Black Ops One";src:url(black-ops-one.ttf) format("truetype");font-display:swap}
+:root{--fire:#ffb34a;--panel:rgba(20,14,7,.86)}
+.screen{background:linear-gradient(90deg,var(--panel) 0,var(--panel) 47%,rgba(20,14,7,.18) 47.2%,rgba(20,14,7,.1) 100%)}
+.brand h1{font-family:"Black Ops One",Impact,sans-serif;font-weight:400;letter-spacing:.01em}
+.choice{grid-template-columns:1fr;background:rgba(255,255,255,.07);border:2px solid rgba(255,217,160,.3);padding:12px 20px;min-height:58px}
+.choice i{display:none}
+.choice small{grid-column:1}
+#mtv{order:-1;background:var(--fire);border-color:var(--fire);min-height:72px}
+#mtv b,#mtv small{color:#1a1209}
+.choice:hover,.choice:focus{border-color:#fff;background:rgba(255,255,255,.14)}
+#mtv:hover,#mtv:focus{background:#ffc56b;border-color:#fff}
+#lobby{align-items:flex-start;background:var(--panel)}
+#lobby .panel{align-items:start;grid-template-columns:minmax(0,1.75fr) minmax(0,.75fr)}
+#kindrow button.kcard small{font-size:clamp(12px,1vw,18px)!important}
 </style>
 </head>
 <body>
@@ -294,6 +310,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
           <li><b>W A S D</b>: andar · <b>Mouse</b>: mirar · <b>Clique</b>: atirar · <b>Clique direito</b>: mira.</li>
           <li><b>Espaço</b>: pular · <b>Shift</b>: correr · <b>C</b>: agachar · <b>R</b>: recarregar · <b>E</b>: pegar, abrir, dirigir · Atrás da parede: <b>Q</b> e <b>E</b> inclinam para espiar.</li>
           <li><b>1 e 2</b>: armas · <b>3</b>: arma branca · <b>4</b> ou <b>G</b>: granada · <b>H</b> ou rodinha com <b>G</b> segurado: tipo da granada · <b>Tab</b>: Arsenal · <b>Esc</b>: solta o mouse.</li>
+          <li><b>Helicóptero</b>: <b>W</b> acelera e decola · <b>A/D</b> vira · <b>Espaço</b> sobe · <b>C</b> desce · <b>E</b> sai (no alto, abre o paraquedas). No celular: analógico pilota, Pular sobe, Agachar desce.</li>
         </ul></section>
         <section><h3>❤ Vida e escudo</h3><ul>
           <li>Barra verde: vida. Embaixo, o <b>escudo em 3 partes</b>: cada colete enche uma parte. Leve aguenta pouco, médio mais, pesado é o mais forte.</li>

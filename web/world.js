@@ -68,6 +68,8 @@
   };
   ChunkBuilder.prototype.geometries = function () { var o = []; for (var k in this.parts) o.push(this.parts[k].geometry()); return o; };
   var M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S3 = new THREE.Vector3(), T3 = new THREE.Vector3();
+  function tint(col, k) { var c = parseInt(col.slice(1), 16), r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 255) * k))), g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 255) * k))), b = Math.min(255, Math.max(0, Math.round((c & 255) * k))); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
+  function hsh(x, z) { var v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); }
   function mat(x, y, z, ry, sx, sy, sz, rx, rz) {
     E.set(rx || 0, ry || 0, rz || 0); Q.setFromEuler(E);
     T3.set(x, y, z); S3.set(sx || 1, sy || 1, sz || 1);
@@ -78,7 +80,7 @@
   // ---------------- mundo ----------------
   var World = P.World = {
     SIZE: SIZE, WATER: WATER, CX: CX, CZ: CZ, PAL: PAL,
-    H: new Float32Array(N * N), road: new Uint8Array(N * N), boxes: [], cyls: [], houses: [], smokes: [], lootSpots: [], spawns: []
+    H: new Float32Array(N * N), road: new Uint8Array(N * N), boxes: [], cyls: [], houses: [], smokes: [], lootSpots: [], spawns: [], stairs: [], cables: []
   };
   var H = World.H;
 
@@ -136,7 +138,7 @@
   World.generate = function (seed) {
     openings = [];
     var rng = mulberry(seed);
-    World.boxes.length = 0; World.cyls.length = 0; World.houses.length = 0; World.smokes.length = 0; World.lootSpots.length = 0; World.tunnels.length = 0;
+    World.boxes.length = 0; World.cyls.length = 0; World.houses.length = 0; World.smokes.length = 0; World.lootSpots.length = 0; World.tunnels.length = 0; World.stairs.length = 0; World.cables.length = 0;
     var n1 = noiseFactory(rng, 13), n2 = noiseFactory(rng, 33), n3 = noiseFactory(rng, 7);
     var lake = { x: 50, z: 214, r: 20 };
     var craters = [];
@@ -279,6 +281,28 @@
         if (side === doorSide) openings.push([len / 2 - 0.7, len / 2 + 0.7, 0, 2.3]);
         else if (side === (doorSide ^ 1)) openings.push([len / 2 - 0.6, len / 2 + 0.6, 0, 2.2]);
         for (var wx = 1.3; wx < len - 1.3; wx += 2.6) if (!openings.some(function (o) { return wx + 0.5 > o[0] - 0.4 && wx - 0.5 < o[1] + 0.4; })) openings.push([wx - 0.5, wx + 0.5, 1.1, 2.1]);
+        // janelas com peitoril, batente e venezianas; porta com batente e folha aberta (sempre visível, no Baixo também)
+        if (!ruin) openings.forEach(function (op, oi) {
+          var mid2 = (op[0] + op[1]) / 2, gw = op[1] - op[0], out = side === 0 || side === 2 ? -1 : 1;
+          var cx = horiz ? x0 + mid2 : (side === 2 ? x0 : x0 + w), cz = horiz ? (side === 0 ? z0 : z0 + d) : z0 + mid2;
+          var ax = horiz ? 1 : 0, az = horiz ? 0 : 1, nx2 = horiz ? 0 : out, nz2 = horiz ? out : 0, frm = '#efe6d2', trim2 = tint(col, 0.7);
+          var shc2 = ['#3f6b4a', '#2f5a7a', '#7a4a2c', '#8a3a2e', '#5c6a3a'][li % 5];
+          function bb(x, y, z, a, b, c, cl) { box(x, y, z, horiz ? a : c, b, horiz ? c : a, cl, 0, false); }
+          if (op[2] > 0.5) {
+            bb(cx, fy + op[2] - 0.1, cz, gw + 0.3, 0.1, th + 0.22, frm);
+            bb(cx, fy + op[3], cz, gw + 0.2, 0.15, th + 0.1, trim2);
+            [-1, 1].forEach(function (sg) {
+              bb(cx + ax * sg * (gw / 2 - 0.04), fy + op[2], cz + az * sg * (gw / 2 - 0.04), 0.08, op[3] - op[2], th + 0.06, frm);
+              if (!(dmg && sg > 0 && oi % 2)) bb(cx + ax * sg * (gw / 2 + 0.27) + nx2 * (th / 2 + 0.03), fy + op[2] + 0.02, cz + az * sg * (gw / 2 + 0.27) + nz2 * (th / 2 + 0.03), 0.5, op[3] - op[2] - 0.04, 0.05, shc2);
+            });
+            bb(cx, fy + (op[2] + op[3]) / 2, cz, gw - 0.1, 0.05, 0.05, frm);
+          } else {
+            bb(cx, fy + op[3] - 0.02, cz, gw + 0.3, 0.18, th + 0.14, trim2);
+            [-1, 1].forEach(function (sg) { bb(cx + ax * sg * (gw / 2 + 0.03), fy, cz + az * sg * (gw / 2 + 0.03), 0.12, op[3], th + 0.1, trim2); });
+            bb(cx + nx2 * 0.25, fy - 0.05, cz + nz2 * 0.25, gw + 0.2, 0.08, 0.5, PAL.base);
+            if (side === doorSide) { var lx = cx - ax * (gw / 2 - 0.05) - nx2 * 0.68, lz = cz - az * (gw / 2 - 0.05) - nz2 * 0.68; box(lx, fy + 0.03, lz, horiz ? 0.07 : 1.3, op[3] - 0.08, horiz ? 1.3 : 0.07, shc2, 0, false); }
+          }
+        });
         // corta a parede em pedaços de 0.5m em torno das aberturas
         var stepL = 0.5;
         for (var s = 0; s < len - 0.001; s += stepL) {
@@ -505,8 +529,15 @@
     function buildNewWorld(rng) {
       var FH = 3.2, TH = 0.3;
       // parede com janelas (e porta opcional) entre (ax,az) e (bx,bz), na altura y0
+      // tom levemente diferente por pedaço de parede (tira o aspecto de bloco liso) e cores de janela/porta por prédio
+      var SHUT = ['#3f6b4a', '#2f5a7a', '#7a4a2c', '#8a3a2e', '#5c6a3a', '#4a4f57'];
+      function deco(x, y, z, ry, w, h, d, c) { props.addGeo(BOX, mat(x, y + h / 2, z, ry, w, h, d), c); }
       function wall(ax, az, bx, bz, y0, h, col, door, windows) {
         var len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, ang = Math.atan2(-uz, ux);
+        var nx = uz, nz = -ux, onGround = y0 - World.ground((ax + bx) / 2, (az + bz) / 2) < 0.6 && h > 2;
+        var shc = SHUT[Math.floor(hsh(Math.round(ax / 6), Math.round(az / 6)) * SHUT.length)], trim = tint(col, 0.72), frame = '#efe6d2';
+        if (onGround) deco((ax + bx) / 2, y0, (az + bz) / 2, ang, len + 0.02, 0.42, TH + 0.1, tint(col, 0.6)); // rodapé mais escuro
+        if (h > 2) deco((ax + bx) / 2, y0 + h - 0.16, (az + bz) / 2, ang, len + 0.04, 0.16, TH + 0.12, trim); // friso no alto de cada andar
         var seg = 2.6, n = Math.max(1, Math.round(len / seg)), sl = len / n, mid = Math.floor(n / 2);
         for (var i = 0; i < n; i++) {
           var c0 = i * sl, cm = c0 + sl / 2, px = ax + ux * cm, pz = az + uz * cm;
@@ -517,9 +548,28 @@
           piece(ax + ux * (c0 + sl - side / 2), az + uz * (c0 + sl - side / 2), side, y0, h);
           if (isWin) piece(px, pz, gap, y0, 1.0);
           var top = isDoor ? 2.4 : 2.2; if (h > top) piece(px, pz, gap, y0 + top, h - top);
+          if (isWin && h > 2.3) { // janela: peitoril, verga, batentes e venezianas abertas dos dois lados
+            deco(px, y0 + 0.92, pz, ang, gap + 0.3, 0.1, TH + 0.22, frame);
+            deco(px, y0 + top, pz, ang, gap + 0.22, 0.16, TH + 0.12, trim);
+            [-1, 1].forEach(function (sg) {
+              var fx = px + ux * sg * (gap / 2 - 0.04), fz = pz + uz * sg * (gap / 2 - 0.04);
+              deco(fx, y0 + 1.0, fz, ang, 0.08, top - 1.0, TH + 0.06, frame);
+              [-1, 1].forEach(function (fs) { var sx = px + ux * sg * (gap / 2 + 0.33) + nx * fs * (TH / 2 + 0.03), sz = pz + uz * sg * (gap / 2 + 0.33) + nz * fs * (TH / 2 + 0.03); deco(sx, y0 + 1.02, sz, ang, 0.6, top - 1.06, 0.05, shc); deco(sx + nx * fs * 0.02, y0 + 1.25, sz + nz * fs * 0.02, ang, 0.5, 0.05, 0.03, tint(shc, 0.7)); deco(sx + nx * fs * 0.02, y0 + 1.7, sz + nz * fs * 0.02, ang, 0.5, 0.05, 0.03, tint(shc, 0.7)); });
+            });
+            deco(px, y0 + 1.58, pz, ang, gap - 0.1, 0.06, 0.06, frame); // travessa da janela
+          }
+          if (isDoor) { // porta: batente, soleira e folha aberta encostada
+            deco(px, y0 + top - 0.02, pz, ang, gap + 0.3, 0.18, TH + 0.14, trim);
+            [-1, 1].forEach(function (sg) { deco(px + ux * sg * (gap / 2 + 0.02), y0, pz + uz * sg * (gap / 2 + 0.02), ang, 0.12, top, TH + 0.1, trim); });
+            deco(px, y0 - 0.02, pz, ang, gap + 0.2, 0.06, TH + 0.5, tint(col, 0.55));
+            var hx = px - ux * (gap / 2 - 0.05) + nx * 0.72, hz = pz - uz * (gap / 2 - 0.05) + nz * 0.72, dc = SHUT[(Math.floor(hsh(px, pz) * 6) + 2) % 6];
+            deco(hx, y0 + 0.04, hz, ang + Math.PI / 2, 1.35, top - 0.1, 0.07, dc);
+            deco(hx + ux * 0.04, y0 + 0.5, hz + uz * 0.04, ang + Math.PI / 2, 1.0, 0.6, 0.02, tint(dc, 0.78)); deco(hx + ux * 0.04, y0 + 1.35, hz + uz * 0.04, ang + Math.PI / 2, 1.0, 0.6, 0.02, tint(dc, 0.78));
+            deco(hx + ux * 0.06 + nx * 0.5, y0 + 1.1, hz + uz * 0.06 + nz * 0.5, ang + Math.PI / 2, 0.12, 0.05, 0.05, '#d8b84a');
+          }
         }
         function piece(x, z, l, yy, hh) {
-          props.addGeo(BOX, mat(x, yy + hh / 2, z, ang, l, hh, TH), col);
+          props.addGeo(BOX, mat(x, yy + hh / 2, z, ang, l, hh, TH), tint(col, 0.94 + hsh(x, z + yy) * 0.12));
           var hx = Math.abs(ux) * l / 2 + Math.abs(uz) * TH / 2, hz = Math.abs(uz) * l / 2 + Math.abs(ux) * TH / 2;
           addCollBox(x - hx, yy, z - hz, x + hx, yy + hh, z + hz, 2);
         }
@@ -530,22 +580,31 @@
         var x0 = cx - w / 2, z0 = cz - d / 2, x1 = x0 + w, z1 = z0 + d, fy = World.ground(cx, cz) + 0.15;
         box(cx, fy - 0.6, cz, w + 0.6, 0.6, d + 0.6, PAL.base, 0, true, 1);
         slab(x0, z0, x1, z1, fy + 0.02, PAL.wood, 0.1);
-        var sx0 = x0 + 0.9, run = 4.0, sz0 = z1 - 1.7, sz1 = z1 - TH / 2 - 0.05;
+        // escadas em zigue-zague: cada lance fica numa faixa diferente do anterior, então o lance de cima nunca fica sobre a cabeça de quem sobe
+        var sx0 = x0 + 0.9, run = 4.0, LANE = [[z1 - 1.7, z1 - TH / 2 - 0.05], [z1 - 3.45, z1 - 1.75]];
+        function holeSlab(y, ln, col) { var hz0 = LANE[ln][0], hz1 = ln === 0 ? z1 : LANE[ln][1], hx0 = sx0 - (ln ? 0.3 : 0), hx1 = sx0 + run + (ln ? 0 : 0.2);
+          slab(x0, z0, x1, hz0, y, col); slab(x0, hz0, hx0, hz1, y, col); slab(hx1, hz0, x1, hz1, y, col); if (hz1 < z1 - 0.01) slab(x0, hz1, x1, z1, y, col); }
         for (var f = 0; f < floors; f++) {
-          var y = fy + f * FH;
-          if (f > 0) { // piso com abertura para a escada
-            slab(x0, z0, x1, sz0, y, '#8f8573'); slab(x0, sz0, sx0, z1, y, '#8f8573'); slab(sx0 + run + 0.2, sz0, x1, z1, y, '#8f8573');
-          }
+          var y = fy + f * FH, ln = f % 2, lz0 = LANE[ln][0], lz1 = LANE[ln][1];
+          if (f > 0) holeSlab(y, (f - 1) % 2, '#8f8573'); // piso com abertura para o lance de baixo
           var dS = f === 0 ? doorSide : -1;
           wall(x0, z0, x1, z0, y, FH, col, dS === 0, true); wall(x0, z1, x1, z1, y, FH, col, dS === 1, true);
           wall(x0, z0, x0, z1, y, FH, col, dS === 2, true); wall(x1, z0, x1, z1, y, FH, col, dS === 3, true);
-          // escada até o próximo andar (ou o terraço)
-          for (var st = 0; st < 8; st++) { var h = (st + 1) * 0.4, sx = sx0 + st * 0.5; props.addGeo(BOX, mat(sx + 0.25, y + h / 2, (sz0 + sz1) / 2, 0, 0.5, h, sz1 - sz0), '#6f6656'); addCollBox(sx, y, sz0, sx + 0.5, y + h, sz1, 1); }
-          for (var q = 0; q < 2; q++) World.lootSpots.push([x0 + 1.4 + rng() * (w - 2.8), z0 + 1.2 + rng() * (d - 3.6), y + 0.05, rich ? 1 : 0]);
+          // lance até o próximo andar (ou o terraço): faixa A sobe para +x, faixa B volta para -x
+          World.stairs.push(ln ? { x: sx0 + run + 0.7, z: (lz0 + lz1) / 2, yaw: Math.PI / 2, y: y, top: y + FH, kind: 'predio' } : { x: sx0 - 0.38, z: (lz0 + lz1) / 2, yaw: -Math.PI / 2, y: y, top: y + FH, kind: 'predio' });
+          for (var st = 0; st < 8; st++) { var h = (st + 1) * 0.4, sx = ln ? sx0 + run - 0.5 - st * 0.5 : sx0 + st * 0.5; props.addGeo(BOX, mat(sx + 0.25, y + h / 2, (lz0 + lz1) / 2, 0, 0.5, h, lz1 - lz0), '#6f6656'); props.addGeo(BOX, mat(sx + 0.25, y + h - 0.03, (lz0 + lz1) / 2, 0, 0.52, 0.06, lz1 - lz0 + 0.02), '#8a8070'); addCollBox(sx, y, lz0, sx + 0.5, y + h, lz1, 1); }
+          for (var q = 0; q < 2; q++) World.lootSpots.push([x0 + 1.4 + rng() * (w - 2.8), z0 + 1.2 + rng() * (d - 4.6), y + 0.05, rich ? 1 : 0]);
           props.addGeo(BOX, mat(cx, y + FH - 0.05, z0 - 0.02, 0, w + 0.05, 0.12, 0.06), '#5f574a');
         }
         var ry = fy + floors * FH;
-        slab(x0, z0, x1, sz0, ry, '#7c7466'); slab(x0, sz0, sx0, z1, ry, '#7c7466'); slab(sx0 + run + 0.2, sz0, x1, z1, ry, '#7c7466');
+        holeSlab(ry, (floors - 1) % 2, '#7c7466');
+        if (floors >= 3) { // cabo de subida por fora: E (ou o botão verde) sobe rápido até o terraço
+          var cs = doorSide === 0 ? 1 : 0, ccx = x0 + w * 0.78, ccz = cs ? z1 + 0.5 : z0 - 0.5, inz = cs ? z1 - 0.9 : z0 + 0.9, cg2 = new THREE.CylinderGeometry(0.035, 0.035, ry + 1.2 - fy, 5);
+          props.addGeo(cg2, mat(ccx, (fy + ry + 1.2) / 2, ccz), '#1f1f1c');
+          props.addGeo(BOX, mat(ccx, ry + 1.05, (ccz + (cs ? z1 : z0)) / 2, 0, 0.18, 0.12, 0.6), '#3a3a36');
+          props.addGeo(BOX, mat(ccx, fy + 0.03, ccz, 0, 0.9, 0.06, 0.9), '#e0b030'); props.addGeo(BOX, mat(ccx, fy + 0.07, ccz, Math.PI / 4, 0.5, 0.03, 0.12), '#1a1a18');
+          World.cables.push({ x: ccx, z: ccz, y0: fy, y1: ry + 0.9, tx: ccx, tz: inz, ty: ry });
+        }
         wall(x0, z0, x1, z0, ry, 0.9, col); wall(x0, z1, x1, z1, ry, 0.9, col); wall(x0, z0, x0, z1, ry, 0.9, col); wall(x1, z0, x1, z1, ry, 0.9, col);
         if (rng() < 0.4) World.smokes.push([cx + 1, ry + 1, cz]);
         World.houses.push({ x0: x0, z0: z0, w: w, d: d, floors: floors });
@@ -584,7 +643,13 @@
         slab(T[0] - 1.6, T[1] - 1.6, T[0] + 1.6, T[1] + 1.6, gy + ph, PAL.wood, 0.2);
         wall(T[0] - 1.6, T[1] - 1.6, T[0] + 1.6, T[1] - 1.6, gy + ph, 1.0, PAL.wood); wall(T[0] - 1.6, T[1] + 1.6, T[0] + 1.6, T[1] + 1.6, gy + ph, 1.0, PAL.wood); wall(T[0] + 1.6, T[1] - 1.6, T[0] + 1.6, T[1] + 1.6, gy + ph, 1.0, PAL.wood);
         props.addGeo(new THREE.ConeGeometry(2.4, 1.2, 4), mat(T[0], gy + ph + 2.6, T[1], Math.PI / 4), PAL.roof[0]);
-        for (var st = 0; st < 13; st++) { var h = (st + 1) * 0.4, sx = T[0] - 1.6 - 0.6 - (12 - st) * 0.45; if (st === 12) h = ph; props.addGeo(BOX, mat(sx, gy + h - 0.1, T[1] + 0.9, 0, 0.45, 0.2, 0.9), PAL.woodDark); addCollBox(sx - 0.225, gy + h - 0.2, T[1] + 0.45, sx + 0.225, gy + h, T[1] + 1.35, 1); }
+        // escada da torre: degraus maciços até o chão e degraus extras onde o terreno desce (o primeiro degrau nunca fica alto demais)
+        var stx0 = T[0] - 1.6 - 0.6 - 12 * 0.45, extra = 0;
+        while (extra < 6 && gy + 0.4 - (extra * 0.4) - World.ground(stx0 - (extra + 1) * 0.45, T[1] + 0.9) > 0.45) extra++;
+        for (var st = -extra; st < 13; st++) { var h = (st + 1) * 0.4, sx = T[0] - 1.6 - 0.6 - (12 - st) * 0.45; if (st === 12) h = ph; var gb = Math.min(World.ground(sx, T[1] + 0.9), gy) - 0.3; if (gy + h <= gb + 0.35) continue;
+          props.addGeo(BOX, mat(sx, gy + h - 0.1, T[1] + 0.9, 0, 0.45, 0.2, 0.9), PAL.woodDark); props.addGeo(BOX, mat(sx, (gb + gy + h - 0.2) / 2, T[1] + 0.9, 0, 0.3, Math.max(0.05, gy + h - 0.2 - gb), 0.7), '#4a3a28');
+          addCollBox(sx - 0.225, gb, T[1] + 0.45, sx + 0.225, gy + h, T[1] + 1.35, 1); }
+        World.stairs.push({ x: stx0 - extra * 0.45 - 0.8, z: T[1] + 0.9, yaw: -Math.PI / 2, y: World.ground(stx0 - extra * 0.45 - 0.8, T[1] + 0.9), top: gy + ph, kind: 'torre' });
         World.lootSpots.push([T[0], T[1], gy + ph + 0.05, 1]);
       });
       for (var bk = 0; bk < 3; bk++) building(BB.x - 14 + bk * 14, BB.z + 12, 10, 6, 1, '#8e8a6e', 0, false);
@@ -600,6 +665,7 @@
         wall(x0, z0, x0 + w, z0, gy, h, '#9c4a36', true, true); wall(x0, z0 + d, x0 + w, z0 + d, gy, h, '#9c4a36', true, true); wall(x0, z0, x0, z0 + d, gy, h, '#8b4232', true, false); wall(x0 + w, z0, x0 + w, z0 + d, gy, h, '#8b4232', true, false);
         for (var r = 0; r < 5; r++) props.addGeo(BOX, mat(x0 + 3 + r * 6, gy + h + 0.6, z0 + d / 2, 0, 5.6, 0.3, d + 0.8, 0, 0), r % 2 ? '#4f4a44' : '#5c5650');
         slab(x0 + 0.2, z0 + d - 3, x0 + w - 0.2, z0 + d - 0.2, gy + 4, '#4a4d4f', 0.18); // passarela
+        World.stairs.push({ x: x0 + 1.3, z: z0 + d - 4.2, yaw: -Math.PI / 2, y: gy, top: gy + 4, kind: 'fabrica' });
         for (var st = 0; st < 10; st++) { var hh = (st + 1) * 0.4, sx = x0 + 2 + st * 0.5; props.addGeo(BOX, mat(sx + 0.25, gy + hh / 2, z0 + d - 4.2, 0, 0.5, hh, 1.2), '#55585a'); addCollBox(sx, gy, z0 + d - 4.8, sx + 0.5, gy + hh, z0 + d - 3.6, 1); }
         for (var m = 0; m < 4; m++) { var mx = x0 + 6 + m * 6; box(mx, gy, z0 + 6, 3, 1.6, 2, '#3f4245', 0, true, 2); box(mx, gy + 1.6, z0 + 6, 1.2, 0.8, 1.2, '#b5862f', 0, true, 2); }
         World.houses.push({ x0: x0, z0: z0, w: w, d: d });
@@ -752,10 +818,16 @@
         props.addGeo(wg, mat(x + ca * wq[0] + sa * wq[1], y + 0.34, z - sa * wq[0] + ca * wq[1], ry), '#1f201b');
       });
       // detalhes: vidros, faróis, lanternas, para-choques, rodas com aro
-      dbox(x - ca * 0.25, y + 1.22, z + sa * 0.25, 1.9, 0.42, 1.58, burnt ? '#1a1a18' : '#2e3a44', ry);
-      dbox(x + ca * 1.96, y + 0.72, z - sa * 1.96, 0.04, 0.14, 0.3, '#f2eebe', ry); dbox(x + ca * 1.96 + sa * 0.55, y + 0.72, z - sa * 1.96 + ca * 0.55, 0.04, 0.14, 0.3, '#f2eebe', ry);
-      dbox(x - ca * 1.96, y + 0.72, z + sa * 1.96, 0.04, 0.12, 0.28, '#b0261c', ry); dbox(x - ca * 1.96 + sa * 0.55, y + 0.72, z + sa * 1.96 + ca * 0.55, 0.04, 0.12, 0.28, '#b0261c', ry);
-      dbox(x + ca * 2.0, y + 0.42, z - sa * 2.0, 0.12, 0.16, 1.7, '#4a4a45', ry); dbox(x - ca * 2.0, y + 0.42, z + sa * 2.0, 0.12, 0.16, 1.7, '#4a4a45', ry);
+      var pbox = function (x2, y2, z2, w2, h2, d2, c2, r2) { props.addGeo(BOX, mat(x2, y2 + h2 / 2, z2, r2 || 0, w2, h2, d2), c2); };
+      pbox(x - ca * 0.25, y + 1.22, z + sa * 0.25, 1.9, 0.42, 1.58, burnt ? '#1a1a18' : '#2e3a44', ry);
+      pbox(x + ca * 0.55, y + 1.26, z - sa * 0.55, 0.05, 0.36, 1.5, burnt ? '#1a1a18' : '#5f7d8f', ry); // para-brisa claro
+      pbox(x + ca * 1.97, y + 0.6, z - sa * 1.97, 0.05, 0.22, 0.9, '#2b2b28', ry); // grade
+      pbox(x + ca * 0.1, y + 0.6, z - sa * 0.1, 0.04, 0.5, 1.78, burnt ? '#2a2723' : tint(col, 0.7), ry); // risco da porta
+      [-1, 1].forEach(function (sg) { pbox(x + ca * 0.75 + sa * sg * 0.95, y + 1.0, z - sa * 0.75 + ca * sg * 0.95, 0.16, 0.1, 0.12, '#222', ry); }); // retrovisores
+      [[1.25, 0.88], [-1.25, 0.88], [1.25, -0.88], [-1.25, -0.88]].forEach(function (wq, k) { if (burnt && k === 3) return; var hg = new THREE.CylinderGeometry(0.17, 0.17, 0.27, 8); hg.rotateX(Math.PI / 2); props.addGeo(hg, mat(x + ca * wq[0] + sa * wq[1], y + 0.34, z - sa * wq[0] + ca * wq[1], ry), burnt ? '#3a3732' : '#b9bcb8'); });
+      pbox(x + ca * 1.96, y + 0.72, z - sa * 1.96, 0.04, 0.14, 0.3, '#f2eebe', ry); pbox(x + ca * 1.96 + sa * 0.55, y + 0.72, z - sa * 1.96 + ca * 0.55, 0.04, 0.14, 0.3, '#f2eebe', ry);
+      pbox(x - ca * 1.96, y + 0.72, z + sa * 1.96, 0.04, 0.12, 0.28, '#b0261c', ry); pbox(x - ca * 1.96 + sa * 0.55, y + 0.72, z + sa * 1.96 + ca * 0.55, 0.04, 0.12, 0.28, '#b0261c', ry);
+      pbox(x + ca * 2.0, y + 0.42, z - sa * 2.0, 0.12, 0.16, 1.7, '#4a4a45', ry); pbox(x - ca * 2.0, y + 0.42, z + sa * 2.0, 0.12, 0.16, 1.7, '#4a4a45', ry);
       if (burnt) World.smokes.push([x, y + 1.5, z]);
       return true;
     }

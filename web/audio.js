@@ -46,7 +46,7 @@
   var SAMPLES = [];
   Object.keys(GUNN).forEach(function (k) { for (var i = 1; i <= GUNN[k]; i++) SAMPLES.push('tiro-' + k + '-' + i); SAMPLES.push('tiro-' + k + '-longe'); });
   SAMPLES = SAMPLES.concat([
-    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha']);
+    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha', 'motor-carro', 'helice']);
   var VOZ = { 'v-recarregando': 2, 'v-granada': 2, 'v-fumaca': 1, 'v-inimigo': 2, 'v-ajuda': 2, 'v-abati': 3, 'v-gas': 2, 'v-cobertura': 1, 'v-semBala': 1, 'v-bau': 1, 'v-colete': 1, 'v-bora': 2, 'v-pular': 1, 'v-marquei': 2, 'v-levantou': 1,
     'b-viu': 3, 'b-ataque': 3, 'b-dor': 2, 'b-recarrega': 1, 'b-granada': 1, 'b-caiu': 1 };
   Object.keys(VOZ).forEach(function (k) { for (var i = 1; i <= VOZ[k]; i++) SAMPLES.push(k + '-' + i); });
@@ -202,6 +202,19 @@
   A.kill = function () { if (A.ready()) { osc('sawtooth', 220, 90, 0.25, 0.08); osc('triangle', 660, 880, 0.12, 0.07, null, now() + 0.05); } };
   A.hurt = function () { if (A.ready()) { osc('sawtooth', 170, 70, 0.18, 0.1); nz(0.1, 0.2, 'lowpass', 600); } };
   A.levelUp = function () { if (!A.ready()) return; [523, 659, 784, 1047].forEach(function (f, i) { osc('triangle', f, f, 0.18, 0.12, null, now() + i * 0.09); }); };
+  A.rocket = function (dist) { // disparo de bazuca: estouro grave e o chiado do foguete saindo
+    if (!A.ready()) return; var v = Math.max(0.15, 1 - (dist || 0) / 90), t = now();
+    osc('sine', 120, 40, 0.35, 0.5 * v, null, t); nz(0.25, 0.45 * v, 'lowpass', 900, 0.8, null, t, 0.25); nz(0.9, 0.22 * v, 'bandpass', 2400, 1.2, null, t + 0.05, 0.9);
+  };
+  A.promote = function () {
+    if (!A.ready()) return; var t = now(), bus = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; bus.gain.value = 0.9; bus.connect(lp); lp.connect(sfx);
+    var e = echo(0.28, 0.16, sfx); bus.connect(e);
+    function brass(f, t0, d, v) { [0, 4, -4].forEach(function (dt) { var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.04); g.gain.setValueAtTime(v * 0.8, t0 + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + d + 0.05); }); }
+    [[392, 0, 0.16], [523, 0.15, 0.16], [659, 0.3, 0.16], [784, 0.45, 0.9]].forEach(function (n) { brass(n[0], t + n[1], n[2] + 0.05, 0.05); brass(n[0] / 2, t + n[1], n[2] + 0.05, 0.03); });
+    [523, 659, 784, 1047].forEach(function (f) { brass(f, t + 0.6, 1.1, 0.03); });
+    nz(0.5, 0.12, 'highpass', 5000, 0.7, null, t + 0.6, 0.5); // prato
+    osc('sine', 80, 45, 0.5, 0.25, null, t + 0.6); // bumbo
+  };
   A.ui = function () { if (A.ready()) osc('triangle', 700, 900, 0.06, 0.08); };
   // gás: tosse curta, respiração difícil e bip da contagem
   A.cough = function (vol) {
@@ -266,8 +279,21 @@
   };
 
   var eng = null;
+  // motor dos carros: gravação real (Oculus Audio Pack, CC BY 4.0) em loop, mais aguda com a velocidade
+  var engS = null, rotS = null;
   A.engine = function (on, k, type) {
     if (!ctx) return;
+    if (buf['motor-carro']) {
+      if (eng) { eng.g.gain.setTargetAtTime(0, now(), 0.1); }
+      var car = on && type !== 'heli';
+      if (car && !engS) engS = play('motor-carro', 0, 1, 0, 0, sfx, true);
+      if (!engS) return;
+      if (!car) { var es = engS; engS = null; es.gain.gain.setTargetAtTime(0, now(), 0.15); setTimeout(function () { try { es.src.stop(); } catch (e) { } }, 900); return; }
+      var heavy = type === 'caminhao' || type === 'trator', light = type === 'moto' || type === 'quadri';
+      engS.src.playbackRate.setTargetAtTime((heavy ? 0.7 : light ? 1.25 : 0.9) + k * (light ? 0.9 : 0.65), now(), 0.12);
+      engS.gain.gain.setTargetAtTime(0.32 + k * 0.25, now(), 0.12);
+      return;
+    }
     if (on && !eng) {
       var o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0;
@@ -278,6 +304,14 @@
     var base = type === 'moto' || type === 'quadri' ? 70 : type === 'caminhao' || type === 'trator' ? 32 : 45;
     eng.o.frequency.setTargetAtTime(base + k * base * 1.6, now(), 0.1); eng.o2.frequency.setTargetAtTime((base + k * base * 1.6) / 2, now(), 0.1);
     eng.f.frequency.setTargetAtTime(400 + k * 900, now(), 0.1); eng.g.gain.setTargetAtTime(0.07 + k * 0.05, now(), 0.1);
+  };
+  // hélice do helicóptero: gravação real de ventilador (Oculus Audio Pack, CC BY 4.0) com o "tuc-tuc" do rotor; volume pela distância
+  A.rotor = function (vol, rate) {
+    if (!ctx || !buf['helice']) return;
+    if (vol > 0.01 && !rotS) rotS = play('helice', 0, 1, 0, 0, sfx, true);
+    if (!rotS) return;
+    if (vol <= 0.01) { var rs = rotS; rotS = null; rs.gain.gain.setTargetAtTime(0, now(), 0.3); setTimeout(function () { try { rs.src.stop(); } catch (e) { } }, 1600); return; }
+    rotS.gain.gain.setTargetAtTime(Math.min(0.9, vol), now(), 0.2); rotS.src.playbackRate.setTargetAtTime(rate || 1, now(), 0.3);
   };
   // ---- ambiente: vento, pássaros, artilharia distante, chuva, trovão ----
   function startWind() {

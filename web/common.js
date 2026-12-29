@@ -485,11 +485,41 @@
   };
   P.isTouch = function () { return (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0); };
 
+  // patentes pelo nível (1 a 30) e o distintivo desenhado com brilho de metal
+  PDB.RANKS = [['Soldado', 1], ['Cabo', 3], ['Sargento 3', 6], ['Sargento 2', 9], ['Sargento 1', 12], ['Tenente', 15], ['Capitão', 19], ['Major', 23], ['Coronel', 27]];
+  PDB.rankIdx = function (lv) { var r = 0; for (var i = 0; i < PDB.RANKS.length; i++) if ((lv || 1) >= PDB.RANKS[i][1]) r = i; return r; };
+  PDB.rankName = function (lv) { return PDB.RANKS[PDB.rankIdx(lv)][0]; };
+  PDB.drawRank = function (g, idx, cx, cy, r) {
+    var off = idx >= 5, gold = off ? ['#fff2b0', '#e2b33c', '#8a6414'] : ['#ffe0a0', '#d08a3a', '#6e3f14'];
+    g.save(); g.translate(cx, cy);
+    function hex(k) { g.beginPath(); for (var i = 0; i < 6; i++) { var a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * k, Math.sin(a) * r * k); } g.closePath(); }
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = r * 0.3; g.shadowOffsetY = r * 0.12;
+    var gm = g.createLinearGradient(0, -r, 0, r); gm.addColorStop(0, gold[0]); gm.addColorStop(0.5, gold[1]); gm.addColorStop(1, gold[2]); hex(1); g.fillStyle = gm; g.fill();
+    g.shadowColor = 'transparent';
+    var gi = g.createLinearGradient(0, -r, 0, r); gi.addColorStop(0, off ? '#3b3a2c' : '#3d4a2c'); gi.addColorStop(1, off ? '#16150f' : '#172012'); hex(0.8); g.fillStyle = gi; g.fill();
+    var gs = g.createLinearGradient(0, -r * 0.6, 0, r * 0.6); gs.addColorStop(0, gold[0]); gs.addColorStop(1, gold[1]);
+    g.fillStyle = gs; g.strokeStyle = gold[2]; g.lineWidth = Math.max(1, r * 0.05); g.lineJoin = 'round';
+    function chev(y) { var w = r * 0.5, h = r * 0.2, t = r * 0.13; g.beginPath(); g.moveTo(-w, y + h); g.lineTo(0, y); g.lineTo(w, y + h); g.lineTo(w, y + h + t); g.lineTo(0, y + t); g.lineTo(-w, y + h + t); g.closePath(); g.fill(); g.stroke(); }
+    function star(x, y, s) { g.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? s * 0.45 : s; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); g.stroke(); }
+    function barr(y) { g.fillRect(-r * 0.42, y, r * 0.84, r * 0.13); g.strokeRect(-r * 0.42, y, r * 0.84, r * 0.13); }
+    if (idx === 0) barr(-r * 0.06);
+    else if (idx === 1) chev(-r * 0.12);
+    else if (idx === 2) { chev(-r * 0.3); chev(0); }
+    else if (idx === 3) { chev(-r * 0.36); chev(-r * 0.08); barr(r * 0.28); }
+    else if (idx === 4) { chev(-r * 0.44); chev(-r * 0.16); chev(r * 0.12); }
+    else if (idx === 5) star(0, 0, r * 0.36);
+    else if (idx === 6) { star(-r * 0.24, 0, r * 0.24); star(r * 0.24, 0, r * 0.24); }
+    else if (idx === 7) { star(0, -r * 0.22, r * 0.2); star(-r * 0.25, r * 0.2, r * 0.2); star(r * 0.25, r * 0.2, r * 0.2); }
+    else { star(0, -r * 0.08, r * 0.3); g.lineWidth = Math.max(1.5, r * 0.08); g.strokeStyle = gold[1]; g.beginPath(); g.arc(0, -r * 0.08, r * 0.52, 0.35 * Math.PI, 0.9 * Math.PI); g.stroke(); g.beginPath(); g.arc(0, -r * 0.08, r * 0.52, 0.1 * Math.PI, 0.65 * Math.PI); g.stroke(); }
+    g.restore();
+  };
   PDB.WICON = {
     pistola: [[-26, -12, 22, -12, 25, -9, 25, -3, -2, -3, -5, 3, -9, 3, -10, -1, -13, -1, -15, 15, -27, 15, -23, -3, -27, -3]],
     rajada: [[-30, -9, 16, -9, 16, -1, -30, -1], [16, -6, 34, -6, 34, -2, 16, -2], [-2, -1, 4, -1, 8, 17, 1, 18], [-17, -1, -10, -1, -13, 13, -20, 13], [-30, -8, -44, -6, -44, 5, -40, 5, -40, -2, -30, -2]],
     fuzil: [[-48, -6, -30, -9, -30, 3, -48, 8], [-30, -10, 6, -10, 6, 1, -30, 1], [6, -9, 28, -9, 28, 0, 6, 0], [28, -7, 46, -7, 46, -4, 28, -4], [38, -12, 41, -12, 41, -7, 38, -7], [-6, 1, 4, 1, 9, 15, 0, 18], [-21, 1, -14, 1, -17, 13, -24, 13], [-24, -13, -4, -13, -4, -10, -24, -10]],
     escopeta: [[-48, -3, -18, -8, -18, 1, -48, 9], [-18, -9, -4, -9, -4, 1, -18, 1], [-4, -8, 47, -8, 47, -4, -4, -4], [2, -3, 40, -3, 40, 0, 2, 0], [12, -4, 28, -4, 28, 3, 12, 3], [-14, 1, -8, 1, -11, 12, -16, 12]],
+    bazuca: [[-50, -6, 46, -6, 46, 6, -50, 6], [46, -8, 50, -8, 50, 8, 46, 8], [-6, 6, 2, 6, 0, 18, -8, 18], [14, 6, 20, 6, 18, 16, 12, 16]],
+    teleguiada: [[-50, -6, 46, -6, 46, 6, -50, 6], [46, -8, 50, -8, 50, 8, 46, 8], [-6, 6, 2, 6, 0, 18, -8, 18], [-30, -14, -12, -14, -12, -6, -30, -6]],
     precisao: [[-48, -4, -30, -7, -30, 2, -37, 2, -41, 8, -48, 8], [-30, -7, 10, -7, 10, 0, -30, 0], [10, -6, 49, -6, 49, -3, 10, -3], [-22, -16, 8, -16, 11, -14, 8, -11, -22, -11, -25, -14], [-15, -11, -12, -11, -12, -7, -15, -7], [0, -11, 3, -11, 3, -7, 0, -7], [-12, 0, -8, 0, -4, 7, -7, 8], [-24, 0, -18, 0, -20, 11, -25, 11]],
     faca: [[-28, -3, -6, -3, -6, 4, -28, 4], [-7, -8, -3, -8, -3, 9, -7, 9], [-3, -4, 28, -4, 38, 0, 28, 3, -3, 3]],
     facao: [[-30, -3, -10, -3, -10, 4, -30, 4], [-11, -8, -7, -8, -7, 9, -11, 9], [-7, -5, 30, -7, 42, -3, 40, 3, 30, 6, -7, 4]],
@@ -595,19 +625,23 @@
   ARS.ui = function (m, cb) {
     if (!document.getElementById('arsCss')) {
       var css = document.createElement('style'); css.id = 'arsCss';
-      css.textContent = '#ars{position:fixed;inset:0;z-index:40;background:#0b0f08f4;color:#f2ead2;overflow:auto;-webkit-overflow-scrolling:touch;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;padding:max(12px,2.2vh) max(12px,3vw)}' +
-        '#ars h2{margin:0;font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(26px,3.4vw,56px);color:#ffcf4a;letter-spacing:.03em}' +
-        '#ars .ah{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}#ars .ah .who{font-size:clamp(17px,1.7vw,30px);opacity:.9}' +
-        '#ars button{font:inherit;font-size:clamp(15px,1.35vw,26px);font-weight:700;color:#f2ead2;background:#ffffff14;border:2px solid #ffffff30;border-radius:10px;padding:.35em .8em;cursor:pointer;min-height:2.1em}' +
-        '#ars button.sel{background:#ffcf4a;color:#1a1209;border-color:#ffcf4a}#ars button:focus{outline:3px solid #fff;outline-offset:2px}#ars button[disabled]{opacity:.42;cursor:default}' +
-        '#ars .tabs,#ars .wl,#ars .opts{display:flex;flex-wrap:wrap;gap:8px}#ars .row2{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.2fr);gap:14px 28px;margin-top:12px}' +
-        '#ars .card{background:#00000055;border:2px solid #ffffff22;border-radius:14px;padding:14px}#ars h3{margin:0 0 6px;font-size:clamp(18px,1.6vw,30px);color:#ffcf4a}' +
-        '#ars .st{display:grid;grid-template-columns:9.5em 1fr 3.2em;gap:6px 10px;align-items:center;font-size:clamp(15px,1.3vw,25px)}#ars .bar{height:.7em;background:#ffffff1c;border-radius:6px;overflow:hidden}#ars .bar i{display:block;height:100%;background:#ffcf4a}' +
-        '#ars .ol{margin:10px 0 4px;font-size:clamp(15px,1.3vw,25px);opacity:.85}#ars .lock{font-size:clamp(13px,1.05vw,20px);opacity:.75;margin:2px 0 0}' +
-        '#ars .sw{display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.12em;margin-right:.35em;border:2px solid #0006}' +
-        '#ars .ch{display:grid;grid-template-columns:1fr minmax(120px,22%);gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff18;font-size:clamp(15px,1.3vw,25px)}#ars .ch.ok{color:#8be37f}#ars .ch small{display:block;opacity:.75;font-size:.85em}' +
-        '#ars .ft{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}#ars .hint{opacity:.7;font-size:clamp(13px,1.1vw,20px)}' +
-        '@media (max-width:760px){#ars .row2{grid-template-columns:1fr}}';
+      css.textContent = '#ars{position:fixed;inset:0;z-index:40;background:#140e07;color:#f2ead2;overflow:auto;-webkit-overflow-scrolling:touch;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;padding:max(10px,1.8vh) max(12px,2.4vw);box-sizing:border-box;display:flex;flex-direction:column;gap:max(6px,1.2vh)}' +
+        '#ars h2{margin:0;font-family:"Black Ops One",Impact,sans-serif;font-weight:400;font-size:clamp(24px,5vh,52px);color:#ffb34a;line-height:1}' +
+        '#ars .ah{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}#ars .ah .who{font-size:clamp(14px,2.4vh,26px);opacity:.9}#ars .ah .tabs{margin-left:auto}' +
+        '#ars button{font:inherit;font-size:clamp(13px,2.2vh,24px);font-weight:700;color:#f2ead2;background:rgba(255,255,255,.07);border:2px solid rgba(255,217,160,.28);border-radius:6px;padding:.2em .7em;cursor:pointer;min-height:1.9em;line-height:1.1}' +
+        '#ars button.sel{background:#ffb34a;color:#1a1209;border-color:#ffb34a}#ars button:focus{outline:3px solid #fff;outline-offset:2px}#ars button[disabled]{opacity:.5;cursor:default}' +
+        '#ars button small{display:block;font-size:.66em;font-weight:500;opacity:.9}' +
+        '#ars .tabs,#ars .opts{display:flex;flex-wrap:wrap;gap:6px}' +
+        '#ars .g3{display:grid;grid-template-columns:minmax(150px,.75fr) minmax(240px,1.1fr) minmax(280px,1.35fr);gap:max(8px,1.4vh) max(10px,1.6vw);flex:1;min-height:0}' +
+        '#ars .wl{display:flex;flex-direction:column;gap:max(5px,.9vh)}#ars .wl button{display:flex;flex-direction:column;align-items:flex-start;padding:.25em .5em;text-align:left;background:rgba(255,217,160,.16)}#ars .wl button.sel{background:#ffb34a}#ars .wl img{width:100%;max-width:190px;height:clamp(30px,6.6vh,72px);object-fit:contain;object-position:left center}' +
+        '#ars .card{background:rgba(255,255,255,.05);border:2px solid rgba(255,217,160,.2);border-radius:8px;padding:max(8px,1.4vh) 12px;min-height:0}#ars h3{margin:0 0 .3em;font-family:"Black Ops One",Impact,sans-serif;font-weight:400;font-size:clamp(16px,2.8vh,30px);color:#ffb34a}' +
+        '#ars .st{display:grid;grid-template-columns:7.2em 1fr 2.6em;gap:max(3px,.6vh) 8px;align-items:center;font-size:clamp(13px,2.1vh,23px)}#ars .bar{height:.6em;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden}#ars .bar i{display:block;height:100%;background:#ffb34a}' +
+        '#ars .ol{margin:max(4px,.8vh) 0 3px;font-size:clamp(13px,2.05vh,22px);opacity:.9}#ars .lock{font-size:clamp(11px,1.75vh,18px);opacity:.75;margin:3px 0 0}' +
+        '#ars .ar{display:grid;grid-template-columns:7.5em 1fr;gap:6px;align-items:center;margin:0 0 max(5px,.9vh)}#ars .ar>span{font-size:clamp(13px,2.05vh,22px)}' +
+        '#ars .sw{display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:-.1em;margin-right:.3em;border:2px solid #0006}' +
+        '#ars .chg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#ars .ch{display:grid;grid-template-columns:1fr 6.5em;gap:2px 10px;align-items:center;padding:max(3px,.55vh) 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:clamp(12px,1.95vh,21px)}#ars .ch.ok{color:#8be37f}#ars .ch small{display:block;opacity:.75;font-size:.8em}' +
+        '#ars .ft{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#ars .hint{opacity:.7;font-size:clamp(11px,1.75vh,18px)}' +
+        '@media (max-width:760px){#ars .g3,#ars .chg{grid-template-columns:1fr}}';
       document.head.appendChild(css);
     }
     var root = document.getElementById('ars');
@@ -622,21 +656,22 @@
       var foc = document.activeElement && root.contains(document.activeElement) ? document.activeElement.textContent : null;
       root.textContent = '';
       var h = el('div', null, 'ah'); h.appendChild(el('h2', 'Arsenal'));
-      h.appendChild(el('span', (m.name || 'Jogador') + ' · Nível ' + (m.lv || 1) + ' · ' + ARS.titleName(lo.title), 'who'));
-      root.appendChild(h);
+      h.appendChild(el('span', (m.name || 'Jogador') + ' · ' + (PDB.rankName ? PDB.rankName(m.lv) + ' · ' : '') + 'Nível ' + (m.lv || 1) + ' · ' + ARS.titleName(lo.title), 'who'));
       if (m.profiles && m.profiles.length > 1) {
         var pf = el('div', null, 'tabs'); pf.appendChild(el('span', 'Jogador:', 'ol'));
         m.profiles.forEach(function (q) { pf.appendChild(btn(q.name, q.id === m.pid, function () { if (cb.profile) cb.profile(q.id); })); });
         root.appendChild(pf);
       }
-      var tb = el('div', null, 'tabs'); tb.style.marginTop = '8px';
+      var tb = el('div', null, 'tabs');
       [['armas', 'Armas'], ['desafios', 'Desafios'], ['titulo', 'Título']].forEach(function (t) { tb.appendChild(btn(t[1], tab === t[0], function () { tab = t[0]; draw(); })); });
-      root.appendChild(tb);
+      var back = btn('Voltar', false, function () { root.hidden = true; if (cb.close) cb.close(); }); back.id = 'arsBack'; tb.appendChild(back);
+      h.appendChild(tb); root.appendChild(h);
+      function short(t) { return t.replace('🔒 ', '').replace('Derrube ', '').replace(' inimigos', ' abates').replace(' no total', ' no total'); }
       if (tab === 'armas') {
-        var wl = el('div', null, 'wl'); wl.style.marginTop = '12px';
-        ARS.WL.forEach(function (wk) { wl.appendChild(btn(ARS.W[wk].name + (lo.start === wk ? ' ★' : ''), wsel === wk, function () { wsel = wk; draw(); })); });
-        root.appendChild(wl);
-        var b = lo.b[wsel] || {}, row = el('div', null, 'row2'), c1 = el('div', null, 'card'), c2 = el('div', null, 'card');
+        var g3 = el('div', null, 'g3'), wl = el('div', null, 'wl');
+        ARS.WL.forEach(function (wk) { var wb = btn(ARS.W[wk].name + (lo.start === wk ? ' ★' : ''), wsel === wk, function () { wsel = wk; draw(); }); var u = PDB.iconURL ? PDB.iconURL(wk) : ''; if (u) { var im = el('img'); im.alt = ''; im.src = u; wb.insertBefore(im, wb.firstChild); } wl.appendChild(wb); });
+        g3.appendChild(wl);
+        var b = lo.b[wsel] || {}, row = g3, c1 = el('div', null, 'card'), c2 = el('div', null, 'card');
         c1.appendChild(el('h3', ARS.W[wsel].name));
         var ml = ARS.mastery(pr, wsel), kills = ARS.val(pr, 'w:' + wsel);
         c1.appendChild(el('p', 'Nível da arma ' + ml + ' · ' + kills + ' abates com ela', 'ol'));
@@ -645,53 +680,53 @@
         c1.appendChild(st);
         var canS = ARS.canStart(pr, wsel);
         var sb = btn(lo.start === wsel ? '★ Arma inicial' : 'Usar como arma inicial', lo.start === wsel, function () { lo.start = wsel; chg(); }, !canS);
-        var sp = el('div'); sp.style.marginTop = '12px'; sp.appendChild(sb);
-        sp.appendChild(el('p', canS ? 'Arma inicial vale no Mata-mata, na Bandeira e na Bomba. No Battle Royale todos começam com a pistola.' : '🔒 Derrube 5 inimigos com ela para liberar como arma inicial (' + Math.min(kills, 5) + '/5)', 'lock'));
+        var sp = el('div'); sp.style.marginTop = '8px'; sp.appendChild(sb);
+        sp.appendChild(el('p', canS ? 'Vale no Mata-mata, na Bandeira e na Bomba. No Battle Royale todos começam com a pistola.' : '🔒 5 abates com ela liberam (' + Math.min(kills, 5) + '/5)', 'lock'));
         c1.appendChild(sp);
         // acessórios
         c2.appendChild(el('h3', 'Acessórios'));
-        function line(label, opts) { c2.appendChild(el('p', label, 'ol')); var o = el('div', null, 'opts'); opts.forEach(function (x) { o.appendChild(x); }); c2.appendChild(o); }
+        function line(label, opts) { var r = el('div', null, 'ar'); r.appendChild(el('span', label)); var o = el('div', null, 'opts'); opts.forEach(function (x) { o.appendChild(x); }); r.appendChild(o); c2.appendChild(r); }
+        function lk(bt, t) { if (t) bt.appendChild(el('small', short(t))); return bt; }
         if (wsel === 'precisao') c2.appendChild(el('p', 'Mira: luneta já vem na arma', 'ol'));
         else {
           var locks = [];
           line('Mira', [btn('Nenhuma', !b.optic, function () { b.optic = ''; lo.b[wsel] = b; chg(); })].concat(['holo', 'scope'].map(function (id) { var ok = ARS.hasAtt(pr, wsel, id); if (!ok) locks.push(needFor('att:' + id)); return btn((ok ? '' : '🔒 ') + (id === 'holo' ? 'Holográfica' : 'Luneta 4x'), b.optic === id, function () { b.optic = id; lo.b[wsel] = b; chg(); }, !ok); })));
-          locks.forEach(function (t) { c2.appendChild(el('p', t, 'lock')); });
+          var mo = c2.lastChild.querySelectorAll('button'); if (mo[1] && mo[1].disabled) lk(mo[1], needFor('att:holo')); if (mo[2] && mo[2].disabled) lk(mo[2], needFor('att:scope'));
         }
         [['laser', 'Laser'], ['grip', 'Empunhadura'], ['barrel', 'Cano'], ['mag', 'Pente']].forEach(function (a) {
           var ok = ARS.hasAtt(pr, wsel, a[0]), A0 = ARS.ATTS.filter(function (x) { return x.id === a[0]; })[0];
-          line(a[1] + ': ' + A0.d, [btn(a[0] === 'barrel' ? 'Normal' : a[0] === 'mag' ? 'Normal' : 'Sem', !b[a[0]], function () { b[a[0]] = 0; lo.b[wsel] = b; chg(); }), btn((ok ? '' : '🔒 ') + A0.name, !!b[a[0]], function () { b[a[0]] = 1; lo.b[wsel] = b; chg(); }, !ok)]);
-          if (!ok) c2.appendChild(el('p', a[0] === 'laser' ? '🔒 Nível 2 da arma ou: ' + needFor('att:laser').slice(3) : a[0] === 'mag' ? '🔒 Nível 3 da arma ou: ' + needFor('att:mag').slice(3) : needFor('att:' + a[0]), 'lock'));
+          line(a[1], [btn(a[0] === 'barrel' ? 'Normal' : a[0] === 'mag' ? 'Normal' : 'Sem', !b[a[0]], function () { b[a[0]] = 0; lo.b[wsel] = b; chg(); }), btn((ok ? '' : '🔒 ') + A0.name, !!b[a[0]], function () { b[a[0]] = 1; lo.b[wsel] = b; chg(); }, !ok)]);
+          var lb2 = c2.lastChild.querySelectorAll('button')[1]; if (lb2) { lb2.title = A0.d; if (!ok) lk(lb2, a[0] === 'laser' ? 'Nível 2 da arma ou ' + short(needFor('att:laser')) : a[0] === 'mag' ? 'Nível 3 da arma ou ' + short(needFor('att:mag')) : needFor('att:' + a[0])); }
         });
-        c2.appendChild(el('p', 'Skin', 'ol'));
+        c1.appendChild(el('p', 'Skin', 'ol'));
         var sk = el('div', null, 'opts'), skl = [];
         ARS.SKINS.forEach(function (s) {
           var ok = ARS.hasSkin(pr, wsel, s.id), bb = btn((ok ? '' : '🔒 ') + s.name, (b.skin || '') === s.id, function () { b.skin = s.id; lo.b[wsel] = b; chg(); }, !ok);
           if (s.col) { var d = el('i', null, 'sw'); d.style.background = s.col; bb.insertBefore(d, bb.firstChild); }
           sk.appendChild(bb); if (!ok && s.id) skl.push(s.id === 'ouro' ? '🔒 Dourada: nível 4 da arma (50 abates com ela)' : s.name + ': ' + needFor('skin:' + s.id).slice(3));
         });
-        c2.appendChild(sk);
-        if (skl.length) c2.appendChild(el('p', '🔒 ' + skl.join(' · '), 'lock'));
+        c1.appendChild(sk);
+        if (skl.length) c1.appendChild(el('p', '🔒 ' + skl.slice(0, 2).join(' · ') + (skl.length > 2 ? ' · e mais ' + (skl.length - 2) + ' nos Desafios' : ''), 'lock'));
         row.appendChild(c1); row.appendChild(c2); root.appendChild(row);
       } else if (tab === 'desafios') {
-        var cd = el('div', null, 'card'); cd.style.marginTop = '12px';
+        var cd = el('div', null, 'card'), cg = el('div', null, 'chg');
         var nd = ARS.CH.filter(function (c) { return (pr.done || []).indexOf(c.id) >= 0; }).length;
         cd.appendChild(el('h3', 'Desafios cumpridos: ' + nd + ' de ' + ARS.CH.length));
         ARS.CH.forEach(function (c) {
           var v = Math.min(ARS.val(pr, c.st), c.n), ok = (pr.done || []).indexOf(c.id) >= 0, r = el('div', null, 'ch' + (ok ? ' ok' : ''));
-          var t = el('div', (ok ? '✓ ' : '') + c.t); t.appendChild(el('small', 'Prêmio: ' + c.r.map(ARS.rewardName).join(' + ') + ' + ' + c.xp + ' XP')); r.appendChild(t);
+          var t = el('div', (ok ? '✓ ' : '') + c.t); t.appendChild(el('small', c.r.map(ARS.rewardName).join(' + ') + ' + ' + c.xp + ' XP')); r.appendChild(t);
           var bw = el('div'); var br = el('div', null, 'bar'), i = el('i'); i.style.width = Math.round(v / c.n * 100) + '%'; if (ok) i.style.background = '#8be37f'; br.appendChild(i); bw.appendChild(br); bw.appendChild(el('small', v + ' / ' + c.n)); r.appendChild(bw);
-          cd.appendChild(r);
+          cg.appendChild(r);
         });
-        root.appendChild(cd);
+        cd.appendChild(cg); root.appendChild(cd);
       } else {
-        var ct = el('div', null, 'card'); ct.style.marginTop = '12px'; ct.appendChild(el('h3', 'Título que aparece no seu nome'));
+        var ct = el('div', null, 'card'); ct.appendChild(el('h3', 'Título que aparece no seu nome'));
         var to = el('div', null, 'opts'), tl = [];
         ARS.TITLES.forEach(function (t) { var ok = ARS.has(pr, 'title:' + t.id); to.appendChild(btn((ok ? '' : '🔒 ') + t.name, lo.title === t.id, function () { lo.title = t.id; chg(); }, !ok)); if (!ok) tl.push(t.name + ': ' + needFor('title:' + t.id).slice(3)); });
         ct.appendChild(to); tl.forEach(function (x) { ct.appendChild(el('p', '🔒 ' + x, 'lock')); });
         root.appendChild(ct);
       }
-      var ft = el('div', null, 'ft'), back = btn('Voltar', false, function () { root.hidden = true; if (cb.close) cb.close(); });
-      back.id = 'arsBack'; ft.appendChild(back);
+      var ft = el('div', null, 'ft');
       ft.appendChild(el('span', m.inMatch ? 'A partida continua enquanto o Arsenal está aberto. O que você muda vale na hora para as armas que está carregando.' + (m.kbd ? ' Tab ou Esc fecha.' : '') : 'Suas escolhas ficam salvas.' + (m.kbd ? ' Tab ou Esc fecha.' : ''), 'hint'));
       root.appendChild(ft);
       var all = root.querySelectorAll('button:not([disabled])'), f = null;
