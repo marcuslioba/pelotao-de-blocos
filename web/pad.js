@@ -7,14 +7,42 @@
   $('pad').hidden = false;
   document.title = 'Controle — Pelotão de Blocos';
 
-  var code = P.hashCode();
+  var code = P.hashCode() || (P.validCode(P.store.get('pdb-padcode')) ? P.store.get('pdb-padcode') : '');
   var myId = P.myId();
   var name = P.cleanName(P.store.get('pdb-name') || '');
   $('pname').value = name;
-  if (!code) $('pcodebox').hidden = false;
+  $('pcodebox').hidden = false; $('pcode').value = code || '';
+  P.store.set('pdb-padmode', '1'); // ícone na Tela de Início volta sempre para o controle
+  // ler o QR da TV com a câmera (foto), funciona também sem https e no app da Tela de Início
+  function loadJsQR(cb) { if (window.jsQR) return cb(); var sc = document.createElement('script'); sc.src = 'jsqr.js'; sc.onload = cb; sc.onerror = function () { $('pjmsg').textContent = 'Não consegui abrir o leitor de QR. Digite o código da TV.'; }; document.head.appendChild(sc); }
+  $('pscan').addEventListener('click', function () { $('pjmsg').textContent = ''; $('pqrfile').value = ''; $('pqrfile').click(); });
+  $('pqrfile').addEventListener('change', function () {
+    var f = $('pqrfile').files && $('pqrfile').files[0]; if (!f) return;
+    $('pjmsg').textContent = 'Lendo o QR Code…';
+    loadJsQR(function () {
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var found = null;
+        [1400, 900, 600].some(function (mx) {
+          var k = Math.min(1, mx / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          var g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
+          var d = g.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(d.data, cv.width, cv.height);
+          if (r && r.data) { var m = /controle-([a-z0-9]{4})/i.exec(r.data) || /^([A-Za-z0-9]{4})$/.exec(r.data); if (m) found = m[1].toUpperCase(); }
+          return !!found;
+        });
+        URL.revokeObjectURL(url);
+        if (found && P.validCode(found)) { $('pcode').value = found; $('pjmsg').textContent = 'Código ' + found + ' lido. Entrando…'; $('pgo').click(); }
+        else $('pjmsg').textContent = 'Não achei o QR Code na foto. Chegue mais perto da TV e tente de novo, ou digite o código.';
+      };
+      img.onerror = function () { $('pjmsg').textContent = 'Não consegui abrir a foto. Digite o código da TV.'; };
+      img.src = url;
+    });
+  });
 
   var room = null, joined = false, joinedAt = 0, dirty = true, lastSend = 0;
   var ctl = new P.Controls($('pctl'), { top: 52, onChange: function () { dirty = true; } });
+  if (P.isIOS && !navigator.standalone && $('pios')) $('pios').hidden = false;
   $('pammo').hidden = true;
   function markLook() {
     var sz = P.store.get('pdb-bsize') || 'm', lf = P.store.get('pdb-lefty') === '1';
@@ -25,7 +53,8 @@
   Array.prototype.forEach.call(document.querySelectorAll('#pset .lefty'), function (c) { c.addEventListener('change', function () { P.store.set('pdb-lefty', c.checked ? '1' : '0'); ctl.applyLook(); markLook(); }); });
   markLook();
   var st = ctl.st;
-  if ($('pleave')) $('pleave').addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } location.reload(); });
+  if ($('pleave')) $('pleave').addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search + '#controle'); } catch (e) { } location.reload(); });
+  if ($('pchange')) $('pchange').addEventListener('click', function () { try { if (room) room.leave(); } catch (e) { } room = null; joined = false; $('plobby').hidden = true; $('pjoin').hidden = false; $('pgo').disabled = false; $('pjmsg').textContent = 'Digite o código que aparece na TV agora, ou leia o QR Code.'; $('pcode').focus(); });
   $('psens').value = ctl.sens; $('pinv').checked = ctl.inv;
   $('psens').addEventListener('input', function () { ctl.setSens($('psens').value); });
   $('pinv').addEventListener('change', function () { ctl.setInv($('pinv').checked); });
@@ -34,7 +63,7 @@
     if (!room || !joined) return;
     if (!dirty && now - lastSend < 2000) return;
     dirty = false; lastSend = now;
-    var pr = { pad: code, id: myId, n: name, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, g: gCount, t: Math.round(now) };
+    var pr = { pad: code, id: myId, n: name, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, dr: st.dr, pg: st.pg, g: gCount, t: Math.round(now) };
     try { room.presence(pr).catch(function () { }); } catch (e) { }
   }
   var gCount = 0;
@@ -43,11 +72,10 @@
 
   $('pgo').addEventListener('click', function () {
     P.fullscreen(); keepAwake();
-    if (!code) {
-      var c = ($('pcode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!P.validCode(c)) { $('pjmsg').textContent = 'Digite as 4 letras do código que aparece na TV.'; return; }
-      code = c; try { history.replaceState(null, '', '#controle-' + code.toLowerCase()); } catch (e) { }
-    }
+    var c = ($('pcode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!P.validCode(c)) { $('pjmsg').textContent = 'Digite as 4 letras do código que aparece na TV, ou toque em Ler QR Code.'; return; }
+    if (room && c !== code) { try { room.leave(); } catch (e) { } room = null; joined = false; }
+    code = c; P.store.set('pdb-padcode', code); try { history.replaceState(null, '', '#controle-' + code.toLowerCase()); } catch (e) { }
     name = P.cleanName($('pname').value); P.store.set('pdb-name', name);
     $('pgo').disabled = true; $('pjmsg').textContent = 'Conectando à TV…';
     P.connectRoom(code, function (s) { if (s === 'off') $('pst').textContent = 'reconectando…'; }).then(function (r) {
@@ -72,12 +100,13 @@
     if (!tv) {
       if (now - joinedAt > 3000 && now - lastSeenTv > 3000) {
         $('plobby').hidden = false; $('plt').textContent = 'Procurando a TV…';
-        $('plm').textContent = 'Deixe a TV aberta no jogo com o código ' + code + '. Ela precisa estar na mesma conta do Claude.';
+        $('plm').textContent = 'Não achei a TV com o código ' + code + '. Confira o código que aparece na TV' + (P.LOCAL ? ' e se o programa do jogo está aberto no PC.' : '.');
+        if ($('pchange')) $('pchange').hidden = false;
         $('pstart').hidden = true; $('pst').textContent = 'sem TV';
       }
       return;
     }
-    lastSeenTv = now;
+    lastSeenTv = now; if ($('pchange')) $('pchange').hidden = true;
     var me = null, list = Array.isArray(tv.pl) ? tv.pl : [];
     for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === myId) me = list[j];
     var slot = me ? P.num(me.sl, 0, 3, 0) : -1;
@@ -105,7 +134,7 @@
       ctl.mode(s === 'plane' || s === 'fall' || s === 'chute' ? 'air' : +me.dv === 1 ? 'drive' : +me.dv === 2 ? 'ride' : '');
       ctl.setAction(typeof me.pr === 'string' ? me.pr : '');
       ctl.setWeapon(+me.re ? 'recarregando…' : (typeof me.w === 'string' ? me.w.slice(0, 20) : 'arma'), P.num(me.am, 0, 999, 0) + ' / ' + P.num(me.rs, 0, 999, 0), !!+me.lo);
-      ctl.setGren(P.num(me.gn, 0, 9, 0)); ctl.tick();
+      ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); ctl.tick();
       if (lastHp >= 0 && hp < lastHp) ctl.vib(hp <= 0 ? [60, 40, 120] : 40);
       var k = P.num(me.k, 0, 999, 0); if (lastK >= 0 && k > lastK) ctl.vib([15, 40, 15]);
       lastHp = hp; lastK = k;
@@ -114,4 +143,5 @@
   function loop(now) { readTv(now); send(now); requestAnimationFrame(loop); }
   requestAnimationFrame(loop);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) keepAwake(); else ctl.release(); });
+  if (code && name) setTimeout(function () { if (!joined && !$('pgo').disabled) $('pgo').click(); }, 400);
 })();

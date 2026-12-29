@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pelotão">
 <title>Pelotão de Blocos</title>
 <meta name="claude:search" content="Jogo de tiro em primeira pessoa low-poly de guerra para jogar no navegador, em battle royale cooperativo contra soldados bots. Na TV, até quatro jogadores dividem a tela e usam o celular como controle lendo um QR code; em rede, cada um joga na própria tela do computador, tablet ou celular entrando com um código de sala. Tem salto de avião com paraquedas, baús, suprimento aéreo, coletes e armas.">
 <style>
@@ -13,7 +17,7 @@ h1,h2,.stencil{font-family:"Black Ops One",Impact,"Arial Black",sans-serif;font-
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offset:3px}
 [hidden]{display:none!important}
-#game{position:fixed;inset:0}
+#game{position:fixed;left:0;right:0;top:0;height:var(--app-h,100%)}
 #gl,#hud{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hud{pointer-events:none}
 
@@ -95,7 +99,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .ctl .cz{position:absolute;bottom:0}
 .ctl .cl{left:0;width:45%}.ctl .cr{right:0;width:55%}
 .ctl.lefty .cl{left:auto;right:0}.ctl.lefty .cr{right:auto;left:0}
-.stick{position:absolute;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:3px solid #ffffff66;background:#00000026;pointer-events:none}
+.stick{position:absolute;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:3px solid #ffffff66;background:#00000026;pointer-events:none;z-index:1}
+.stick.idle{opacity:.55}
 .knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#f2ead6dd;box-shadow:0 3px 0 #0008}
 .chint{position:absolute;bottom:22px;left:22px;font-size:15px;color:#ffffffaa;text-shadow:0 1px 2px #000;pointer-events:none}
 .cr .chint{left:auto;right:calc(var(--f) + var(--u) + 40px)}
@@ -124,7 +129,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 .bw.low b{color:#ff8a6a}
 .bx{width:48px;height:48px;border-radius:12px;font-size:26px;font-family:system-ui,sans-serif}
 .bx.open{background:#ffffff40}
-.tray{position:absolute;top:56px;right:0;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.tray{position:absolute;top:56px;right:0;display:grid;grid-template-columns:repeat(2,132px);gap:8px;pointer-events:auto}
+.tray[hidden]{display:none}
+.tray .bgt{font-size:13px}.tray .bd{border-color:#ff9f8a}.tray .bp{border-color:#8fd0ff}
 .tray .pb{position:relative;width:132px;height:46px;border-radius:12px;font-size:15px;font-family:system-ui,sans-serif;font-weight:700}
 .tray .bg{border-color:#c9e59a}.tray .bk{border-color:#f0c48e}.tray .pb.off{opacity:.45}
 .ctl.air .bf,.ctl.air .bm,.ctl.air .bc,.ctl.air .ctop,.ctl.air .bi{display:none}
@@ -143,7 +150,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 #prog ul{margin:0;padding:0;list-style:none}#prog li{padding:5px 0;border-bottom:1px solid #ffffff18;color:#ffffff70}#prog li.on{color:var(--ink)}
 
 /* celular como controle da TV */
-#pad{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 110%,#3b4c27 0,#1a2311 55%,#0d1209 100%)}
+#pad{position:fixed;left:0;right:0;top:0;height:var(--app-h,100%);background:radial-gradient(120% 90% at 50% 110%,#3b4c27 0,#1a2311 55%,#0d1209 100%)}
 #pad .bar{position:absolute;left:0;right:0;top:0;height:52px;display:flex;align-items:center;gap:12px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#0008;font-size:17px;z-index:4}
 #pad .chip{width:18px;height:18px;border-radius:3px;flex:none;background:#777}
 #pad .who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:24vw}
@@ -215,6 +222,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
         <div class="slots" id="slots"></div>
         <p class="hint" id="lhint1"></p>
         <p class="hint" id="lhint2">Sem celular: <kbd>OK</kbd> do controle remoto entra no jogo, setas andam e viram, <kbd>OK</kbd> atira.</p>
+        <div class="diff" id="moderow"><span class="hint" style="margin:0">Modo:</span><button data-m="coop">Juntos contra bots</button><button data-m="ffa">Todos contra todos</button><button data-m="ffab">Todos contra todos + bots</button></div>
         <div class="diff" id="diffrow"><span class="hint" style="margin:0">Dificuldade dos bots:</span><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div>
         <p class="hint">Conexão: <span id="net" class="net">ligando…</span> <span id="lstatus"></span></p>
         <div class="row"><button class="big" id="lstart" hidden>Começar</button><button class="big alt" id="lleave">Voltar</button></div>
@@ -234,7 +242,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
       <p id="ends" style="font-size:clamp(18px,1.8vw,32px)"></p>
       <table><thead><tr><th>Jogador</th><th>Bots abatidos</th><th>Situação</th></tr></thead><tbody id="endb"></tbody></table>
       <p class="hint" id="endhint"></p>
-      <div class="row" style="justify-content:center"><button class="big" id="endgo">Jogar de novo</button><button class="big alt" id="endleave">Sair da sala</button></div>
+      <div class="row" style="justify-content:center"><button class="big" id="endgo">Jogar de novo</button><button class="big alt" id="endlobby">Mudar modo</button><button class="big alt" id="endleave">Sair da sala</button></div>
     </div>
   </div>
 
@@ -284,12 +292,14 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <label for="pname">Seu nome no jogo</label>
     <input id="pname" maxlength="12" autocomplete="off" placeholder="Jogador">
     <div id="pcodebox" hidden><label for="pcode">Código que aparece na TV</label><br><input id="pcode" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div>
-    <button class="big" id="pgo">Entrar</button>
+    <div class="row" style="justify-content:center"><button class="big" id="pgo">Entrar</button><button class="big alt" id="pscan">Ler QR Code da TV</button></div>
+    <input type="file" id="pqrfile" accept="image/*" capture="environment" hidden>
+    <p class="hint" id="pios" hidden style="max-width:30em;font-size:15px">Dica para iPhone e iPad: no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Abrindo pelo ícone, o controle ocupa a tela inteira, sem a barra do navegador.</p>
   </div>
   <div class="over" id="plobby" hidden data-ui="1">
     <h2 id="plt">Você entrou</h2>
     <p id="plm">Quando todos entrarem, aperte Começar.</p>
-    <div class="row" style="justify-content:center"><button class="big" id="pstart">Começar</button></div>
+    <div class="row" style="justify-content:center"><button class="big" id="pstart">Começar</button><button class="big alt" id="pchange" hidden>Trocar código</button></div>
   </div>
   <div class="over" id="pset" hidden data-ui="1">
     <h2>Ajustes do controle</h2>
