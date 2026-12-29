@@ -313,7 +313,7 @@
   // ---- música: marcha tensa feita de sintetizador ----
   var seq = null, mode = 'calm';
   // músicas em rodízio: toca uma inteira e passa para a próxima; só a que está tocando fica na memória
-  var MUSIC_LIST = ['musica-partida', 'musica-2', 'musica-3'], musIdx = 0, trk = null, musLevel = 1, musBusy = false, musTried = 0;
+  var MUSIC_LIST = ['musica-partida', 'musica-2', 'musica-3', 'musica-4'], musIdx = 0, trk = null, musLevel = 1, musBusy = false, musTried = 0;
   function playMusicIdx(i) {
     if (musBusy || !ctx) return; musBusy = true;
     var name = MUSIC_LIST[i % MUSIC_LIST.length];
