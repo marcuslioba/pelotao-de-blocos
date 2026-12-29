@@ -48,7 +48,7 @@
   var VOZ = { 'v-recarregando': 2, 'v-granada': 2, 'v-fumaca': 1, 'v-inimigo': 2, 'v-ajuda': 2, 'v-abati': 3, 'v-gas': 2, 'v-cobertura': 1, 'v-semBala': 1, 'v-bau': 1, 'v-colete': 1, 'v-bora': 2, 'v-pular': 1, 'v-marquei': 2, 'v-levantou': 1,
     'b-viu': 3, 'b-ataque': 3, 'b-dor': 2, 'b-recarrega': 1, 'b-granada': 1, 'b-caiu': 1 };
   Object.keys(VOZ).forEach(function (k) { for (var i = 1; i <= VOZ[k]; i++) SAMPLES.push(k + '-' + i); });
-  var MUSIC = ['musica-partida'];
+  var MUSIC = ['musica-partida'], musFailed = false;
   var buf = {}, loading = false;
   function loadOne(name, done) {
     try {
@@ -66,7 +66,7 @@
   function loadSamples() {
     if (loading) return; loading = true;
     var list = SAMPLES.concat(MUSIC), i = 0, busy = 0;
-    function next() { while (busy < 4 && i < list.length) { busy++; loadOne(list[i++], function () { busy--; next(); }); } }
+    function next() { while (busy < 4 && i < list.length) { busy++; loadOne(list[i++], function () { busy--; next(); if (i >= list.length && busy === 0 && !buf['musica-partida']) musFailed = true; }); } }
     next();
   }
   A.has = function (n) { return !!buf[n]; };
@@ -312,24 +312,33 @@
 
   // ---- música: marcha tensa feita de sintetizador ----
   var seq = null, mode = 'calm';
-  var trk = null, trkName = '';
-  function switchTrack(name, level) {
-    var t = now();
-    if (trkName === name && trk) { trk.gain.gain.setTargetAtTime(level, t, 0.8); return; }
-    if (trk) { var old = trk; old.gain.gain.setTargetAtTime(0.0001, t, 0.6); setTimeout(function () { try { old.src.stop(); } catch (e) { } }, 3000); }
-    trk = play(name, 0.0001, 1, 0, 0, mus, true); trkName = name;
-    if (trk) trk.gain.gain.setTargetAtTime(level, t + 0.1, 0.9);
+  // músicas em rodízio: toca uma inteira e passa para a próxima; só a que está tocando fica na memória
+  var MUSIC_LIST = ['musica-partida', 'musica-2', 'musica-3'], musIdx = 0, trk = null, musLevel = 1, musBusy = false, musTried = 0;
+  function playMusicIdx(i) {
+    if (musBusy || !ctx) return; musBusy = true;
+    var name = MUSIC_LIST[i % MUSIC_LIST.length];
+    var go = function () {
+      musBusy = false;
+      if (!buf[name]) { musTried++; if (musTried < MUSIC_LIST.length) { musIdx = (i + 1) % MUSIC_LIST.length; playMusicIdx(musIdx); } return; }
+      musTried = 0;
+      var old = trk; if (old) { old.gain.gain.setTargetAtTime(0.0001, now(), 0.6); setTimeout(function () { try { old.src.stop(); } catch (e) { } }, 3000); }
+      trk = play(name, 0.0001, 1, 0, 0, mus, false); if (!trk) return;
+      trk.gain.gain.setTargetAtTime(musLevel, now() + 0.1, 0.9);
+      var me = trk;
+      me.src.onended = function () { if (trk === me) { delete buf[name]; trk = null; musIdx = (i + 1) % MUSIC_LIST.length; playMusicIdx(musIdx); } };
+      MUSIC_LIST.forEach(function (n) { if (n !== name) delete buf[n]; }); // libera a memória das outras
+    };
+    if (buf[name]) go(); else loadOne(name, go);
   }
+  A.nextMusic = function () { if (trk) { try { trk.src.stop(); } catch (e) { } } };
   A.musicMode = function (m) {
     mode = m === 'menu' || m === 'final' ? (m === 'final' ? 'fight' : 'calm') : m;
-    if (buf['musica-partida']) {
-      if (seq && seq !== 'files') clearInterval(seq);
-      seq = 'files';
-      var want = m === 'menu' && buf['musica-menu'] ? 'musica-menu' : m === 'final' && buf['musica-final'] ? 'musica-final' : 'musica-partida';
-      switchTrack(want, m === 'menu' ? 0.9 : m === 'calm' ? 1.0 : 1.25);
-      return;
+    musLevel = m === 'menu' ? 0.9 : m === 'calm' ? 1.0 : 1.25;
+    if (seq === 'files') { if (trk) trk.gain.gain.setTargetAtTime(musLevel, now(), 0.8); else if (!musBusy && musTried === 0) playMusicIdx(musIdx); return; }
+    if (buf['musica-partida'] || !seq) {
+      if (buf['musica-partida']) { if (seq) clearInterval(seq); seq = 'files'; playMusicIdx(0); return; }
     }
-    if (!seq && ctx) startMusic();
+    if (!seq && ctx && musFailed) startMusic();
   };
   function startMusic() {
     var bpm = 92, beat = 60 / bpm, step = beat / 2, next = now() + 0.1, i = 0;
