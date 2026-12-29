@@ -7,7 +7,40 @@
   - web/musica-2.mp3: "Ammo", de Night City Radio (faixa 356561).
   - web/musica-3.mp3: faixa de FPS metal, de Alec Koff (faixa 493400).
   - web/musica-4.mp3: "Demon Hunter" (metal instrumental), de NickPanek (faixa 218035).
-- **Tiros e recargas (web/tiro-*.mp3, web/recarga-pente.mp3, web/recarga-pistola.mp3):** "Gunshot" (faixa 511311), "Gun Reload" (faixa 511309) e "Gun Reload 2" (faixa 511308), de DRAGON-STUDIO, baixados do Pixabay e usados dentro do jogo sob a Pixabay Content License. O tiro foi adaptado para cada arma (tom, duração, graves e eco). Não são para ser baixados ou distribuídos separados do jogo.
+- **Tiros (web/tiro-*.mp3):** gravações reais da "Free Firearm Sound Library", de Ben Jaszczak, Brian Nelson, Kevin Heras e Matthew Nanney, sob CC0 1.0 Universal (domínio público; licença confirmada no espelho https://github.com/buddingmonkey/FreeFirearmsSFXLibrary). Cortadas e convertidas para MP3. Arquivo do jogo e gravação de origem:
+  - tiro-pistola-1.mp3: 1911-tiro-01
+  - tiro-pistola-2.mp3: 1911-tiro-02
+  - tiro-pistola-3.mp3: walther-ppq-tiro-01
+  - tiro-pistola-4.mp3: walther-ppq-tiro-02
+  - tiro-pistola-5.mp3: bersa-tiro-01
+  - tiro-pistola-longe.mp3: 1911-tiro-01 (abafado, de longe)
+  - tiro-rajada-1.mp3: ppsh-tiro-01
+  - tiro-rajada-2.mp3: ppsh-tiro-02
+  - tiro-rajada-3.mp3: ppsh-tiro-03
+  - tiro-rajada-4.mp3: ppsh-tiro-04
+  - tiro-rajada-5.mp3: carl-gustav-m45-tiro-01
+  - tiro-rajada-6.mp3: carl-gustav-m45-tiro-03
+  - tiro-rajada-longe.mp3: ppsh-tiro-01 (abafado, de longe)
+  - tiro-fuzil-1.mp3: ak-47-tiro-01
+  - tiro-fuzil-2.mp3: ak-47-tiro-02
+  - tiro-fuzil-3.mp3: ak-47-tiro-03
+  - tiro-fuzil-4.mp3: ak-47-tiro-04
+  - tiro-fuzil-5.mp3: ar-15-tiro-01
+  - tiro-fuzil-6.mp3: ar-15-tiro-02
+  - tiro-fuzil-longe.mp3: ak-47-tiro-01 (abafado, de longe)
+  - tiro-escopeta-1.mp3: mossberg-tiro-01
+  - tiro-escopeta-2.mp3: mossberg-tiro-02
+  - tiro-escopeta-3.mp3: nova-tiro-01
+  - tiro-escopeta-4.mp3: nova-tiro-02
+  - tiro-escopeta-5.mp3: model-12-tiro-01
+  - tiro-escopeta-longe.mp3: mossberg-tiro-01 (abafado, de longe)
+  - tiro-precisao-1.mp3: mosin-nagant-tiro-01
+  - tiro-precisao-2.mp3: mosin-nagant-tiro-02
+  - tiro-precisao-3.mp3: mosin-nagant-tiro-03
+  - tiro-precisao-4.mp3: tikka-tiro-01
+  - tiro-precisao-5.mp3: tikka-tiro-02
+  - tiro-precisao-longe.mp3: mosin-nagant-tiro-01 (abafado, de longe)
+- **Recargas (web/recarga-pente.mp3, web/recarga-pistola.mp3):** "Gun Reload" (faixa 511309) e "Gun Reload 2" (faixa 511308), de DRAGON-STUDIO, baixados do Pixabay e usados dentro do jogo sob a Pixabay Content License. Não são para ser baixados ou distribuídos separados do jogo.
 - **Falas em português do Brasil (pastas web/v-*.mp3 e web/b-*.mp3):** geradas com o Piper TTS (MIT) usando a voz "edresson" (pt-BR), treinada com o TTS-Portuguese-Corpus de Edresson Casanova, licença CC BY 4.0 (https://github.com/Edresson/TTS-Portuguese-Corpus).
 - **Leitor de QR Code (web/jsqr.js):** jsQR 1.4.0, licença Apache 2.0 (https://github.com/cozmo/jsQR).
 - **Gerador de QR Code (web/qrcode.min.js):** qrcode-generator, licença MIT.

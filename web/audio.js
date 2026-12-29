@@ -42,9 +42,11 @@
   A.voxVol = lv('pdb-vvox', 0.9);
   A.setVoxVol = function (v) { A.voxVol = P.num(v, 0, 1, 0.9); P.store.set('pdb-vvox', String(A.voxVol)); if (vox) vox.gain.value = A.voxVol; };
   // ---- sons gravados em arquivo (tiros, recarga, falas, música); sem eles, cai no som sintetizado ----
-  var SAMPLES = ['tiro-pistola-1', 'tiro-pistola-2', 'tiro-pistola-longe', 'tiro-rajada-1', 'tiro-rajada-2', 'tiro-rajada-longe', 'tiro-fuzil-1', 'tiro-fuzil-2', 'tiro-fuzil-longe',
-    'tiro-escopeta-1', 'tiro-escopeta-2', 'tiro-escopeta-longe', 'tiro-precisao-1', 'tiro-precisao-2', 'tiro-precisao-longe',
-    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha'];
+  var GUNN = { pistola: 5, rajada: 6, fuzil: 6, escopeta: 5, precisao: 5 }; // gravações reais por arma (sorteadas)
+  var SAMPLES = [];
+  Object.keys(GUNN).forEach(function (k) { for (var i = 1; i <= GUNN[k]; i++) SAMPLES.push('tiro-' + k + '-' + i); SAMPLES.push('tiro-' + k + '-longe'); });
+  SAMPLES = SAMPLES.concat([
+    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha']);
   var VOZ = { 'v-recarregando': 2, 'v-granada': 2, 'v-fumaca': 1, 'v-inimigo': 2, 'v-ajuda': 2, 'v-abati': 3, 'v-gas': 2, 'v-cobertura': 1, 'v-semBala': 1, 'v-bau': 1, 'v-colete': 1, 'v-bora': 2, 'v-pular': 1, 'v-marquei': 2, 'v-levantou': 1,
     'b-viu': 3, 'b-ataque': 3, 'b-dor': 2, 'b-recarrega': 1, 'b-granada': 1, 'b-caiu': 1 };
   Object.keys(VOZ).forEach(function (k) { for (var i = 1; i <= VOZ[k]; i++) SAMPLES.push(k + '-' + i); });
@@ -118,15 +120,18 @@
       g.gain.setValueAtTime(0.4 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9); s.connect(f); f.connect(g); g.connect(e); s.start(t, Math.random()); s.stop(t + 1);
     }
   };
+  var lastPick = {};
   A.gun = function (kind, dist, pan) {
     if (!A.ready()) return;
     var v = 1 / (1 + (dist || 0) * 0.1); if (v < 0.03) return;
     kind = GUN[kind] ? kind : 'fuzil';
     if (buf['tiro-' + kind + '-1']) {
       var d = dist || 0, near = Math.max(0, Math.min(1, 1 - d / 45)), far = 1 - near * 0.7, rate = rnd(0.95, 1.05);
-      var loud = { pistola: 0.75, rajada: 0.7, fuzil: 0.9, escopeta: 1.0, precisao: 1.0 }[kind];
+      var loud = { pistola: 0.85, rajada: 0.8, fuzil: 0.95, escopeta: 1.0, precisao: 1.0 }[kind];
       var vv = Math.min(1, 1.6 / (1 + d * 0.06)) * loud;
-      if (near > 0.02) play('tiro-' + kind + '-' + (Math.random() < 0.5 ? 1 : 2), vv * near, rate, pan);
+      var n = GUNN[kind] || 2, pick = 1 + Math.floor(Math.random() * n);
+      if (pick === lastPick[kind] && n > 1) pick = pick % n + 1; lastPick[kind] = pick; // nunca o mesmo som duas vezes seguidas
+      if (near > 0.02) play('tiro-' + kind + '-' + pick, vv * near, rate, pan);
       if (d > 8) play('tiro-' + kind + '-longe', vv * far * 0.9, rate, pan, Math.min(0.35, d / 340));
       return;
     }
