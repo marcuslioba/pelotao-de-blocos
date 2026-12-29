@@ -12,8 +12,13 @@
 
   PDB.isPad = function () {
     if (/^#controle/i.test(location.hash)) return true;
+    if (location.hash) return false;
     var sa = navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    try { return !!sa && !location.hash && localStorage.getItem('pdb-padmode') === '1'; } catch (e) { return false; }
+    var touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    var phone = touch && Math.min(screen.width || 9999, screen.height || 9999) < 600;
+    var mode = null; try { mode = localStorage.getItem('pdb-padmode'); } catch (e) { }
+    if (mode === '0') return false; // escolheu jogar neste aparelho
+    return phone || (!!sa && mode === '1'); // celular abre direto como controle da TV
   };
   PDB.isJoin = function () { return /^#sala/i.test(location.hash); };
   PDB.myId = function () {

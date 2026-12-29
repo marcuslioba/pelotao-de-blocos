@@ -13,6 +13,7 @@
   $('pname').value = name;
   $('pcodebox').hidden = false; $('pcode').value = code || '';
   P.store.set('pdb-padmode', '1'); // ícone na Tela de Início volta sempre para o controle
+  $('pmenu').addEventListener('click', function () { P.store.set('pdb-padmode', '0'); try { history.replaceState(null, '', location.pathname + location.search + '#menu'); } catch (e) { location.hash = '#menu'; } location.reload(); });
   // ler o QR da TV com a câmera (foto), funciona também sem https e no app da Tela de Início
   function loadJsQR(cb) { if (window.jsQR) return cb(); var sc = document.createElement('script'); sc.src = 'jsqr.js'; sc.onload = cb; sc.onerror = function () { $('pjmsg').textContent = 'Não consegui abrir o leitor de QR. Digite o código da TV.'; }; document.head.appendChild(sc); }
   $('pscan').addEventListener('click', function () { $('pjmsg').textContent = ''; $('pqrfile').value = ''; $('pqrfile').click(); });

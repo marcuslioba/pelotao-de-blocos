@@ -197,8 +197,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
         <h1>Pelotão <span>de</span> Blocos</h1>
         <p>Battle royale em equipe: até quatro no mesmo time, saltando do avião num vale em guerra. Peguem armas e coletes, abram baús, corram da área que fecha e derrubem todos os bots.</p>
         <div class="choices" id="menuMain">
-          <button class="choice" id="mtv"><i>TV</i><b>TV com celulares</b><small>A tela da TV se divide e cada celular vira um controle.</small></button>
           <button class="choice" id="mpad"><i>▣</i><b>Controle da TV</b><small>Use este celular como controle: digite o código da TV ou leia o QR Code.</small></button>
+          <button class="choice" id="mtv"><i>TV</i><b>TV com celulares</b><small>A tela da TV se divide e cada celular vira um controle.</small></button>
           <button class="choice" id="mdev"><i>⇄</i><b>Cada um no seu aparelho</b><small>Computador, tablet ou celular, todos na mesma partida.</small></button>
           <button class="choice" id="mprog"><i>★</i><b>Meu progresso</b><small>Nível, habilidades liberadas e evolução de cada arma.</small></button>
         </div>
@@ -306,6 +306,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <input id="pname" maxlength="12" autocomplete="off" placeholder="Jogador">
     <div id="pcodebox" hidden><label for="pcode">Código que aparece na TV</label><br><input id="pcode" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div>
     <div class="row" style="justify-content:center"><button class="big" id="pgo">Entrar</button><button class="big alt" id="pscan">Ler QR Code da TV</button></div>
+    <p class="hint" style="margin-top:14px"><button class="qbtn" id="pmenu">Jogar neste aparelho (sem TV)</button></p>
     <input type="file" id="pqrfile" accept="image/*" capture="environment" hidden>
     <p class="hint" id="pios" hidden style="max-width:30em;font-size:15px">Dica para iPhone e iPad: no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Abrindo pelo ícone, o controle ocupa a tela inteira, sem a barra do navegador.</p>
   </div>

@@ -3033,7 +3033,7 @@
   // sair da sala: volta ao menu inicial (recarrega a página sem o código da sala)
   function leaveRoom() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } try { location.reload(); } catch (e) { location.hash = ''; } }
   $('lleave').addEventListener('click', leaveRoom);
-  $('mpad').addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search + '#controle'); } catch (e) { location.hash = '#controle'; } location.reload(); });
+  $('mpad').addEventListener('click', function () { P.store.set('pdb-padmode', '1'); try { history.replaceState(null, '', location.pathname + location.search + '#controle'); } catch (e) { location.hash = '#controle'; } location.reload(); });
   $('endleave').addEventListener('click', leaveRoom);
   var sleaveArm = 0;
   $('sleave').addEventListener('click', function () {

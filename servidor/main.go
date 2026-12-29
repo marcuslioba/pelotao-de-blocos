@@ -303,7 +303,7 @@ func handleMsg(c *client, b []byte) {
 }
 
 // ---------- atualização automática pelo GitHub ----------
-const serverVersion = 3
+const serverVersion = 4
 const repoRaw = "https://raw.githubusercontent.com/marcuslioba/pelotao-de-blocos/main/"
 const zipURL = "https://github.com/marcuslioba/pelotao-de-blocos/raw/main/casa/PelotaoDeBlocos-casa.zip"
 
@@ -469,8 +469,24 @@ func main() {
 		urlMu.RUnlock()
 		json.NewEncoder(w).Encode(a)
 	})
+	myDir := ""
+	if exe, err := os.Executable(); err == nil {
+		myDir = filepath.Join(filepath.Dir(exe), "sons-personalizados")
+	}
+	if n := countCustom(myDir); n > 0 {
+		fmt.Printf("  Usando %d som(ns) da pasta sons-personalizados.\n\n", n)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
+		// sons do próprio jogador: um .mp3 com o mesmo nome na pasta sons-personalizados troca o som do jogo
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if myDir != "" && strings.HasSuffix(name, ".mp3") && safeName.MatchString(name) {
+			f := filepath.Join(myDir, name)
+			if st, err := os.Stat(f); err == nil && !st.IsDir() {
+				http.ServeFile(w, r, f)
+				return
+			}
+		}
 		files.ServeHTTP(w, r)
 	})
 
@@ -580,4 +596,21 @@ func watchNetwork(port int, host string) {
 		fmt.Println("==============================================")
 		fmt.Println()
 	}
+}
+
+func countCustom(dir string) int {
+	if dir == "" {
+		return 0
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, e := range ents {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".mp3") && safeName.MatchString(e.Name()) {
+			n++
+		}
+	}
+	return n
 }
