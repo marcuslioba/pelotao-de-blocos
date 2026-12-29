@@ -98,6 +98,12 @@
     var tv = null;
     for (var i = 0; i < peers.length; i++) { var pr = peers[i].presence; if (pr && pr.tv === code && !peers[i].sameTab) { tv = pr; break; } }
     if (!tv) {
+      if (!lastSeenTv && now - joinedAt > 6000) { // essa TV não está mais com esse código: volta para digitar ou ler o QR
+        try { room.leave(); } catch (e) { } room = null; joined = false;
+        $('plobby').hidden = true; $('pjoin').hidden = false; $('pgo').disabled = false; $('pst').textContent = 'sem TV';
+        $('pjmsg').textContent = 'Não achei a TV com o código ' + code + '. Digite o código que aparece na TV agora, ou toque em Ler QR Code da TV.';
+        $('pcode').value = ''; return;
+      }
       if (now - joinedAt > 3000 && now - lastSeenTv > 3000) {
         $('plobby').hidden = false; $('plt').textContent = 'Procurando a TV…';
         $('plm').textContent = 'Não achei a TV com o código ' + code + '. Confira o código que aparece na TV' + (P.LOCAL ? ' e se o programa do jogo está aberto no PC.' : '.');

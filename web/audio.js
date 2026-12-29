@@ -24,6 +24,8 @@
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       var d = noise.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       startWind();
+      vox = ctx.createGain(); vox.gain.value = A.voxVol; vox.connect(master);
+      loadSamples();
     }
     if (ctx.state !== 'running') {
       try { var r = ctx.resume(); if (r && r.catch) r.catch(function () { }); } catch (e) { }
@@ -36,7 +38,47 @@
   A.setVolume = function (v) { A.vol = P.num(v, 0, 1, 0.8); P.store.set('pdb-vol', String(A.vol)); if (master) master.gain.value = A.vol; };
   A.setMusic = function (on) { A.music = !!on; P.store.set('pdb-music', on ? '1' : '0'); if (mus) mus.gain.setTargetAtTime(on ? 0.22 * A.musVol : 0, now(), 0.3); };
   // volumes separados: passos, música e efeitos (0 a 1)
-  var fxBus = null, stepBus = null;
+  var fxBus = null, stepBus = null, vox = null;
+  A.voxVol = lv('pdb-vvox', 0.9);
+  A.setVoxVol = function (v) { A.voxVol = P.num(v, 0, 1, 0.9); P.store.set('pdb-vvox', String(A.voxVol)); if (vox) vox.gain.value = A.voxVol; };
+  // ---- sons gravados em arquivo (tiros, recarga, falas, música); sem eles, cai no som sintetizado ----
+  var SAMPLES = ['tiro-pistola-1', 'tiro-pistola-2', 'tiro-pistola-longe', 'tiro-rajada-1', 'tiro-rajada-2', 'tiro-rajada-longe', 'tiro-fuzil-1', 'tiro-fuzil-2', 'tiro-fuzil-longe',
+    'tiro-escopeta-1', 'tiro-escopeta-2', 'tiro-escopeta-longe', 'tiro-precisao-1', 'tiro-precisao-2', 'tiro-precisao-longe',
+    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha'];
+  var VOZ = { 'v-recarregando': 2, 'v-granada': 2, 'v-fumaca': 1, 'v-inimigo': 2, 'v-ajuda': 2, 'v-abati': 3, 'v-gas': 2, 'v-cobertura': 1, 'v-semBala': 1, 'v-bau': 1, 'v-colete': 1, 'v-bora': 2, 'v-pular': 1, 'v-marquei': 2, 'v-levantou': 1,
+    'b-viu': 3, 'b-ataque': 3, 'b-dor': 2, 'b-recarrega': 1, 'b-granada': 1, 'b-caiu': 1 };
+  Object.keys(VOZ).forEach(function (k) { for (var i = 1; i <= VOZ[k]; i++) SAMPLES.push(k + '-' + i); });
+  var MUSIC = ['musica-menu', 'musica-partida', 'musica-final'];
+  var buf = {}, loading = false;
+  function loadOne(name, done) {
+    try {
+      var x = new XMLHttpRequest(); x.open('GET', name + '.mp3', true); x.responseType = 'arraybuffer';
+      x.onload = function () {
+        if (x.status && x.status !== 200) return done();
+        try {
+          var pr = ctx.decodeAudioData(x.response, function (b) { buf[name] = b; done(); }, function () { done(); });
+          if (pr && pr.catch) pr.catch(function () { });
+        } catch (e) { done(); }
+      };
+      x.onerror = function () { done(); }; x.send();
+    } catch (e) { done(); }
+  }
+  function loadSamples() {
+    if (loading) return; loading = true;
+    var list = SAMPLES.concat(MUSIC), i = 0, busy = 0;
+    function next() { while (busy < 4 && i < list.length) { busy++; loadOne(list[i++], function () { busy--; next(); }); } }
+    next();
+  }
+  A.has = function (n) { return !!buf[n]; };
+  function play(name, vol, rate, pan, delay, out, loop) {
+    var b = buf[name]; if (!b || !ctx) return null;
+    var s = ctx.createBufferSource(); s.buffer = b; s.loop = !!loop; if (rate) s.playbackRate.value = rate;
+    var g = ctx.createGain(); g.gain.value = vol; s.connect(g); var o = g;
+    if (pan && ctx.createStereoPanner) { var pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(pn); o = pn; }
+    o.connect(out || sfx); s.start(now() + (delay || 0));
+    return { src: s, gain: g };
+  }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
   A.stepVol = lv('pdb-vstep', 0.5); A.musVol = lv('pdb-vmus', 0.7); A.fxVol = lv('pdb-vfx', 0.9);
   A.setStepVol = function (v) { A.stepVol = P.num(v, 0, 1, 0.35); P.store.set('pdb-vstep', String(A.stepVol)); if (stepBus) stepBus.gain.value = A.stepVol; };
   A.setMusVol = function (v) { A.musVol = P.num(v, 0, 1, 0.8); P.store.set('pdb-vmus', String(A.musVol)); if (mus) mus.gain.value = A.music ? 0.22 * A.musVol : 0; };
@@ -79,13 +121,50 @@
   A.gun = function (kind, dist, pan) {
     if (!A.ready()) return;
     var v = 1 / (1 + (dist || 0) * 0.1); if (v < 0.03) return;
+    kind = GUN[kind] ? kind : 'fuzil';
+    if (buf['tiro-' + kind + '-1']) {
+      var d = dist || 0, near = Math.max(0, Math.min(1, 1 - d / 45)), far = 1 - near * 0.7, rate = rnd(0.95, 1.05);
+      var loud = { pistola: 0.75, rajada: 0.7, fuzil: 0.9, escopeta: 1.0, precisao: 1.0 }[kind];
+      var vv = Math.min(1, 1.6 / (1 + d * 0.06)) * loud;
+      if (near > 0.02) play('tiro-' + kind + '-' + (Math.random() < 0.5 ? 1 : 2), vv * near, rate, pan);
+      if (d > 8) play('tiro-' + kind + '-longe', vv * far * 0.9, rate, pan, Math.min(0.35, d / 340));
+      return;
+    }
     (GUN[kind] || GUN.fuzil)(v, pan || 0);
     if (dist > 25) nz(0.6, 0.12 * v, 'lowpass', 500, 0.5, null, now() + 0.12, 0.6); // estrondo ao longe
   };
   A.swing = function (kind) { if (!A.ready()) return; var heavy = kind === 'taco' || kind === 'machadinha' || kind === 'foice'; nz(0.18, 0.35, 'bandpass', heavy ? 700 : 1600, 1.2, null, 0, 0.18); };
   A.meleeHit = function (kind) { if (!A.ready()) return; if (kind === 'taco') { osc('sine', 180, 60, 0.15, 0.5); nz(0.08, 0.4, 'lowpass', 900); } else { nz(0.1, 0.45, 'bandpass', 2400, 1.5); osc('square', 900, 500, 0.06, 0.08); } };
+  // depois do tiro de quem está jogando aqui: bombeio, ferrolho e cápsula caindo no chão
+  A.afterShot = function (kind) {
+    if (!A.ready() || !buf.bombeio) return;
+    if (kind === 'escopeta') { play('bombeio', 0.75, rnd(0.97, 1.03), 0, 0.22); if (Math.random() < 0.6) play('cartucho', 0.22, rnd(0.9, 1.1), rnd(-0.3, 0.3), 0.7); return; }
+    if (kind === 'precisao') { play('ferrolho', 0.8, 1, 0, 0.35); play('capsula-1', 0.25, 0.9, 0.2, 0.75); return; }
+    if (Math.random() < (kind === 'rajada' ? 0.25 : 0.45)) play('capsula-' + (Math.random() < 0.5 ? 1 : 2), 0.16, rnd(0.9, 1.15), rnd(0.1, 0.5), rnd(0.3, 0.55));
+  };
+  // falas em português (jogador e bots), sem repetir demais
+  var lastSay = {}, lastAny = { v: -99, b: -99 };
+  A.say = function (key, o) {
+    if (!A.ready() || !VOZ[key]) return false;
+    o = o || {};
+    var t = now(), side = key.charAt(0), dist = o.dist || 0;
+    if (t - (lastSay[key] || -99) < (o.gap || 6) || t - lastAny[side] < (side === 'b' ? 2.2 : 1.4)) return false;
+    var v = (o.vol || 1) / (1 + dist * 0.08); if (v < 0.06) return false;
+    var n = 1 + Math.floor(Math.random() * VOZ[key]), name = key + '-' + n;
+    if (!buf[name]) return false;
+    lastSay[key] = t; lastAny[side] = t;
+    var src = play(name, v, o.pitch || (side === 'b' ? rnd(0.9, 1.02) : 1), o.pan || 0, 0, vox);
+    if (src && dist > 12) { var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; try { src.gain.disconnect(); src.gain.connect(f); f.connect(vox); } catch (e) { } }
+    return true;
+  };
   A.dry = function () { if (A.ready()) osc('square', 1800, 1400, 0.03, 0.08); };
-  A.reload = function () { if (!A.ready()) return; var t = now(); osc('square', 900, 500, 0.05, 0.08, null, t); osc('square', 700, 1300, 0.05, 0.09, null, t + 0.45); nz(0.05, 0.15, 'bandpass', 3000, 2, null, t + 0.5, 0.05); };
+  A.reload = function (kind) {
+    if (!A.ready()) return;
+    if (buf['recarga-pente']) {
+      if (kind === 'escopeta') { play('cartucho', 0.35, 1.3); play('engatilha', 0.5, 1, 0, 0.5); play('bombeio', 0.8, 1, 0, 1.1); }
+      else play(kind === 'pistola' ? 'recarga-pistola' : 'recarga-pente', 0.85, kind === 'precisao' ? 0.85 : 1);
+      return;
+    } var t = now(); osc('square', 900, 500, 0.05, 0.08, null, t); osc('square', 700, 1300, 0.05, 0.09, null, t + 0.45); nz(0.05, 0.15, 'bandpass', 3000, 2, null, t + 0.5, 0.05); };
   A.swap = function () { if (A.ready()) { osc('square', 600, 900, 0.05, 0.06); nz(0.08, 0.1, 'bandpass', 2500, 2, null, now() + 0.05, 0.08); } };
   A.pickup = function () { if (A.ready()) { osc('triangle', 660, 990, 0.08, 0.12); osc('triangle', 990, 1320, 0.1, 0.1, null, now() + 0.07); } };
   A.heal = function () { if (A.ready()) { osc('sine', 520, 780, 0.25, 0.12); osc('sine', 780, 1040, 0.25, 0.1, null, now() + 0.12); } };
@@ -214,7 +293,25 @@
 
   // ---- música: marcha tensa feita de sintetizador ----
   var seq = null, mode = 'calm';
-  A.musicMode = function (m) { mode = m; if (!seq && ctx) startMusic(); };
+  var trk = null, trkName = '';
+  function switchTrack(name, level) {
+    var t = now();
+    if (trkName === name && trk) { trk.gain.gain.setTargetAtTime(level, t, 0.8); return; }
+    if (trk) { var old = trk; old.gain.gain.setTargetAtTime(0.0001, t, 0.6); setTimeout(function () { try { old.src.stop(); } catch (e) { } }, 3000); }
+    trk = play(name, 0.0001, 1, 0, 0, mus, true); trkName = name;
+    if (trk) trk.gain.gain.setTargetAtTime(level, t + 0.1, 0.9);
+  }
+  A.musicMode = function (m) {
+    mode = m === 'menu' || m === 'final' ? (m === 'final' ? 'fight' : 'calm') : m;
+    if (buf['musica-menu'] && buf['musica-partida']) {
+      if (seq && seq !== 'files') clearInterval(seq);
+      seq = 'files';
+      var want = m === 'menu' ? 'musica-menu' : m === 'final' && buf['musica-final'] ? 'musica-final' : 'musica-partida';
+      switchTrack(want, (m === 'calm' ? 1.1 : 1.5));
+      return;
+    }
+    if (!seq && ctx) startMusic();
+  };
   function startMusic() {
     var bpm = 92, beat = 60 / bpm, step = beat / 2, next = now() + 0.1, i = 0;
     var scale = [0, 3, 5, 7, 8, 10, 12], root = 55; // lá menor

@@ -303,7 +303,7 @@ func handleMsg(c *client, b []byte) {
 }
 
 // ---------- atualização automática pelo GitHub ----------
-const serverVersion = 2
+const serverVersion = 3
 const repoRaw = "https://raw.githubusercontent.com/marcuslioba/pelotao-de-blocos/main/"
 const zipURL = "https://github.com/marcuslioba/pelotao-de-blocos/raw/main/casa/PelotaoDeBlocos-casa.zip"
 
@@ -442,6 +442,7 @@ func openBrowser(url string) {
 }
 
 func main() {
+	keepAwake()
 	fmt.Println()
 	var files http.Handler
 	if d := updateGame(); d != "" {
@@ -455,12 +456,18 @@ func main() {
 	mux.HandleFunc("/ws", handleWS)
 	mux.HandleFunc("/ip", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write([]byte(baseURL))
+		urlMu.RLock()
+		b := baseURL
+		urlMu.RUnlock()
+		w.Write([]byte(b))
 	})
 	mux.HandleFunc("/ips", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(allURLs)
+		urlMu.RLock()
+		a := allURLs
+		urlMu.RUnlock()
+		json.NewEncoder(w).Encode(a)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
@@ -499,7 +506,7 @@ func main() {
 	fmt.Println()
 	fmt.Println("      " + baseURL)
 	if len(ips) == 0 {
-		fmt.Println("  (Não achei a rede Wi-Fi deste PC. Confira se ele está conectado.)")
+		printNoWifi()
 	}
 	if len(ips) > 1 {
 		fmt.Println()
@@ -518,8 +525,59 @@ func main() {
 	if os.Getenv("PDB_NO_BROWSER") == "" {
 		go func() { time.Sleep(700 * time.Millisecond); openBrowser(baseURL) }()
 	}
+	if len(ips) == 0 {
+		host = ""
+	}
+	go watchNetwork(port, host)
 	if err := http.Serve(ln, mux); err != nil {
 		fmt.Println("Erro:", err)
 		bufio.NewReader(os.Stdin).ReadString('\n')
+	}
+}
+
+var urlMu sync.RWMutex
+
+func printNoWifi() {
+	fmt.Println()
+	fmt.Println("  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+	fmt.Println("  !!  ATENÇÃO: este PC está FORA da Wi-Fi.                   !!")
+	fmt.Println("  !!  A TV e os celulares não vão achar o jogo.              !!")
+	fmt.Println("  !!  Conecte o PC na Wi-Fi de casa: o endereço aparece aqui. !!")
+	fmt.Println("  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+	fmt.Println()
+}
+
+// confere a rede a cada 10 segundos e avisa se o endereço mudou ou o PC saiu da Wi-Fi
+func watchNetwork(port int, host string) {
+	cur := host
+	for {
+		time.Sleep(10 * time.Second)
+		ips := lanIPs()
+		if len(ips) == 0 {
+			if cur != "" {
+				printNoWifi()
+				cur = ""
+			}
+			continue
+		}
+		if ips[0] == cur {
+			continue
+		}
+		cur = ips[0]
+		urlMu.Lock()
+		baseURL = fmt.Sprintf("http://%s:%d/", cur, port)
+		allURLs = nil
+		for _, ip := range ips {
+			allURLs = append(allURLs, fmt.Sprintf("http://%s:%d/", ip, port))
+		}
+		b := baseURL
+		urlMu.Unlock()
+		fmt.Println()
+		fmt.Println("==============================================")
+		fmt.Println("  Wi-Fi conectada. Na TV e nos celulares, abra:")
+		fmt.Println()
+		fmt.Println("      " + b)
+		fmt.Println("==============================================")
+		fmt.Println()
 	}
 }

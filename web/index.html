@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pelotão">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" href="icone-64.png">
+<link rel="manifest" href="app.webmanifest">
 <title>Pelotão de Blocos</title>
 <meta name="claude:search" content="Jogo de tiro em primeira pessoa low-poly de guerra para jogar no navegador, em battle royale cooperativo contra soldados bots. Na TV, até quatro jogadores dividem a tela e usam o celular como controle lendo um QR code; em rede, cada um joga na própria tela do computador, tablet ou celular entrando com um código de sala. Tem salto de avião com paraquedas, baús, suprimento aéreo, coletes e armas.">
 <style>
@@ -22,6 +25,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
 #hud{pointer-events:none}
 
 /* telas por cima da cena */
+.kbd button:focus,.kbd input:focus{outline:5px solid #ffcf4a!important;outline-offset:3px}
 .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,3vh) max(16px,4vw);background:linear-gradient(90deg,rgba(11,15,8,.9) 0,rgba(11,15,8,.72) 50%,rgba(11,15,8,.12) 100%);overflow:auto}
 .panel{width:min(1400px,100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:4vw;align-items:center}
 .brand h1{font-size:clamp(38px,6.2vw,104px);line-height:.95;margin:0 0 .25em;color:var(--sand);text-shadow:0 .06em 0 #000}
@@ -187,6 +191,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
         <p>Battle royale em equipe: até quatro no mesmo time, saltando do avião num vale em guerra. Peguem armas e coletes, abram baús, corram da área que fecha e derrubem todos os bots.</p>
         <div class="choices" id="menuMain">
           <button class="choice" id="mtv"><i>TV</i><b>TV com celulares</b><small>A tela da TV se divide e cada celular vira um controle.</small></button>
+          <button class="choice" id="mpad"><i>▣</i><b>Controle da TV</b><small>Use este celular como controle: digite o código da TV ou leia o QR Code.</small></button>
           <button class="choice" id="mdev"><i>⇄</i><b>Cada um no seu aparelho</b><small>Computador, tablet ou celular, todos na mesma partida.</small></button>
           <button class="choice" id="mprog"><i>★</i><b>Meu progresso</b><small>Nível, habilidades liberadas e evolução de cada arma.</small></button>
         </div>
@@ -240,7 +245,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <div class="result">
       <h1 id="endt">Vitória</h1>
       <p id="ends" style="font-size:clamp(18px,1.8vw,32px)"></p>
-      <table><thead><tr><th>Jogador</th><th>Bots abatidos</th><th>Situação</th></tr></thead><tbody id="endb"></tbody></table>
+      <table><thead><tr><th>Jogador</th><th id="endkh">Bots abatidos</th><th>Situação</th></tr></thead><tbody id="endb"></tbody></table>
       <p class="hint" id="endhint"></p>
       <div class="row" style="justify-content:center"><button class="big" id="endgo">Jogar de novo</button><button class="big alt" id="endlobby">Mudar modo</button><button class="big alt" id="endleave">Sair da sala</button></div>
     </div>
@@ -255,7 +260,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #ffd04a;outline-offse
     <div class="setline"><label><input type="checkbox" id="inv"> Inverter mira para cima e para baixo</label></div>
     <div class="setline tonly"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
     <div class="setline"><label for="svol">Volume</label><input type="range" id="svol" min="0" max="100" step="5" value="80"></div>
-    <div class="setline"><label for="svstep">Passos</label><input type="range" id="svstep" min="0" max="100" step="5" value="35"><label for="svmus">Música</label><input type="range" id="svmus" min="0" max="100" step="5" value="80"><label for="svfx">Tiros e efeitos</label><input type="range" id="svfx" min="0" max="100" step="5" value="100"></div>
+    <div class="setline"><label for="svstep">Passos</label><input type="range" id="svstep" min="0" max="100" step="5" value="35"><label for="svmus">Música</label><input type="range" id="svmus" min="0" max="100" step="5" value="80"><label for="svfx">Tiros e efeitos</label><input type="range" id="svfx" min="0" max="100" step="5" value="100"><label for="svvox">Vozes</label><input type="range" id="svvox" min="0" max="100" step="5" value="90"></div>
     <div class="setline"><label><input type="checkbox" id="smus" checked> Música</label><label><input type="checkbox" id="sfps" checked> Mostrar FPS</label></div>
     <div class="row" style="justify-content:center"><button class="big alt" id="sfull">Tela cheia</button><button class="big alt" id="sleave" hidden>Sair da partida</button><button class="big" id="sclose">Voltar ao jogo</button></div>
   </div>
