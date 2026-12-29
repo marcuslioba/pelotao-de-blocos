@@ -2596,8 +2596,8 @@
     var url = roomUrl(); if (!url) return;
     if (url !== joinQRUrl) { joinQRUrl = url; joinQR = document.createElement('canvas'); paintQR(joinQR, url); }
     if (!joinQR || joinQR.hidden) return;
-    var g = hx, u = Math.min(hud.height / 720, hud.width / 1000), sz = (players.filter(Boolean).length < 2 ? 110 : 78) * u;
-    var x = 12 * u, y = hud.height - sz - 44 * u;
+    var g = hx, u = Math.min(hud.height / 720, hud.width / 1000), sz = (players.filter(Boolean).length < 2 ? 76 : 60) * u;
+    var x = 10 * u, y = 34 * u + 22 * u; // canto de cima à esquerda, longe do nome e da vida de cada jogador
     g.fillStyle = 'rgba(10,12,8,.72)'; g.fillRect(x - 6 * u, y - 24 * u, sz + 12 * u, sz + 30 * u);
     txt('Entrar: ' + G.code, x + sz / 2, y - 11 * u, 13 * u, '#ffcf4a', 'center', true);
     g.imageSmoothingEnabled = false; g.drawImage(joinQR, x, y, sz, sz); g.imageSmoothingEnabled = true;
