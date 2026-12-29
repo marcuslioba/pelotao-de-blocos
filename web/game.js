@@ -826,7 +826,7 @@
       p.melee = 'faca'; p.shield = 0; if (p.meleeMesh) p.meleeMesh.geometry = fpMeleeGeo('faca');
     } else {
       var wk = p.w[p.cur]; if (!wk) return;
-      spawnDropItem('w_' + wk, p.x + fx, p.y, p.z + fz); toast(p.name + ' soltou ' + WEAPONS[wk].name, 1.5);
+      var dIt = spawnDropItem('w_' + wk, p.x + fx, p.y, p.z + fz); if (dIt) { dIt.used = true; dIt.ammo = p.mag[p.cur]; } toast(p.name + ' soltou ' + WEAPONS[wk].name, 1.5); // a arma no chão guarda as balas do pente
       p.w[p.cur] = null; p.rar[p.cur] = 0; p.att[p.cur] = {}; p.mag[p.cur] = 0; p.reload = 0;
       if (p.w[1 - p.cur]) p.cur = 1 - p.cur; else p.blade = true;
       setGun(p);
@@ -1664,9 +1664,11 @@
   function takeWeapon(p, it, slot) {
     var nw = it.kind.slice(2), old = p.w[slot];
     p.rar = p.rar || [0, 0];
-    p.w[slot] = nw; p.rar[slot] = it.rar || 0; p.cur = slot; p.blade = false; p.res[nw] += old === nw ? 0 : WEAPONS[nw].start; p.mag[slot] = magSize(p, nw); p.reload = 0; p.att[slot] = {}; setGun(p);
+    var oldMag = p.mag[slot] || 0;
+    // arma que alguém soltou volta com as balas que tinha (sem pente cheio nem munição de brinde: soltar e pegar de novo não cria bala)
+    p.w[slot] = nw; p.rar[slot] = it.rar || 0; p.cur = slot; p.blade = false; if (!it.used && old !== nw) p.res[nw] += WEAPONS[nw].start; p.mag[slot] = it.used ? Math.min(magSize(p, nw), it.ammo | 0) : magSize(p, nw); p.reload = 0; p.att[slot] = {}; setGun(p);
     pick(p, it); p.card = null;
-    if (old) spawnDropItem('w_' + old, p.x + 0.6, p.y, p.z + 0.3);
+    if (old) { var oIt = spawnDropItem('w_' + old, p.x + 0.6, p.y, p.z + 0.3); if (oIt) { oIt.used = true; oIt.ammo = oldMag; } }
     A.swap(); toast(p.name + ' pegou ' + WEAPONS[nw].name + (it.rar ? ' (' + RAR[it.rar].name + ')' : ''), 2);
   }
   function pick(p, it) {
@@ -1679,7 +1681,7 @@
     if (G.role === 'client') { net.dp.push([++net.dseq, KINDS.indexOf(kind), Math.round(x * 10), Math.round(y * 10), Math.round(z * 10)]); return; }
     var id = nextDropId++; dropped.push([id, KINDS.indexOf(kind), Math.round(x * 10), Math.round(y * 10), Math.round(z * 10)]);
     if (dropped.length > 45) { var old = dropped.shift(); removeItem(old[0]); }
-    addItem(id, kind, x, y, z);
+    return addItem(id, kind, x, y, z);
   }
   function openChest(c, local) {
     if (c.open) return;
@@ -1731,12 +1733,16 @@
     var assist = (p.src === 'key' ? 0.14 : G.touch || p.src === 'pad' ? 0.07 : 0.02) * skill(p, 'assist') * (p.ads ? 0.6 : 1), best = null, bestA = assist;
     bots.forEach(function (b) {
       if (b.dead || b.chute) return;
-      var tx = b.x - ox, ty = b.y + 1.1 - oy, tz = b.z - oz, d = Math.sqrt(tx * tx + ty * ty + tz * tz);
+      // a ajuda puxa para a parte do corpo mais perto da mira: mirando na cabeça, continua na cabeça (tiro na cabeça vale o dobro)
+      var hy = (b.crouch ? 1.25 : 1.67), ty0 = b.y + 1.1 - oy, tyH = b.y + hy - oy, tx = b.x - ox, tz = b.z - oz;
+      var d = Math.sqrt(tx * tx + ty0 * ty0 + tz * tz);
       if (d > Wd.range) return;
       var ah = Math.abs(angDiff(Math.atan2(-fx, -fz), Math.atan2(-tx, -tz)));
-      var av = p.src === 'key' ? 0 : Math.abs(Math.asin(clamp(ty / d, -1, 1)) - p.pitch);
+      var dH = Math.sqrt(tx * tx + tyH * tyH + tz * tz), avB = Math.abs(Math.asin(clamp(ty0 / d, -1, 1)) - p.pitch), avH = Math.abs(Math.asin(clamp(tyH / dH, -1, 1)) - p.pitch);
+      var useH = p.src !== 'key' && avH < avB, ty = useH ? tyH : ty0, dd = useH ? dH : d;
+      var av = p.src === 'key' ? 0 : (useH ? avH : avB);
       var a = ah + av * 0.7;
-      if (a < bestA && W.los(ox, oy, oz, b.x, b.y + 1.1, b.z) && !smokeBlocks(ox, oy, oz, b.x, b.y + 1.1, b.z)) { bestA = a; best = { x: tx / d, y: ty / d, z: tz / d }; }
+      if (a < bestA && W.los(ox, oy, oz, b.x, b.y + 1.1, b.z) && !smokeBlocks(ox, oy, oz, b.x, b.y + 1.1, b.z)) { bestA = a; best = { x: tx / dd, y: ty / dd, z: tz / dd }; }
     });
     if (versus()) players.forEach(function (o) {
       if (!o || o === p || o.state !== 'alive') return;
@@ -3232,6 +3238,7 @@
     hx.fillStyle = '#ff4a3a'; hx.beginPath(); hx.arc(x + 12 * u, y + 11 * u, 5 * u, 0, 6.283); hx.fill();
     txt(s, x + 22 * u, y + 11 * u, 13 * u, '#fff', 'left');
   }
+  var qrTop = 0, qrTopT = 0;
   function drawJoinQR() {
     if (!G.tv || G.st !== 'play' || G.role !== 'host') return;
     var free = players.filter(function (q) { return !q; }).length; if (!free) return;
@@ -3239,7 +3246,8 @@
     if (url !== joinQRUrl) { joinQRUrl = url; joinQR = document.createElement('canvas'); paintQR(joinQR, url); }
     if (!joinQR || joinQR.hidden) return;
     var g = hx, u = Math.min(hud.height / 720, hud.width / 1000), sz = (players.filter(Boolean).length < 2 ? 76 : 60) * u;
-    var x = 10 * u, y = 34 * u + 22 * u; // canto de cima à esquerda, longe do nome e da vida de cada jogador
+    if (!(qrTopT-- > 0)) { qrTopT = 60; var qb = $('qbar'), r0 = qb && !qb.hidden ? qb.getBoundingClientRect() : null; qrTop = r0 && r0.bottom > 0 ? r0.bottom * hud.height / Math.max(1, window.innerHeight) : 0; }
+    var x = 10 * u, y = Math.max(34 * u, qrTop + 8 * u) + 22 * u; // canto de cima à esquerda, abaixo dos botões ⚙ 🔊 e longe do nome e da vida de cada jogador
     g.fillStyle = 'rgba(10,12,8,.72)'; g.fillRect(x - 6 * u, y - 24 * u, sz + 12 * u, sz + 30 * u);
     txt('Entrar: ' + G.code, x + sz / 2, y - 11 * u, 13 * u, '#ffcf4a', 'center', true);
     g.imageSmoothingEnabled = false; g.drawImage(joinQR, x, y, sz, sz); g.imageSmoothingEnabled = true;

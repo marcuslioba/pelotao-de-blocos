@@ -186,6 +186,7 @@
   var lastHp = -1, lastK = -1, lastSeenTv = 0, lastSh = -1, lastHs = -1, lastCv = -1, heartV = 0;
   function readTv(now) {
     if (!room) return;
+    if (room.connected && !room.connected()) { $('pst').textContent = 'reconectando…'; return; } // caiu a conexão com o PC: avisa em vez de mostrar o estado antigo
     var peers; try { peers = room.peers(); } catch (e) { return; }
     var tv = null;
     for (var i = 0; i < peers.length; i++) { var pr = peers[i].presence; if (pr && pr.tv === code && !peers[i].sameTab) { tv = pr; break; } }
