@@ -169,6 +169,8 @@
   var lamps = [], NL = gfx.lights || 0;
   for (var li = 0; li < NL; li++) { var pl = new THREE.PointLight(0xffc27a, 0, 16, 2); pl.position.set(64, -50, 64); scene.add(pl); lamps.push(pl); }
   var flashLight = new THREE.PointLight(0xffc46a, 0, 14, 2); flashLight.position.set(64, -50, 64); scene.add(flashLight);
+  var GUN_LAYER = 1; // a arma na mão é desenhada por cima do cenário (não entra na parede quando você encosta ou gira perto dela)
+  function gunLayerLights() { scene.traverse(function (o) { if (o.isLight) o.layers.enable(GUN_LAYER); }); }
   var torch = new THREE.SpotLight(0xfff2d6, 0, 34, 0.42, 0.55, 1.6); torch.position.set(64, -50, 64); scene.add(torch); scene.add(torch.target);
   var flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   var leafMat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -3403,7 +3405,7 @@
     tod.last = -1; applyTod(true); richMats();
     resize();
   }
-  var RW = 0, RH = 0;
+  var RW = 0, RH = 0, gunLights = false;
   function resize() {
     var cw = Math.max(320, innerWidth), ch = Math.max(180, innerHeight);
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -4130,7 +4132,13 @@
         for (var vi2 = 0; vi2 < vehicles.length; vi2++) { var vv = vehicles[vi2], vdx = vv.x - icx, vdz = vv.z - icz; vv.g.visible = vehVis[vi2] && vdx * vdx + vdz * vdz < bfd2; }
         var sfd = bfd + 10, sfd2 = sfd * sfd; for (var si2 = 0; si2 < smokes.length; si2++) { var sm = smokes[si2], sdx = sm.x - icx, sdz = sm.z - icz; sm.s.visible = sdx * sdx + sdz * sdz < sfd2; }
         for (var bi2 = 0; bi2 < bots.length; bi2++) { var bb = bots[bi2], bdx = bb.x - icx, bdz = bb.z - icz, bin = bdx * bdx + bdz * bdz < bfd2; bb.m.root.visible = botVis[bi2] && bin; bb.m.blob.visible = blobVis[bi2] && bin; }
+        var gunOn = p.gun.visible;
+        if (gunOn) p.gun.traverse(function (o) { o.layers.set(GUN_LAYER); });
         renderer.render(scene, p.cam);
+        if (gunOn) { // segunda passada: só a arma, com a profundidade limpa
+          if (!gunLights) { gunLayerLights(); gunLights = true; }
+          var sk0 = sky.visible; sky.visible = false; p.cam.layers.set(GUN_LAYER); renderer.clearDepth(); renderer.render(scene, p.cam); p.cam.layers.set(0); sky.visible = sk0;
+        }
         if (i === list.length - 1) { scene.fog.color.copy(fogBase.c); scene.fog.near = fogBase.n; scene.fog.far = fogBase.f; }
       });
       scene.autoUpdate = true;

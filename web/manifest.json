@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-20",
+  "version": "2026.12.30-21",
   "server": 5,
   "files": {
     "app.webmanifest": "b75b8da939b2ae60eb36c8137b954b4033a3c37a3e8fb7e51ebfbcae40a0cea4",
@@ -25,7 +25,7 @@
     "common.js": "d6bc459ebd2f903144203ec0020c2b03ff6a0b669d7b7dec719afc36155675ca",
     "engatilha.mp3": "dd8ee9c84fd96aef9640882aa9f4023c8bb7c1d1f1624caa90c086a39dc71dd2",
     "ferrolho.mp3": "c4a938360bb1c26004cfdded5ca4d2c7af2fb4dc3e5463d3b0a5aeb4500873a1",
-    "game.js": "287be5741d3a4bc9ea1555c4f14f50c18f3f28e7af8a4a9adb0b1a37fc9eb368",
+    "game.js": "f7d8c5821b91057cc5d5c688910f4e1df2b6d28d2746144b55c085e52cba21cc",
     "helice.mp3": "ce5517f49d8e9ac2e13adddb5f542116b345971b35fe38e21a803f8bd3412246",
     "icone-180.png": "87d99ccb46021001b544ab4d844bbec469b6143b550d7878f49a608994773b7c",
     "icone-192.png": "eabd77fc7660798f13027b1833829518ac8c9e617e67e5a91653e50f4b637988",
