@@ -4185,16 +4185,17 @@
     if (!sgs.length && p.arL && p.ar > 0) bar(bx, by + 14 * u, bw, 8 * u, p.ar / 100, '#4aa8ff'); // jogador de outro aparelho
     txt(String(Math.ceil(p.hp)), bx + bw + 8 * u, by + 6 * u, 15 * u, '#fff', 'left', true);
     drawWeaponIcon(g, 'vest', bx + bw + 16 * u, by + 18 * u, 16 * u, '#9fd0ff', 'rgba(0,0,0,.7)');
-    if (p.state === 'alive' || p.state === 'down') { // postura: em pé, agachado ou caído (ícone de soldado em blocos)
-      var stK = p.state === 'down' ? 2 : p.prone ? 3 : p.crouch || (p.slide > 0) ? 1 : 0, sx0 = bx + 15 * u, sy0 = touch ? by + 56 * u : by - 50 * u, sk = 1.05 * u;
-      g.save(); g.translate(sx0, sy0); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(0, 0, 15 * u, 0, 6.29); g.fill();
+    var stK = p.state === 'down' ? 2 : p.prone ? 3 : p.crouch || (p.slide > 0) ? 1 : 0;
+    if (stK === 1 || stK === 3) { // postura: só aparece agachado ou deitado (em pé é o normal), pequena e discreta
+      var sx0 = bx + 9 * u, sy0 = touch ? by + 40 * u : by - 34 * u, sk = 0.62 * u;
+      g.save(); g.globalAlpha = 0.85; g.translate(sx0, sy0); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(0, 0, 9 * u, 0, 6.29); g.fill();
       var stC = stK === 2 ? '#ff8a5a' : stK === 3 ? '#9fe08a' : stK === 1 ? '#ffd37a' : '#e9dfc4', R = function (x, y, w, h) { g.fillRect(x * sk, y * sk, w * sk, h * sk); };
       g.fillStyle = stC;
       if (stK === 0) { g.beginPath(); g.arc(0, -9.5 * sk, 2.6 * sk, 0, 6.29); g.fill(); R(-3, -6.5, 6, 8); R(-3, 1.5, 2.4, 9); R(0.6, 1.5, 2.4, 9); R(-5, -6, 2, 6); R(3, -6, 2, 6); }
       else if (stK === 1) { g.beginPath(); g.arc(1.5, -5 * sk, 2.6 * sk, 0, 6.29); g.fill(); g.save(); g.rotate(0.35); R(-2.5, -2.5, 6, 7); g.restore(); R(-4.5, 4.5, 8, 2.6); R(1.5, 4.5, 2.6, 5.5); R(-5, 6.5, 2.6, 3.5); }
       else if (stK === 3) { g.beginPath(); g.arc(-9 * sk, 2 * sk, 2.6 * sk, 0, 6.29); g.fill(); R(-6.5, 0.5, 9, 4); R(2.5, 1.5, 8, 2); R(2.5, 3.4, 8, 1.8); R(-10, 4.5, 6, 1.6); }
       else { g.beginPath(); g.arc(-9 * sk, 3 * sk, 2.6 * sk, 0, 6.29); g.fill(); R(-6.5, 1, 9, 4.5); R(2.5, 1.5, 8, 2.2); R(2.5, 3.6, 8, 2.2); }
-      g.restore(); txt(stK === 2 ? 'CAÍDO' : stK === 3 ? 'DEITADO' : stK === 1 ? 'AGACHADO' : 'EM PÉ', sx0 + 20 * u, sy0 + 1 * u, 12 * u, stC, 'left', true);
+      g.restore();
     }
     if (!touch) txt((sgs.length || p.arL || 0) + '/3', bx + bw + 27 * u, by + 19 * u, 11 * u, '#9fd0ff');
     // arma e munição
@@ -5081,6 +5082,14 @@
     return false;
   }
   $('sclose').addEventListener('click', function () { $('set').hidden = true; });
+  function setTab(t) { // Ajustes em abas: Gráfico, Controles e Som
+    if (!document.querySelector('.spage[data-page="' + t + '"]')) t = 'gfx';
+    Array.prototype.forEach.call(document.querySelectorAll('.spage'), function (pg) { pg.hidden = pg.getAttribute('data-page') !== t; });
+    Array.prototype.forEach.call(document.querySelectorAll('.stab'), function (b) { b.classList.toggle('sel', b.getAttribute('data-tab') === t); });
+    P.store.set('pdb-stab', t);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.stab'), function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); A.ui(); }); });
+  setTab(P.store.get('pdb-stab') || 'gfx');
   $('sens').addEventListener('input', function () { if (touchCtl) touchCtl.setSens($('sens').value); P.store.set('pdb-msens', $('sens').value); });
   $('inv').addEventListener('change', function () { if (touchCtl) touchCtl.setInv($('inv').checked); });
   // menu de gráficos

@@ -247,7 +247,7 @@ body.tch #toast{top:21%;font-size:15px;max-width:min(60vw,520px)}
 .qbtn.sel,.bsz.sel{background:linear-gradient(#ffa449,#d8620e);color:#1a1209;border-color:#ffd37a}
 .big{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:linear-gradient(#ff9a3a,#e86a10);box-shadow:inset 0 -4px 0 #0005}
 .big.alt{background:linear-gradient(#56613f,#343e25);color:var(--sand);box-shadow:inset 0 1px 0 #ffffff22,inset 0 -4px 0 #0007}
-.field input,input[type=text]{background:#121709;border:2px solid var(--edge);color:#ffd37a;font-family:"Black Ops One",Impact,sans-serif;letter-spacing:.06em;clip-path:var(--cut);outline:none}
+.field input,input[type=text],input:not([type]),input[type=tel],input[type=number]{background:#121709;border:2px solid var(--edge);color:#ffd37a;font-family:"Black Ops One",Impact,sans-serif;letter-spacing:.06em;clip-path:var(--cut);outline:none}
 .field input::placeholder,input[type=text]::placeholder{color:#8d8670;letter-spacing:.04em}
 .field input:focus,input[type=text]:focus{border-color:#ff9a3a;background:#1a200f}
 input[type=checkbox]{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin:0 6px 0 0;border:2px solid #c8b98a99;background:#121709;vertical-align:-5px;display:inline-grid;place-content:center;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px);cursor:pointer}
@@ -269,6 +269,7 @@ select option{background:#1b2213;color:var(--sand)}
 #toast{background:linear-gradient(#2c3620f2,#171d10f2);border:2px solid #c8b98a77;border-left:6px solid var(--fire);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);font-weight:700;letter-spacing:.02em;color:#f6efd8;text-shadow:0 2px 0 #0008}
 #ars .card{border-radius:0!important;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);background:linear-gradient(#262e1bcc,#15190ecc)!important}
 #set{gap:9px}
+.stabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.stab{min-width:140px;font-size:clamp(16px,1.4vw,22px)}.spage{display:flex;flex-direction:column;gap:9px;align-items:center;min-height:min(220px,34vh)}.spage[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -394,16 +395,24 @@ select option{background:#1b2213;color:var(--sand)}
   </div>
   <div id="set" hidden data-ui="1">
     <h2>Ajustes</h2>
+    <div class="stabs"><button class="qbtn stab" data-tab="gfx">Gráfico</button><button class="qbtn stab" data-tab="ctl">Controles</button><button class="qbtn stab" data-tab="snd">Som</button></div>
+    <div class="spage" data-page="gfx">
     <div class="setline"><span>Gráficos:</span><button class="qbtn gp" data-g="auto">Automático</button><button class="qbtn gp" data-g="baixo">Baixo</button><button class="qbtn gp" data-g="medio">Médio</button><button class="qbtn gp" data-g="alto">Alto</button><button class="qbtn gp" data-g="ultra">Ultra</button></div>
     <div class="setline"><label><input type="checkbox" id="gaa"> Antisserrilhado</label><label><input type="checkbox" id="gfx"> Efeitos de cor e vinheta</label><label>Sombras <select id="gsh"><option value="0">Desligadas</option><option value="1">Simples</option><option value="2">Completas</option></select></label></div>
     <div class="setline"><label for="gres">Resolução</label><input type="range" id="gres" min="50" max="100" step="5" value="100"><label for="gdist">Distância de visão</label><input type="range" id="gdist" min="80" max="220" step="5" value="140"></div>
+    <div class="setline"><label><input type="checkbox" id="sfps" checked> Mostrar FPS</label></div>
+    </div>
+    <div class="spage" data-page="ctl" hidden>
     <div class="setline"><label for="sens">Velocidade da mira</label><input type="range" id="sens" min="2" max="20" step="1" value="8"></div>
     <div class="setline"><label><input type="checkbox" id="inv"> Inverter mira para cima e para baixo</label></div>
     <div class="setline tonly"><span>Botões:</span><button class="qbtn bsz" data-s="s">Pequenos</button><button class="qbtn bsz" data-s="m">Médios</button><button class="qbtn bsz" data-s="l">Grandes</button><label><input type="checkbox" class="lefty"> Canhoto</label></div>
     <div class="setline tonly"><label><input type="checkbox" class="tapfire"> Tocar na metade direita atira</label><label><input type="checkbox" class="autofire"> Tiro automático na mira</label><button class="qbtn bedit">Editar botões</button></div>
+    </div>
+    <div class="spage" data-page="snd" hidden>
     <div class="setline"><label for="svol">Volume</label><input type="range" id="svol" min="0" max="100" step="5" value="80"></div>
     <div class="setline"><label for="svstep">Passos</label><input type="range" id="svstep" min="0" max="100" step="5" value="35"><label for="svmus">Música</label><input type="range" id="svmus" min="0" max="100" step="5" value="80"><label for="svfx">Tiros e efeitos</label><input type="range" id="svfx" min="0" max="100" step="5" value="100"><label for="svvox">Vozes</label><input type="range" id="svvox" min="0" max="100" step="5" value="90"></div>
-    <div class="setline"><label><input type="checkbox" id="smus" checked> Música</label><label><input type="checkbox" id="sfps" checked> Mostrar FPS</label></div>
+    <div class="setline"><label><input type="checkbox" id="smus" checked> Música</label></div>
+    </div>
     <div class="row" style="justify-content:center"><button class="big alt" id="shelp">Como jogar</button><button class="big alt" id="sfull">Tela cheia</button><button class="big alt" id="sleave" hidden>Sair da partida</button><button class="big" id="sclose">Voltar ao jogo</button></div>
   </div>
 
