@@ -1510,7 +1510,7 @@
     arenaSetup();
     if (side !== 'A' && side !== 'R') side = p.side === 'R' ? 'R' : 'A';
     var b = dmFFA() ? openNear(AR.cx + (rnd() - 0.5) * 70, AR.cz + (rnd() - 0.5) * 60) : AR.base[side || p.side || 'A'];
-    var again = G.st === 'play' && G.t > 4 && G.kind === 'dm'; if (again) { var sb = safeSpawn(p); if (sb) b = sb; } // Mata-mata: renasce em lugares variados, longe dos inimigos
+    var again = G.st === 'play' && G.t > 4 && (G.kind === 'dm' || G.kind === 'ctf'); if (again) { var sb = safeSpawn(p, G.kind === 'ctf' ? b : null); if (sb) b = sb; } // Mata-mata e Bandeira: renasce em lugares variados, longe dos inimigos (na Bandeira, dentro da base)
     var a = (p.slot || 0) * 1.6 + rnd() * 0.6;
     p.x = b.x + Math.cos(a) * 1.4; p.z = b.z + Math.sin(a) * 1.4; p.y = W.floorAt(p.x, p.z, b.y + 1.5); if (!clearAt(p.x, p.y, p.z, 1.75)) { p.x = b.x; p.z = b.z; p.y = b.y; }
     p.vy = 0; p.ground = true; p.state = 'alive'; p.hp = 100; p.veh = null; p.seat = -1; p.prone = false; p.downT = 0; p.revive = 0; p.respawnT = 0; p._dead = 0; p.vault = null; p.cover = null;
@@ -1584,10 +1584,10 @@
     txt(hint, vx + vw / 2, y0 + ch + 18 * u, 10 * u, k.warn > 0 ? '#ffcf6a' : '#d8d0b4', 'center');
     txt('Começa em ' + Math.max(0, Math.ceil(k.t)) + ' s', vx + vw / 2, y0 + ch + 34 * u, 9 * u, '#9a937e', 'center');
   }
-  function safeSpawn(p) {
+  function safeSpawn(p, base) {
     var best = null, bs = -1e9;
     for (var i = 0; i < 16; i++) {
-      var a = rnd() * 6.28, rr = 12 + rnd() * 38, c = openNear(AR.cx + Math.cos(a) * rr, AR.cz + Math.sin(a) * rr); if (!c) continue;
+      var a = rnd() * 6.28, rr = base ? 3 + rnd() * 13 : 12 + rnd() * 38, c = base ? openNear(base.x + Math.cos(a) * rr, base.z + Math.sin(a) * rr) : openNear(AR.cx + Math.cos(a) * rr, AR.cz + Math.sin(a) * rr); if (!c) continue;
       var md = 1e9, seen = 0; bots.forEach(function (o) { if (o.dead || (versus() && o.side === p.side)) return; var d = Math.hypot(o.x - c.x, o.z - c.z); if (d < md) md = d; if (d < 45 && W.los(o.x, o.y + 1.6, o.z, c.x, c.y + 1.6, c.z)) seen++; });
       var sc = Math.min(md, 60) - seen * 18 - (Math.hypot(c.x - p.x, c.z - p.z) < 15 ? 25 : 0); // longe de onde morreu
       if (sc > bs) { bs = sc; best = c; }
@@ -1738,7 +1738,7 @@
       if (F.A.c === idOf(b)) return { x: F.R.hx, z: F.R.hz };
       var rc = flagCarrier(F.R); if (rc) return { x: rc.x, z: rc.z }; // alguém leva a nossa bandeira: todos atrás
       if (!F.R.home && F.R.c === -999) return { x: F.R.x, z: F.R.z };
-      if (i % 2 === 0) { var ac = flagCarrier(F.A); return ac ? { x: ac.x + (rnd() - 0.5) * 6, z: ac.z + (rnd() - 0.5) * 6 } : { x: F.A.x, z: F.A.z }; }
+      if (i % 3 === 0) { var ac = flagCarrier(F.A); /* só 1 de cada 3 vai buscar a bandeira: os outros não ficam acampando na sua base */ return ac ? { x: ac.x + (rnd() - 0.5) * 6, z: ac.z + (rnd() - 0.5) * 6 } : { x: F.A.x, z: F.A.z }; }
       return { x: F.R.hx + (rnd() - 0.5) * 14, z: F.R.hz + (rnd() - 0.5) * 14 };
     }
     if (G.kind === 'bomb' && G.bomb) {
@@ -4440,7 +4440,8 @@
     var wk = weapon(p), Wd = WEAPONS[wk], ax = vx + vw - 14 * u, ay = touch ? vy + 40 * u : vy + vh - 30 * u;
     if (touch) ax = vx + vw - (n !== 3 ? 104 : 14) * u;
     if (p.killMark > 0) {
-      var ki = p.killInfo || {}, kal = clamp(p.killMark / 0.4, 0, 1), kpop = 1 + Math.max(0, p.killMark - 1.3) * 1.2, ky = cy - 64 * u;
+      var dShow = p.deathCam && G.t < p.deathCam.end && (p.state === 'down' || p.state === 'out'); // morreu na mesma hora: o aviso do abate vai para baixo do quadro de quem te abateu
+      var ki = p.killInfo || {}, kal = clamp(p.killMark / 0.4, 0, 1), kpop = 1 + Math.max(0, p.killMark - 1.3) * 1.2, ky = dShow ? vy + vh * 0.2 + 100 * u : cy - 64 * u;
       g.globalAlpha = kal;
       if (ki.rev) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ff9a2e'); txt('VINGANÇA!', cx, ky, 28 * u * kpop, '#ff9a2e', 'center', true); }
       else if (ki.hs) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ffd04a'); txt('HEADSHOT', cx, ky, 26 * u * kpop, '#ffd04a', 'center', true); }
