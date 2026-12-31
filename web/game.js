@@ -963,11 +963,14 @@
   }
   PDB.gunPreview = function (cv) {
     var R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    var sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.62));
-    var d1 = new THREE.DirectionalLight(0xffffff, 0.9); d1.position.set(2, 4, 3); sc.add(d1); var d2 = new THREE.DirectionalLight(0xffe2b0, 0.5); d2.position.set(-3, 1, -2); sc.add(d2);
+    var sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.8)); sc.add(new THREE.HemisphereLight(0xfff4e0, 0x404858, 0.5)); /* vitrine: arma bem iluminada */
+    var d1 = new THREE.DirectionalLight(0xffffff, 1.15); d1.position.set(3, 4, 5); sc.add(d1); var d2 = new THREE.DirectionalLight(0xffe2b0, 0.7); d2.position.set(-4, 2, 3); sc.add(d2); var d3 = new THREE.DirectionalLight(0xbfdcff, 0.5); d3.position.set(0, 3, -5); sc.add(d3);
     var cam = new THREE.PerspectiveCamera(26, 2, 0.05, 20), holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); sc.add(holder);
     var meshes = {}, anim = {}, cur = null, raf = 0, t0 = performance.now(), spin = -0.55, drag = null, alive = true;
-    function fit() { var w = cv.clientWidth || 600, h = cv.clientHeight || 300; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    var dims = null; /* tamanho da arma: a câmera chega perto até a arma ocupar quase o quadro todo */
+    function frameGun() { if (!dims) return; var vf = cam.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * cam.aspect), L = dims.len, H = dims.h;
+      var dw = (L * 0.5) / Math.tan(hf) / 0.86, dh = (H * 0.5) / Math.tan(vf) / 0.8; cam.position.set(0, 0.02, Math.max(dw, dh) + dims.dep * 0.5); cam.lookAt(0, 0, 0); }
+    function fit() { var w = cv.clientWidth || 600, h = cv.clientHeight || 300; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); frameGun(); }
     function frame() {
       if (!alive) return; raf = requestAnimationFrame(frame);
       var now = performance.now(), dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
@@ -992,7 +995,7 @@
           if (w[p] && !meshes[p]) { var g = gunPartGeo(wk, p, sk); if (!g) return; var m = new THREE.Mesh(g, flatMat); meshes[p] = m; inner.add(m); if (p !== 'base' && anime) { var f = FROM[p]; anim[p] = { t: 0, dx: f[0], dy: f[1], dz: f[2] }; m.position.set(f[0], f[1], f[2]); snapped++; } }
           else if (!w[p] && meshes[p]) { inner.remove(meshes[p]); delete meshes[p]; }
         });
-        if (fresh) { meshes.base.geometry.computeBoundingBox(); var bb = meshes.base.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()); inner.position.set(-c.x, -c.y, -c.z); var L = Math.max(sz.z, sz.x, sz.y * 2); cam.position.set(0, 0.05, L * 1.75 + 0.1); cam.lookAt(0, 0, 0); }
+        if (fresh) { meshes.base.geometry.computeBoundingBox(); var bb = meshes.base.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()); inner.position.set(-c.x, -c.y, -c.z); dims = { len: Math.max(sz.z, sz.x) * 1.06, h: sz.y * 1.25 + 0.06, dep: Math.min(sz.z, sz.x) }; frameGun(); }
         return snapped;
       },
       stop: function () { alive = false; cancelAnimationFrame(raf); try { R.dispose(); R.forceContextLoss(); } catch (e) { } }
@@ -1585,12 +1588,13 @@
     txt('Começa em ' + Math.max(0, Math.ceil(k.t)) + ' s', vx + vw / 2, y0 + ch + 34 * u, 9 * u, '#9a937e', 'center');
   }
   function safeSpawn(p, base) {
-    var best = null, bs = -1e9;
-    for (var i = 0; i < 16; i++) {
-      var a = rnd() * 6.28, rr = base ? 3 + rnd() * 13 : 12 + rnd() * 38, c = base ? openNear(base.x + Math.cos(a) * rr, base.z + Math.sin(a) * rr) : openNear(AR.cx + Math.cos(a) * rr, AR.cz + Math.sin(a) * rr); if (!c) continue;
+    var best = null, bs = -1e9, away = base ? Math.atan2(base.z - AR.cz, base.x - AR.cx) : 0; /* na base: metade dos pontos para o lado de trás da base (longe do meio do mapa) */
+    for (var i = 0, bmd = 0; i < 36; i++) {
+      if (i === 24 && (!base || bmd >= 15)) break; /* se ainda tem inimigo a menos de 15 m, procura mais atrás da base (20 a 40 m) */
+      var a = base && (i % 2 || i >= 24) ? away + (rnd() - 0.5) * (i >= 24 ? 1.6 : 2.4) : rnd() * 6.28, rr = base ? (i < 12 ? 3 + rnd() * 13 : i < 24 ? 10 + rnd() * 18 : 20 + rnd() * 20) : 12 + rnd() * 38, c = base ? openNear(base.x + Math.cos(a) * rr, base.z + Math.sin(a) * rr) : openNear(AR.cx + Math.cos(a) * rr, AR.cz + Math.sin(a) * rr); if (!c) continue;
       var md = 1e9, seen = 0; bots.forEach(function (o) { if (o.dead || (versus() && o.side === p.side)) return; var d = Math.hypot(o.x - c.x, o.z - c.z); if (d < md) md = d; if (d < 45 && W.los(o.x, o.y + 1.6, o.z, c.x, c.y + 1.6, c.z)) seen++; });
-      var sc = Math.min(md, 60) - seen * 18 - (Math.hypot(c.x - p.x, c.z - p.z) < 15 ? 25 : 0); // longe de onde morreu
-      if (sc > bs) { bs = sc; best = c; }
+      var sc = Math.min(md, 60) - seen * 18 - (md < 20 ? 40 : 0) - (Math.hypot(c.x - p.x, c.z - p.z) < 15 ? 25 : 0); /* longe de onde morreu; inimigo a menos de 20 m pesa muito */
+      if (sc > bs) { bs = sc; best = c; bmd = md; }
     }
     return best;
   }
@@ -4177,7 +4181,7 @@
     g.beginPath(); g.rect(x, y, s, s); g.clip();
     if (whole && s > 60) {
       var fs = Math.max(8, Math.min(13, s / 20));
-      W.regions.forEach(function (R) { txt(R.n, X(R.x + (R.lx || 0)), Z(R.z + (R.lz || 0)), fs, '#fff', 'center'); });
+      mapLabels(s, fs, X, Z).forEach(function (L) { txt(L.n, x + L.x, y + L.y, L.fs, '#fff', 'center'); });
     }
     if (G.st === 'play') {
       g.fillStyle = 'rgba(255,90,40,.25)'; g.beginPath(); g.rect(x, y, s, s); g.arc(X(zone.cx), Z(zone.cz), Math.max(0.1, zone.r * k), 0, 6.29, true); g.fill();
@@ -4208,6 +4212,27 @@
     g.lineWidth = Math.max(1, 1.5 * u); g.strokeStyle = 'rgba(200,185,138,.55)'; g.stroke(); g.clip(); g.fillStyle = accent || '#ff7a1a'; g.fillRect(x, y, 4 * u, h); g.restore();
   }
   function font(px, stencil) { return (stencil ? '' : '700 ') + Math.round(px) + 'px ' + (stencil ? '"Black Ops One",Impact,sans-serif' : '"Barlow Condensed","Arial Narrow",Arial,sans-serif'); }
+  /* nomes das regiões no mapa inteiro: dentro do quadro e sem um em cima do outro (posições guardadas por tamanho de mapa) */
+  var labelCache = { key: '', list: [] };
+  function mapLabels(s, fs, X, Z) {
+    var key = (document.fonts ? document.fonts.status : '') + Math.round(s) + '|' + fs.toFixed(1) + '|' + W.SIZE + '|' + W.regions.length + '|' + (W.regions[0] ? W.regions[0].n + W.regions[0].x : '');
+    if (labelCache.key === key) return labelCache.list;
+    var g = hx, out = [], boxes = [], x0 = X(0), y0 = Z(0), pad = 3;
+    function hit(b) { for (var i = 0; i < boxes.length; i++) { var o = boxes[i]; if (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) return true; } return false; }
+    W.regions.forEach(function (R) {
+      var cx = X(R.x + (R.lx || 0)) - x0, cy = Z(R.z + (R.lz || 0)) - y0, done = false;
+      [fs, fs * 0.85, fs * 0.72].forEach(function (f) {
+        if (done) return; g.font = font(f); var w = g.measureText(R.n).width + 4, h = f * 1.3;
+        var tries = [[0, 0], [0, -h], [0, h], [-w * 0.35, 0], [w * 0.35, 0], [0, -2 * h], [0, 2 * h], [-w * 0.35, -h], [w * 0.35, h], [-w * 0.35, h], [w * 0.35, -h]];
+        for (var i = 0; i < tries.length && !done; i++) {
+          var px = clamp(cx + tries[i][0], w / 2 + pad, s - w / 2 - pad), py = clamp(cy + tries[i][1], h / 2 + pad, s - h / 2 - pad);
+          var b = { x0: px - w / 2, x1: px + w / 2, y0: py - h / 2, y1: py + h / 2 };
+          if (!hit(b)) { boxes.push(b); out.push({ n: R.n, x: px, y: py, fs: f }); done = true; }
+        }
+      });
+    });
+    labelCache = { key: key, list: out }; return out;
+  }
   function txt(s, x, y, px, col, align, stencil) {
     var g = hx; g.font = font(px, stencil); g.textAlign = align || 'left'; g.textBaseline = 'middle';
     g.lineWidth = Math.max(2, px / 6); g.strokeStyle = 'rgba(0,0,0,.7)'; g.strokeText(s, x, y); g.fillStyle = col || '#fff'; g.fillText(s, x, y);
@@ -4441,7 +4466,7 @@
     if (touch) ax = vx + vw - (n !== 3 ? 104 : 14) * u;
     if (p.killMark > 0) {
       var dShow = p.deathCam && G.t < p.deathCam.end && (p.state === 'down' || p.state === 'out'); // morreu na mesma hora: o aviso do abate vai para baixo do quadro de quem te abateu
-      var ki = p.killInfo || {}, kal = clamp(p.killMark / 0.4, 0, 1), kpop = 1 + Math.max(0, p.killMark - 1.3) * 1.2, ky = dShow ? vy + vh * 0.2 + 100 * u : cy - 64 * u;
+      var ki = p.killInfo || {}, kal = clamp(p.killMark / 0.4, 0, 1), kpop = dShow ? 1 : 1 + Math.max(0, p.killMark - 1.3) * 1.2, ky = dShow ? deathY(p, vy, vh, u) + 108 * u : cy - 64 * u; /* sem crescer, abaixo do quadro (que termina 48 abaixo do topo dele) */
       g.globalAlpha = kal;
       if (ki.rev) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ff9a2e'); txt('VINGANÇA!', cx, ky, 28 * u * kpop, '#ff9a2e', 'center', true); }
       else if (ki.hs) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ffd04a'); txt('HEADSHOT', cx, ky, 26 * u * kpop, '#ffd04a', 'center', true); }
@@ -4450,7 +4475,7 @@
       g.globalAlpha = 1;
     }
     var dcm = p.deathCam; if (dcm && G.t < dcm.end && (p.state === 'down' || p.state === 'out')) { // câmera de morte: quem te abateu e com qual arma
-      var da = clamp((dcm.end - G.t) / 0.4, 0, 1); g.globalAlpha = da; var dy0 = vy + vh * 0.2;
+      var da = clamp((dcm.end - G.t) / 0.4, 0, 1); g.globalAlpha = da; var dy0 = deathY(p, vy, vh, u);
       g.fillStyle = 'rgba(40,6,4,.72)'; g.fillRect(cx - 190 * u, dy0 - 26 * u, 380 * u, 74 * u);
       txt('ABATIDO POR', cx, dy0 - 8 * u, 11 * u, '#ffb0a0', 'center'); txt(dcm.nm, cx, dy0 + 14 * u, 22 * u, '#ff5a3a', 'center', true);
       txt((dcm.wn ? dcm.wn + ' · ' : '') + 'Abata ' + dcm.nm + ' para a VINGANÇA: +150 XP', cx, dy0 + 36 * u, 10 * u, '#ffe0b0', 'center');
@@ -4528,11 +4553,12 @@
     else if (p.state === 'fall') msg = 'Caindo! Mire o lugar e use o movimento para planar';
     else if (p.state === 'chute') msg = 'Paraquedas aberto: escolha onde pousar';
     else if (p.state === 'down') msg = 'ABATIDO: fique perto de um colega ' + fmtTime(p.downT);
-    else if (p.state === 'out') msg = 'Você está fora. Assistindo o time.';
+    else if (p.state === 'out') msg = isArena() && p.respawnT > 0 ? 'Você volta em ' + Math.ceil(p.respawnT) + ' s' : isArena() && G.st === 'play' ? 'Você volta na próxima rodada. Assistindo o time.' : 'Você está fora. Assistindo o time.';
     else if (p.oz && G.st === 'play') { msg = 'NO GÁS! Siga a seta até a área segura'; mcol = '#d9f27a'; }
     else if (p.prompt && (!touch || p.prompt.indexOf(': ') < 0)) msg = p.prompt;
     if (!msg && p.src === 'dev' && !G.touch && !mouse.locked && !mouse.drag && G.st === 'play') { msg = 'Clique na tela para girar a câmera com o mouse'; msgLow = true; }
     if (cardTarget(p)) { drawCard(p, vx, vy, vw, vh, u, touch); if (msg === p.prompt) msg = ''; }
+    if (msg && p.state === 'out' && p.killMark > 0 && p.deathCam && G.t < p.deathCam.end) msgLow = true; /* abate e morte juntos: o aviso de baixo não cobre o +XP */
     if (msg) txt(msg, cx, msgLow ? vy + vh * 0.94 : touch ? vy + vh * 0.62 - (p.hintT > 0 && p.hintTxt ? 34 * u : 0) : vy + vh * 0.64, msgLow ? 10 * u : touch ? 15 * u : 13 * u, mcol, 'center'); // aviso do mouse: pequeno, lá embaixo // com dica na tela, o aviso sobe para não ficar um texto em cima do outro
     if (p.state === 'down' && p.revive > 0) { bar(cx - 60 * u, vy + vh * 0.76, 120 * u, 8 * u, p.revive / 3.5, '#8be37f'); }
     g.restore();
@@ -4702,6 +4728,11 @@
     txt(s, hud.width / 2, 14 * u, 17 * u, '#f6efd8', 'center');
   }
   var toastT = 0;
+  function deathY(p, vy, vh, u) { /* topo do quadro "ABATIDO POR": abaixo do aviso de cima (nível novo etc.) quando ele está na tela */
+    var y = vy + vh * 0.2, te = document.getElementById('toast');
+    if (te && !te.hidden && vy < 4) { var r = te.getBoundingClientRect(); if (r.height) y = Math.max(y, (r.bottom + 8) * (hud.width / Math.max(1, innerWidth)) + 26 * u); }
+    return y;
+  }
   function toast(s, t) { var el = $('toast'); el.textContent = s; el.hidden = false; toastT = t || 2; }
 
   // ======================================================================
@@ -5491,7 +5522,7 @@
 
   // para testes automáticos
   applyGfx();
-  window.__PDB = { openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
+  window.__PDB = { get labels() { return labelCache.list; }, openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
     damageBot: damageBot, AR: AR, arenaText: function () { return arenaText(); },
     setQuality: function (q, sh) { autoQ = false; quality = q; setShadows(sh); resize(); }, setPreset: setPreset, setWeather: setWeather, sky: sky, hemi: hemi, sun: sun, fogc: function () { return scene.fog.color; }, gfx: function () { return gfx; }, tod: tod, setTod: function (t) { TOD_START[0] = TOD_START[1] = TOD_START[2] = TOD_START[3] = TOD_START[4] = t; } };
   Object.defineProperty(window.__PDB, 'bots', { get: function () { return bots; } });

@@ -718,7 +718,7 @@
         '#ars .g2{display:grid;grid-template-columns:minmax(140px,.5fr) minmax(0,2fr);gap:max(8px,1.4vh) max(10px,1.6vw);flex:1;min-height:0}' +
         '#ars .stage{display:flex;flex-direction:column;gap:max(6px,1vh);min-height:0}#ars .stage canvas{width:100%;flex:1;min-height:clamp(150px,38vh,460px);background:radial-gradient(ellipse at 50% 60%,rgba(255,179,74,.14),rgba(0,0,0,0) 65%);border:2px solid rgba(255,217,160,.16);border-radius:8px;touch-action:none;cursor:grab}' +
         '#ars .wname{font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(18px,3.2vh,34px);color:#ffb34a;margin:0}' +
-        '#ars .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:max(4px,.8vh) 14px}#ars .parts .ar{margin:0}' +
+        '#ars .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:max(6px,1vh) 14px;align-items:start}#ars .parts .ar{margin:0;grid-template-columns:1fr;gap:4px;align-items:start}#ars .parts .ar>span{font-size:clamp(12px,1.8vh,18px);opacity:.8;text-transform:uppercase;letter-spacing:.04em}#ars .parts .opts{flex-wrap:wrap}#ars .parts .opts button{flex:1 1 auto}' +
         '#ars .saved{font-weight:700;color:#8be37f;font-size:clamp(14px,2.2vh,24px);opacity:0;transition:opacity .25s}#ars .saved.on{opacity:1}' +
         '@media (max-width:760px){#ars .g3,#ars .g2,#ars .chg{grid-template-columns:1fr}}@media (max-height:560px){#ars .stage canvas{min-height:24vh}#ars .g2{grid-template-columns:minmax(110px,.42fr) minmax(0,2fr)}#ars .g2>*{overflow-y:auto}}' +
         // celular deitado (tela baixa): cada coluna rola sozinha, nada fica cortado embaixo
