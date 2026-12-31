@@ -42,11 +42,13 @@
   A.voxVol = lv('pdb-vvox', 0.9);
   A.setVoxVol = function (v) { A.voxVol = P.num(v, 0, 1, 0.9); P.store.set('pdb-vvox', String(A.voxVol)); if (vox) vox.gain.value = A.voxVol; };
   // ---- sons gravados em arquivo (tiros, recarga, falas, música); sem eles, cai no som sintetizado ----
-  var GUNN = { pistola: 5, rajada: 6, fuzil: 6, escopeta: 5, precisao: 5 }; // gravações reais por arma (sorteadas)
+  var GUNN = { pistola: 5, rajada: 10, fuzil: 8, escopeta: 6, precisao: 5 }; // gravações reais por arma (sorteadas)
   var SAMPLES = [];
   Object.keys(GUNN).forEach(function (k) { for (var i = 1; i <= GUNN[k]; i++) SAMPLES.push('tiro-' + k + '-' + i); SAMPLES.push('tiro-' + k + '-longe'); });
   SAMPLES = SAMPLES.concat([
-    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha', 'motor-carro', 'helice']);
+    'recarga-pente', 'recarga-pistola', 'bombeio', 'ferrolho', 'capsula-1', 'capsula-2', 'cartucho', 'engatilha', 'motor-carro', 'helice',
+    'ui-acerto', 'ui-cabeca', 'ui-vazio', 'ui-coleta', 'ui-compra']);
+  ['grama', 'concreto', 'areia', 'madeira', 'metal'].forEach(function (k) { for (var i = 1; i <= 3; i++) SAMPLES.push('passo-' + k + '-' + i); }); // passos por chão (pacote de sons do Marcus)
   var VOZ = { 'v-recarregando': 2, 'v-granada': 2, 'v-fumaca': 1, 'v-inimigo': 2, 'v-ajuda': 2, 'v-abati': 3, 'v-gas': 2, 'v-cobertura': 1, 'v-semBala': 1, 'v-bau': 1, 'v-colete': 1, 'v-bora': 2, 'v-pular': 1, 'v-marquei': 2, 'v-levantou': 1,
     'b-viu': 3, 'b-ataque': 3, 'b-dor': 2, 'b-recarrega': 1, 'b-granada': 1, 'b-caiu': 1 };
   Object.keys(VOZ).forEach(function (k) { for (var i = 1; i <= VOZ[k]; i++) SAMPLES.push(k + '-' + i); });
@@ -184,7 +186,7 @@
     s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(vox || sfx); s.start(now() + 0.05);
     osc('square', 1600, 1600, 0.05, 0.05, vox || sfx, now()); osc('square', 1300, 1300, 0.05, 0.05, vox || sfx, now() + 0.07 + b.duration / (rate || 1)); // bipe de rádio
   };
-  A.dry = function () { if (A.ready()) osc('square', 1800, 1400, 0.03, 0.08); };
+  A.dry = function () { if (!A.ready()) return; if (buf['ui-vazio']) play('ui-vazio', 0.5, 1, 0); else osc('square', 1800, 1400, 0.03, 0.08); };
   A.reload = function (kind) {
     if (!A.ready()) return;
     if (buf['recarga-pente']) {
@@ -193,12 +195,21 @@
       return;
     } var t = now(); osc('square', 900, 500, 0.05, 0.08, null, t); osc('square', 700, 1300, 0.05, 0.09, null, t + 0.45); nz(0.05, 0.15, 'bandpass', 3000, 2, null, t + 0.5, 0.05); };
   A.swap = function () { if (A.ready()) { osc('square', 600, 900, 0.05, 0.06); nz(0.08, 0.1, 'bandpass', 2500, 2, null, now() + 0.05, 0.08); } };
-  A.pickup = function () { if (A.ready()) { osc('triangle', 660, 990, 0.08, 0.12); osc('triangle', 990, 1320, 0.1, 0.1, null, now() + 0.07); } };
+  A.pickup = function () { if (!A.ready()) return; if (buf['ui-coleta']) { play('ui-coleta', 0.45, 1, 0); return; } osc('triangle', 660, 990, 0.08, 0.12); osc('triangle', 990, 1320, 0.1, 0.1, null, now() + 0.07); };
+  A.buy = function () { if (!A.ready()) return; if (buf['ui-compra']) play('ui-compra', 0.5, 1, 0); else A.ui(); };
   A.heal = function () { if (A.ready()) { osc('sine', 520, 780, 0.25, 0.12); osc('sine', 780, 1040, 0.25, 0.1, null, now() + 0.12); } };
   A.armor = function () { if (A.ready()) { nz(0.12, 0.3, 'bandpass', 1200, 1.5); osc('square', 300, 200, 0.12, 0.08); } };
+  A.chestOpen = function (dist) { // baú abrindo: rangido da madeira, tampa batendo, brilho subindo (arpejo) e o som de item
+    if (!A.ready()) return; var v = Math.max(0, 1 - (dist || 0) / 45); if (v <= 0.02) return; var t = now();
+    nz(0.32, 0.16 * v, 'bandpass', 380, 3, null, t, 0.3); osc('sawtooth', 140, 95, 0.28, 0.035 * v, null, t);
+    osc('sine', 110, 60, 0.18, 0.22 * v, null, t + 0.3); nz(0.08, 0.2 * v, 'lowpass', 700, 0.8, null, t + 0.3, 0.08);
+    [784, 988, 1175, 1568].forEach(function (f, i) { osc('triangle', f, f, 0.22, 0.07 * v, null, t + 0.34 + i * 0.07); osc('sine', f * 2, f * 2, 0.15, 0.025 * v, null, t + 0.36 + i * 0.07); });
+    nz(0.6, 0.05 * v, 'highpass', 6000, 0.7, null, t + 0.35, 0.6);
+    if (buf['ui-coleta']) play('ui-coleta', 0.35 * v, 1.1, 0, 0.62);
+  };
   A.chest = function () { if (A.ready()) { osc('sawtooth', 120, 260, 0.35, 0.08); osc('triangle', 880, 1760, 0.3, 0.08, null, now() + 0.2); } };
-  A.hit = function () { if (A.ready()) osc('square', 1400, 900, 0.04, 0.07); };
-  A.head = function () { if (A.ready()) { osc('square', 1800, 1500, 0.05, 0.09); osc('sine', 2600, 2600, 0.08, 0.06, null, now() + 0.03); } };
+  A.hit = function () { if (!A.ready()) return; if (buf['ui-acerto']) play('ui-acerto', 0.4, 0.95 + Math.random() * 0.1, 0); else osc('square', 1400, 900, 0.04, 0.07); };
+  A.head = function () { if (A.ready() && buf['ui-cabeca']) { play('ui-cabeca', 0.55, 1, 0); return; } if (A.ready()) { osc('square', 1800, 1500, 0.05, 0.09); osc('sine', 2600, 2600, 0.08, 0.06, null, now() + 0.03); } };
   A.kill = function () { if (A.ready()) { osc('sawtooth', 220, 90, 0.25, 0.08); osc('triangle', 660, 880, 0.12, 0.07, null, now() + 0.05); } };
   A.hurt = function () { if (A.ready()) { osc('sawtooth', 170, 70, 0.18, 0.1); nz(0.1, 0.2, 'lowpass', 600); } };
   A.levelUp = function () { if (!A.ready()) return; [523, 659, 784, 1047].forEach(function (f, i) { osc('triangle', f, f, 0.18, 0.12, null, now() + i * 0.09); }); };
@@ -253,6 +264,8 @@
   A.step = function (surf, vol) {
     if (!A.ready()) return;
     vol = (vol || 1) * (0.75 + Math.random() * 0.35); stepSide = -stepSide;
+    var ps = surf === 'hard' ? 'concreto' : surf === 'gravel' ? 'areia' : surf === 'wood' ? 'madeira' : surf === 'metal' ? 'metal' : surf === 'water' ? null : 'grama';
+    if (ps && buf['passo-' + ps + '-1']) { play('passo-' + ps + '-' + (1 + Math.floor(Math.random() * 3)), 0.32 * vol, 0.92 + Math.random() * 0.16, stepSide * 0.08, 0, stepBus); return; }
     var t = now() + Math.random() * 0.01, pan = stepSide * (0.06 + Math.random() * 0.06), r = function (a, b) { return a + Math.random() * (b - a); };
     if (surf === 'water') { softBurst(t, 0.07 * vol, r(700, 1100), 0.8, 0.01, 0.16, pan); softBurst(t + 0.05, 0.04 * vol, r(1800, 2600), 1.2, 0.01, 0.1, pan); }
     else if (surf === 'hard') { thump(t, 0.07 * vol, r(95, 120), 0.07); softBurst(t, 0.035 * vol, r(1600, 2300), 1.6, 0.002, 0.035, pan); softBurst(t + 0.07, 0.02 * vol, r(2500, 3300), 2, 0.002, 0.025, pan); }

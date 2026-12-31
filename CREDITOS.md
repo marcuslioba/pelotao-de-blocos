@@ -20,6 +20,10 @@
   - tiro-rajada-4.mp3: ppsh-tiro-04
   - tiro-rajada-5.mp3: carl-gustav-m45-tiro-01
   - tiro-rajada-6.mp3: carl-gustav-m45-tiro-03
+  - tiro-rajada-7.mp3: carl-gustav-m45-tiro-02
+  - tiro-rajada-8.mp3: carl-gustav-m45-tiro-04
+  - tiro-rajada-9.mp3: carl-gustav-m45-tiro-05
+  - tiro-rajada-10.mp3: ppsh-tiro-05
   - tiro-rajada-longe.mp3: ppsh-tiro-01 (abafado, de longe)
   - tiro-fuzil-1.mp3: ak-47-tiro-01
   - tiro-fuzil-2.mp3: ak-47-tiro-02
@@ -27,12 +31,15 @@
   - tiro-fuzil-4.mp3: ak-47-tiro-04
   - tiro-fuzil-5.mp3: ar-15-tiro-01
   - tiro-fuzil-6.mp3: ar-15-tiro-02
+  - tiro-fuzil-7.mp3: ak-47-tiro-05
+  - tiro-fuzil-8.mp3: ak-47-tiro-06
   - tiro-fuzil-longe.mp3: ak-47-tiro-01 (abafado, de longe)
   - tiro-escopeta-1.mp3: mossberg-tiro-01
   - tiro-escopeta-2.mp3: mossberg-tiro-02
   - tiro-escopeta-3.mp3: nova-tiro-01
   - tiro-escopeta-4.mp3: nova-tiro-02
   - tiro-escopeta-5.mp3: model-12-tiro-01
+  - tiro-escopeta-6.mp3: model-12-tiro-02
   - tiro-escopeta-longe.mp3: mossberg-tiro-01 (abafado, de longe)
   - tiro-precisao-1.mp3: mosin-nagant-tiro-01
   - tiro-precisao-2.mp3: mosin-nagant-tiro-02
@@ -40,6 +47,7 @@
   - tiro-precisao-4.mp3: tikka-tiro-01
   - tiro-precisao-5.mp3: tikka-tiro-02
   - tiro-precisao-longe.mp3: mosin-nagant-tiro-01 (abafado, de longe)
+- **Interface e passos (web/ui-*.mp3 e web/passo-*.mp3):** do pacote de efeitos enviado pelo dono do jogo ("pacote-sons-fps-2"), sons sintetizados por código, de uso livre inclusive comercial, convertidos para MP3.
 - **Recargas (web/recarga-pente.mp3, web/recarga-pistola.mp3):** "Gun Reload" (faixa 511309) e "Gun Reload 2" (faixa 511308), de DRAGON-STUDIO, baixados do Pixabay e usados dentro do jogo sob a Pixabay Content License. Não são para ser baixados ou distribuídos separados do jogo.
 - **Falas em português do Brasil (pastas web/v-*.mp3 e web/b-*.mp3):** geradas com o Piper TTS (MIT) usando a voz "edresson" (pt-BR), treinada com o TTS-Portuguese-Corpus de Edresson Casanova, licença CC BY 4.0 (https://github.com/Edresson/TTS-Portuguese-Corpus).
 - **Leitor de QR Code (web/jsqr.js):** jsQR 1.4.0, licença Apache 2.0 (https://github.com/cozmo/jsQR).
@@ -48,6 +56,7 @@
 - **Chuva (web/chuva.mp3 e web/chuva-dentro.mp3):** gravações reais "RAINVege_ForestRain_LOOP_01" e "RAINInt_ForestCabinRain_LOOP_01" do "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Obtidas do repositório facebookincubator/Meta-open-sound, convertidas para MP3 mono. Licença completa em LICENCA-oculus-audio-pack-CC-BY-4.0.txt.
 - **Música da partida:** o jogo toca na partida só arquivos web/musica-guerra-1.mp3 a web/musica-guerra-3.mp3, quando existirem (trilha de guerra gravada, com licença que permita distribuir). As músicas animadas tocam só no menu.
 - **Motor dos carros e hélice do helicóptero (web/motor-carro.mp3 e web/helice.mp3):** gravações reais "VEHCar_CarEngineSlow_LOOP_01" e "MACHFan_Fan_LOOP_01" do "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Para a hélice, a gravação recebeu filtro e pulsos de volume (o "tuc-tuc" do rotor).
+- **Fonte dos textos (web/barlow-condensed-500.ttf e web/barlow-condensed-700.ttf):** Barlow Condensed, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow), sob a SIL Open Font License 1.1 (texto completo em LICENCA-barlow-condensed-OFL.txt).
 - **Fonte dos títulos (web/black-ops-one.ttf):** Black Ops One, Copyright 2022 The Black-Ops Project Authors, sob a SIL Open Font License 1.1 (texto completo em LICENCA-black-ops-one-OFL.txt).
 - **Imagens dos modos (web/modo-*.jpg):** capturas de tela do próprio jogo.
 - **Mapa de Aquiraz (web/mapa-aquiraz.js):** ruas, quadras e áreas baseadas em dados do OpenStreetMap, © colaboradores do OpenStreetMap (https://www.openstreetmap.org/copyright), disponíveis sob a Open Database License (ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/). Os dados foram simplificados para o jogo; nomes de lojas são fictícios.

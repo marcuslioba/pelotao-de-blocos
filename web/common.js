@@ -162,7 +162,7 @@
   P.Controls = function (root, opts) {
     opts = opts || {};
     var self = this;
-    var st = this.st = { mx: 0, my: 0, yaw: 0, pit: 0, f: 0, s: 0, j: 0, r: 0, i: 0, ih: 0, w: 0, wb: 0, a: 0, n: 0, c: 0, sp: 0, mm: 0, gt: 0, dr: 0, pg: 0 };
+    var st = this.st = { mx: 0, my: 0, yaw: 0, pit: 0, f: 0, s: 0, j: 0, r: 0, i: 0, ih: 0, w: 0, wb: 0, a: 0, n: 0, c: 0, pn: 0, sp: 0, mm: 0, gt: 0, dr: 0, pg: 0 };
     this.sens = P.num(P.store.get('pdb-sens'), 2, 20, 8);
     this.inv = P.store.get('pdb-inv') === '1';
     var onChange = opts.onChange || function () { };
@@ -409,7 +409,7 @@
       else if (p.role === 'swap') { btn.swap.classList.add('on'); p.tl = setTimeout(function () { if (ptr[e.pointerId] === p) { p.long = true; showTray(tray.hidden); vib(20); } }, 600); }
       else if (p.role === 'aim2') { st.a = st.a ? 0 : 1; btn.aim.classList.toggle('on', !!st.a); }
       else if (p.role === 'gren') { st.n++; (p.el || btn.gren).classList.add('on'); vib(20); showTray(false); }
-      else if (p.role === 'crouch') { st.c++; btn.crouch.classList.add('on'); }
+      else if (p.role === 'crouch') { st.c++; btn.crouch.classList.add('on'); p.tl = setTimeout(function () { if (ptr[e.pointerId] === p) { st.pn++; vib(25); } }, 450); } // segurar AGACHAR: deita
       else if (p.role === 'melee') { st.mm++; btn.melee.classList.add('on'); vib(15); showTray(false); }
       else if (p.role === 'gtype') { st.gt++; btn.gtype.classList.add('on'); vib(8); }
       else if (p.role === 'drop') { st.dr++; btn.drop.classList.add('on'); vib(12); showTray(false); }
@@ -523,7 +523,7 @@
       for (var i = 0; i < 3; i++) { var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) + (own ? '<b>' + esc(nm[i]) + '</b><em>' + esc(am[i]) + '</em>' : '') : '<span>vazio</span>'; wsl.appendChild(b); }
       wsl.appendChild(gb);
     };
-    if (!document.getElementById('wslCss')) { var cs1 = document.createElement('style'); cs1.id = 'wslCss'; cs1.textContent = '.wsl{display:flex;gap:6px;pointer-events:auto}.wsl .wsb{position:relative;width:64px;height:40px;border-radius:10px;background:#1b1f14b3;border:2px solid #ffffff55}.wsl .wsb svg{width:56px;height:24px;fill:#9a9a90}.wsl .wsb.on{border-color:#ffcf4a;background:#3a2f12d0}.wsl .wsb.on svg{fill:#ffcf4a}.wsl .wsb.empty{opacity:.45}.wsl .wsb span{font-size:11px;font-family:system-ui,sans-serif}.wsl .wgr{width:76px;flex-direction:column;border-color:#ff8a6a}.wsl .wgr svg{width:30px;height:18px;fill:#ffcf4a}.wsl .wgr i{font-style:normal;font-size:10px;font-family:system-ui,sans-serif;color:#ffd9a0}.bw small:after{content:""!important}.ctl.tapfire:not(.air):not(.drive):not(.ride):not(.editing) .pb.bj{display:flex}.ctl.air .wsl,.ctl.drive .wsl{display:none}'; document.head.appendChild(cs1); }
+    if (!document.getElementById('wslCss')) { var cs1 = document.createElement('style'); cs1.id = 'wslCss'; cs1.textContent = '.wsl{display:flex;gap:6px;pointer-events:auto}.wsl .wsb{position:relative;width:64px;height:40px;border-radius:10px;background:#1b1f14b3;border:2px solid #ffffff55}.wsl .wsb svg{width:56px;height:24px;fill:#9a9a90}.wsl .wsb.on{border-color:#ffcf4a;background:#3a2f12d0}.wsl .wsb.on svg{fill:#ffcf4a}.wsl .wsb.empty{opacity:.45}.wsl .wsb span{font-size:11px;font-family:"Barlow Condensed","Arial Narrow",sans-serif}.wsl .wgr{width:76px;flex-direction:column;border-color:#ff8a6a}.wsl .wgr svg{width:30px;height:18px;fill:#ffcf4a}.wsl .wgr i{font-style:normal;font-size:10px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;color:#ffd9a0}.bw small:after{content:""!important}.ctl.tapfire:not(.air):not(.drive):not(.ride):not(.editing) .pb.bj{display:flex}.ctl.air .wsl,.ctl.drive .wsl{display:none}'; document.head.appendChild(cs1); }
     this.setGren = function (n, s, smoke) {
       n = n | 0; s = s | 0; var key = n + '|' + s + '|' + (smoke ? 1 : 0); if (key === lastG) return; lastG = key;
       var cur = smoke ? s : n;
