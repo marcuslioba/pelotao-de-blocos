@@ -41,6 +41,7 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   };
   PDB.num = function (v, lo, hi, d) {
+    if (v === null || v === undefined || v === '') return d;
     v = +v;
     if (!isFinite(v)) return d;
     return v < lo ? lo : v > hi ? hi : v;
@@ -143,8 +144,8 @@
     this.sens = P.num(P.store.get('pdb-sens'), 2, 20, 8);
     this.inv = P.store.get('pdb-inv') === '1';
     var onChange = opts.onChange || function () { };
-    var top = opts.top || 0;
-    root.classList.add('ctl');
+    var top = opts.top || 0, own = !!opts.own; // own: jogando no próprio celular (não é controle da TV)
+    root.classList.add('ctl'); root.classList.toggle('own', own); this.own = own;
     // poucos botões fixos: andar (arrastar à esquerda), mirar (arrastar à direita), FOGO, PULAR, AGACHAR, MIRAR.
     // O resto aparece só quando serve: botão de ação perto de objetos, arma no topo (toque troca), "+" com granada, golpe e recarregar.
     root.insertAdjacentHTML('beforeend',
@@ -153,20 +154,36 @@
       '<div class="btns">' +
       '<button class="pb bf"><span>FOGO</span></button><button class="pb bj"><span>PULAR</span></button>' +
       '<button class="pb bc"><span>AGA&shy;CHAR</span></button><button class="pb bm"><span>MIRAR</span></button>' +
-      '</div>' +
+      '<button class="pb bf2 oo"><span>FOGO</span></button><button class="pb brl oo"><span>RECAR&shy;REGAR</span></button><button class="pb bgr oo"><span>GRA&shy;NADA</span><small></small></button>' +
+      '</div><div class="cbot oo"></div>' +
       '<button class="pb bi" hidden><span>PEGAR</span></button>' +
       '<div class="ctop"><button class="pb bx" aria-label="Mais ações">+</button><button class="pb bw"><small>arma</small><b>--</b></button>' +
       '<div class="tray" hidden><button class="pb bg">Granada</button><button class="pb bgt">Trocar granada</button><button class="pb bk">Golpe</button><button class="pb br">Recarregar</button><button class="pb bd">Soltar arma</button><button class="pb bp">Marcar</button></div></div>');
     var q = function (c) { return root.querySelector(c); };
     var stick = q('.stick'), knob = q('.knob'), tray = q('.tray'), hints = root.querySelectorAll('.chint');
-    var btn = { fire: q('.bf'), jump: q('.bj'), reload: q('.br'), grab: q('.bi'), swap: q('.bw'), aim: q('.bm'), gren: q('.bg'), crouch: q('.bc'), melee: q('.bk'), more: q('.bx'), gtype: q('.bgt'), drop: q('.bd'), ping: q('.bp') };
+    var btn = { fire2: q('.bf2'), reload2: q('.brl'), gren2: q('.bgr'), fire: q('.bf'), jump: q('.bj'), reload: q('.br'), grab: q('.bi'), swap: q('.bw'), aim: q('.bm'), gren: q('.bg'), crouch: q('.bc'), melee: q('.bk'), more: q('.bx'), gtype: q('.bgt'), drop: q('.bd'), ping: q('.bp') };
     this.buttons = btn;
+    var ICO = {
+      fire: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="#fff" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="#fff"/></svg>',
+      jump: '<svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="#fff"/></svg>', crouch: '<svg viewBox="0 0 24 24"><path d="M12 21l8-9h-5V3H9v9H4z" fill="#fff"/></svg>',
+      aim: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="2.6" fill="#fff"/></svg>',
+      reload: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 2.5v5h-5z" fill="#fff"/></svg>',
+      gren: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14.5" rx="6.5" ry="7" fill="#fff"/><rect x="9.5" y="4.5" width="5" height="4" fill="#fff"/><path d="M14.5 6h4" stroke="#fff" stroke-width="2"/></svg>'
+    };
+    if (own) {
+      var lab = function (b, ic, t) { b.innerHTML = ICO[ic] + '<span>' + t + '</span>' + (b === btn.gren2 ? '<small></small>' : ''); };
+      lab(btn.fire, 'fire', 'FOGO'); lab(btn.fire2, 'fire', 'FOGO'); lab(btn.jump, 'jump', 'PULAR'); lab(btn.crouch, 'crouch', 'AGACHAR');
+      lab(btn.aim, 'aim', 'MIRA'); lab(btn.reload2, 'reload', 'RECAR.'); lab(btn.gren2, 'gren', 'GRAN.');
+      hints[1].textContent = 'arraste aqui: só câmera';
+    }
     q('.cl').style.top = top + 'px'; q('.cr').style.top = top + 'px'; q('.ctop').style.top = 'calc(' + (top + 8) + 'px + env(safe-area-inset-top))';
     var ptr = {}, R = 62, trayT = 0;
     if (P.store.get('pdb-hinted') === '1') for (var hi = 0; hi < hints.length; hi++) hints[hi].hidden = true;
+    var roleEl = null;
     function role(el) {
+      roleEl = null;
       while (el && el !== root) {
-        for (var k in btn) if (el === btn[k]) return k === 'aim' ? 'aim2' : k;
+        for (var k in btn) if (el === btn[k]) { roleEl = el; return k === 'aim' ? 'aim2' : k === 'fire2' ? 'fire' : k === 'reload2' ? 'reload' : k === 'gren2' ? 'gren' : k; }
         if (el.dataset && el.dataset.sl !== undefined) return 'slot';
         if (el.dataset && el.dataset.ui) return 'ui';
         el = el.parentNode;
@@ -190,12 +207,13 @@
     function px(v) { return parseFloat(v) || 0; }
     var idle = { x: 0, y: 0 };
     function place(el, cx, cy, w, h, W, H) { el.style.right = Math.round(W - cx - w / 2) + 'px'; el.style.bottom = Math.round(H - cy - h / 2) + 'px'; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; el.style.left = 'auto'; el.style.top = 'auto'; }
-    var EDITABLE = ['fire', 'jump', 'crouch', 'aim', 'grab', 'top', 'stick'];
-    function editable() { return EDITABLE.filter(function (n) { return !((n === 'fire' || n === 'aim') && self.tapFire); }); }
-    function layKey() { return 'pdb-lay-' + (root.clientWidth >= root.clientHeight ? 'l' : 'p'); }
+    var EDITABLE = own ? ['fire', 'fire2', 'jump', 'crouch', 'aim', 'reload2', 'gren2', 'grab', 'top', 'stick', 'bot'] : ['fire', 'jump', 'crouch', 'aim', 'grab', 'top', 'stick'];
+    function editable() { return EDITABLE.filter(function (n) { return !((n === 'fire' || n === 'aim' || n === 'fire2') && self.tapFire); }); }
+    function layKey() { return (own ? 'pdb-lay2-' : 'pdb-lay-') + (root.clientWidth >= root.clientHeight ? 'l' : 'p'); }
+    var TAPK = own ? 'pdb-tapfire-own' : 'pdb-tapfire';
     function getLay() { try { return JSON.parse(P.store.get(layKey()) || '{}') || {}; } catch (e) { return {}; } }
-    self.tapFire = P.store.get('pdb-tapfire') !== '0';
-    this.setTapFire = function (on) { self.tapFire = !!on; P.store.set('pdb-tapfire', on ? '1' : '0'); self.layout(); };
+    self.tapFire = own ? P.store.get(TAPK) === '1' : P.store.get(TAPK) !== '0';
+    this.setTapFire = function (on) { self.tapFire = !!on; P.store.set(TAPK, on ? '1' : '0'); self.layout(); };
     var last = {};
     this.layout = function () {
       var W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
@@ -216,6 +234,22 @@
         L.jump = { x: x0, y: yb, w: u, h: u }; L.crouch = { x: x0, y: yb - step, w: u, h: u }; L.aim = { x: x0, y: yb - 2 * step, w: u, h: u };
         L.fire = { x: x0 - step, y: yb - step * 0.5, w: u, h: u };
         L.grab = { x: x0 - step - u * 0.6 - g, y: yb, w: u * 2.1, h: u * 0.82 };
+      } else if (own) {
+        // no próprio celular: FOGO grande no polegar direito; PULAR/AGACHAR na coluna da borda;
+        // MIRA, RECARREGAR e GRANADA em volta do FOGO (polegar alcança sem esticar)
+        var tr2 = 0, sc2 = 1, fq, R2, jx2, jy2, cy2, fx2, fy2, ang = function (a) { return { x: fx2 + Math.cos(a * Math.PI / 180) * R2, y: fy2 - Math.sin(a * Math.PI / 180) * R2 }; }, A1, A2, A3;
+        do {
+          fq = cl(avail * 0.30, 64, 128) * k * sc2; u = cl(avail * 0.16, 40, 70) * k * sc2;
+          jx2 = W - sr - u / 2; cy2 = H - sb - u / 2; jy2 = cy2 - u - g;
+          fx2 = jx2 - u / 2 - g * 1.2 - fq / 2; fy2 = H - sb - fq / 2 - u * 0.1;
+          R2 = fq / 2 + g + u / 2; A1 = ang(165); A2 = ang(120); A3 = ang(70);
+          sc2 *= 0.9;
+        } while (Math.min(A2.y, A3.y) - u / 2 < ctopB + 6 && ++tr2 < 5);
+        L.fire = { x: fx2, y: fy2, w: fq, h: fq }; L.jump = { x: jx2, y: jy2, w: u, h: u }; L.crouch = { x: jx2, y: cy2, w: u, h: u };
+        L.aim = { x: A1.x, y: A1.y, w: u, h: u }; L.reload2 = { x: A2.x, y: A2.y, w: u * 0.92, h: u * 0.92 }; L.gren2 = { x: A3.x, y: A3.y, w: u * 0.92, h: u * 0.92 };
+        var gyy = Math.min(A1.y, A2.y) - u / 2 - g - u * 0.41;
+        if (root.classList.contains('air')) { var ju = u * 1.25; L.jump = { x: W - sr - ju / 2, y: H - sb - ju / 2, w: ju, h: ju }; }
+        L.grab = gyy - u * 0.41 > ctopB + 6 ? { x: A1.x + u * 0.2, y: gyy, w: u * 2.1, h: u * 0.82 } : { x: A1.x - u / 2 - g - u * 1.05, y: A1.y, w: u * 2.1, h: u * 0.82 };
       } else {
         var f, c, fx, fy, jx, jy, cx, cy, ax, ay, tries = 0, scale = 1;
         do {
@@ -235,6 +269,13 @@
       L.top = { x: W - sr - tw / 2, y: topY + topH / 2, w: tw, h: topH };
       var st0 = cl(avail * 0.36, 92, 150) * k;
       L.stick = { x: sl + st0 / 2 + 8, y: H - sb - st0 / 2 - 4, w: st0, h: st0 };
+      if (own) {
+        // FOGO da esquerda: em cima e à direita do joystick (longe do contador de abates)
+        var f2 = u * 1.05; L.fire2 = { x: L.stick.x + st0 * 0.5 + f2 * 0.1, y: L.stick.y - st0 * 0.5 - f2 * 0.15, w: f2, h: f2 };
+        // armas: barra embaixo, no meio, entre o joystick e os botões da direita
+        var lb = L.stick.x + st0 / 2 + g, rb = Math.min(L.fire.x - L.fire.w / 2, L.aim.x - L.aim.w / 2) - g, bh = cl(avail * 0.13, 40, 56) * k;
+        L.bot = { x: (lb + rb) / 2, y: H - sb - bh / 2, w: Math.max(150, rb - lb), h: bh };
+      }
       if (self.lefty) for (var n in L) L[n].x = W - L[n].x;
       // posições e tamanhos que o jogador escolheu em "Editar botões"
       var ov = getLay();
@@ -245,8 +286,13 @@
       }
       for (var n3 in L) { var b = L[n3]; b.x = cl(b.x, b.w / 2 + 2, W - b.w / 2 - 2); b.y = cl(b.y, Math.max(b.h / 2 + 2, n3 === 'top' ? 0 : top + b.h / 2), H - b.h / 2 - 2); }
       last = L;
-      ['fire', 'jump', 'crouch', 'aim'].forEach(function (nm) { var b = L[nm]; place(btn[nm], b.x, b.y, b.w, b.h, W, H); btn[nm].style.fontSize = cl(b.w * 0.21, 10, 18) + 'px'; });
-      btn.fire.style.fontSize = cl(L.fire.w * 0.2, 11, 24) + 'px'; btn.crouch.style.fontSize = cl(L.crouch.w * 0.18, 9, 15) + 'px';
+      ['fire', 'jump', 'crouch', 'aim', 'fire2', 'reload2', 'gren2'].forEach(function (nm) { var b = L[nm]; if (!b) return; place(btn[nm], b.x, b.y, b.w, b.h, W, H); btn[nm].style.fontSize = cl(b.w * (own ? 0.16 : 0.21), 9, 18) + 'px'; });
+      if (own && L.bot) {
+        var cb = q('.cbot'), bb = L.bot, sw = cl((bb.w - 3 * 6 - 14) / 4, 44, 92);
+        cb.style.left = Math.round(bb.x - bb.w / 2) + 'px'; cb.style.width = Math.round(bb.w) + 'px'; cb.style.bottom = Math.round(H - bb.y - bb.h / 2) + 'px'; cb.style.height = Math.round(bb.h) + 'px';
+        cb.style.setProperty('--sw', Math.round(sw) + 'px'); cb.style.setProperty('--sh', Math.round(bb.h) + 'px');
+      }
+      btn.fire.style.fontSize = cl(L.fire.w * (own ? 0.13 : 0.2), 10, 24) + 'px'; btn.crouch.style.fontSize = cl(L.crouch.w * (own ? 0.15 : 0.18), 8, 15) + 'px';
       var gb = L.grab; place(btn.grab, gb.x, gb.y, gb.w, gb.h, W, H); btn.grab.style.width = 'auto'; btn.grab.style.minWidth = Math.round(gb.w) + 'px'; btn.grab.style.fontSize = cl(gb.h * 0.3, 11, 17) + 'px';
       var ct = q('.ctop'), tb = L.top; ct.style.top = Math.round(tb.y - tb.h / 2) + 'px'; ct.style.right = Math.round(W - tb.x - tb.w / 2) + 'px'; ct.style.left = 'auto';
       var sk = L.stick; st0 = sk.w;
@@ -259,8 +305,8 @@
     };
     // ---- Editar botões: arrastar para mudar de lugar, − e + para o tamanho ----
     var editBar = null, sel = '', drag = null;
-    function elOf(nm) { return nm === 'top' ? q('.ctop') : nm === 'stick' ? stick : btn[nm]; }
-    function markSel() { EDITABLE.forEach(function (nm) { var e = elOf(nm); if (e) e.classList.toggle('esel', nm === sel); }); if (editBar) editBar.querySelector('.ename').textContent = sel ? ({ fire: 'FOGO', jump: 'PULAR', crouch: 'AGACHAR', aim: 'MIRAR', grab: 'botão verde', top: 'arma e +', stick: 'joystick' })[sel] : 'toque num botão'; }
+    function elOf(nm) { return nm === 'top' ? q('.ctop') : nm === 'stick' ? stick : nm === 'bot' ? q('.cbot') : btn[nm]; }
+    function markSel() { EDITABLE.forEach(function (nm) { var e = elOf(nm); if (e) e.classList.toggle('esel', nm === sel); }); if (editBar) editBar.querySelector('.ename').textContent = sel ? ({ fire: 'FOGO', fire2: 'FOGO da esquerda', reload2: 'RECARREGAR', gren2: 'GRANADA', bot: 'armas', jump: 'PULAR', crouch: 'AGACHAR', aim: 'MIRAR', grab: 'botão verde', top: 'arma e +', stick: 'joystick' })[sel] : 'toque num botão'; }
     function saveOv(nm, patch) { var o = getLay(); o[nm] = o[nm] || {}; for (var kk in patch) o[nm][kk] = patch[kk]; P.store.set(layKey(), JSON.stringify(o)); self.layout(); }
     this.edit = function (on) {
       self.editing = !!on; root.classList.toggle('editing', self.editing);
@@ -321,13 +367,13 @@
       var rect = root.getBoundingClientRect(), fx = (e.clientX - rect.left) / rect.width;
       var half = r || ((self.lefty ? fx > 0.5 : fx < 0.5) ? 'move' : 'aim');
       if (half === 'aim' && self.tapFire && !root.classList.contains('air') && !root.classList.contains('drive')) half = 'rfire'; // metade direita: toque atira, segurar rajada, arrastar gira a câmera
-      var p = { role: half, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY };
+      var p = { role: half, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, el: roleEl };
       if (half === 'slot') { var se = e.target; while (se && se !== root && (!se.dataset || se.dataset.sl === undefined)) se = se.parentNode; p.slot = se && se.dataset ? se.dataset.sl : -1; }
       ptr[e.pointerId] = p;
       if (p.role === 'move' || p.role === 'aim') { if (hints[0] && !hints[0].hidden) { for (var h = 0; h < hints.length; h++) hints[h].hidden = true; P.store.set('pdb-hinted', '1'); } }
       if (p.role !== 'more' && !tray.hidden && !(p.role === 'gren' || p.role === 'melee' || p.role === 'reload') && (p.role === 'move' || p.role === 'aim')) { }
       if (p.role === 'move') { stick.classList.remove('idle'); stick.style.left = (p.cx - rect.left) + 'px'; stick.style.top = (p.cy - rect.top) + 'px'; knob.style.transform = ''; }
-      else if (p.role === 'fire') { st.f = 1; st.s++; btn.fire.classList.add('on'); if (opts.vibrate !== false) vib(12); }
+      else if (p.role === 'fire') { st.f = 1; st.s++; (p.el || btn.fire).classList.add('on'); if (opts.vibrate !== false) vib(12); }
       else if (p.role === 'rfire') {
         p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.gren = false; p.sx = e.clientX; p.sy = e.clientY; p.yaw0 = st.yaw; p.pit0 = st.pit;
         // segurar parado 2 segundos: joga granada (vibra ao começar a contar e ao lançar)
@@ -336,11 +382,11 @@
         twoCheck(e.pointerId);
       }
       else if (p.role === 'jump') { st.j++; btn.jump.classList.add('on'); }
-      else if (p.role === 'reload') { st.r++; btn.reload.classList.add('on'); showTray(false); }
+      else if (p.role === 'reload') { st.r++; (p.el || btn.reload).classList.add('on'); vib(10); showTray(false); }
       else if (p.role === 'grab') { st.i++; st.ih = 1; btn.grab.classList.add('on'); vib(10); }
       else if (p.role === 'swap') { btn.swap.classList.add('on'); p.tl = setTimeout(function () { if (ptr[e.pointerId] === p) { p.long = true; showTray(tray.hidden); vib(20); } }, 600); }
       else if (p.role === 'aim2') { st.a = st.a ? 0 : 1; btn.aim.classList.toggle('on', !!st.a); }
-      else if (p.role === 'gren') { st.n++; btn.gren.classList.add('on'); vib(20); showTray(false); }
+      else if (p.role === 'gren') { st.n++; (p.el || btn.gren).classList.add('on'); vib(20); showTray(false); }
       else if (p.role === 'crouch') { st.c++; btn.crouch.classList.add('on'); }
       else if (p.role === 'melee') { st.mm++; btn.melee.classList.add('on'); vib(15); showTray(false); }
       else if (p.role === 'gtype') { st.gt++; btn.gtype.classList.add('on'); vib(8); }
@@ -400,11 +446,12 @@
         var any = false; for (var k2 in ptr) if (ptr[k2].role === 'fire' || (ptr[k2].role === 'rfire' && ptr[k2].firing)) any = true;
         if (!any) st.f = 0;
       }
-      else if (p.role === 'fire') { var still = false; for (var k in ptr) if (ptr[k].role === 'fire') still = true; if (!still) { st.f = 0; btn.fire.classList.remove('on'); } }
+      else if (p.role === 'fire') { if (p.el) p.el.classList.remove('on'); var still = false; for (var k in ptr) if (ptr[k].role === 'fire') still = true; if (!still) { st.f = 0; btn.fire.classList.remove('on'); btn.fire2.classList.remove('on'); } }
       else if (p.role === 'grab') { st.ih = 0; btn.grab.classList.remove('on'); }
       else if (p.role === 'swap') { clearTimeout(p.tl); btn.swap.classList.remove('on'); if (!p.long) { showTray(tray.hidden); vib(8); } }
       else if (p.role === 'slot') { var sl0 = +p.slot; if (sl0 === 3) { st.gt = (st.gt || 0) + 1; vib(10); } else if (slots[sl0] !== '') { st.sl = sl0; st.sls = (st.sls || 0) + 1; vib(10); } }
       else if (p.role === 'aim2' || p.role === 'more') { }
+      else if (p.el) p.el.classList.remove('on');
       else if (btn[p.role]) btn[p.role].classList.remove('on');
       onChange(st);
     }
@@ -422,8 +469,11 @@
     var lastMode = null, lastAct = null, lastW = null, lastG = null;
     this.mode = function (m) {
       if (m === lastMode) return; lastMode = m;
-      ['air', 'drive', 'ride'].forEach(function (c) { root.classList.toggle(c, m === c); });
-      if (m === 'air' || m === 'drive') { if (st.a) { st.a = 0; btn.aim.classList.remove('on'); } showTray(false); }
+      ['air', 'drive', 'ride', 'heli'].forEach(function (c) { root.classList.toggle(c, m === c); });
+      var hl = m === 'heli', sj = btn.jump.querySelector('span'), sc = btn.crouch.querySelector('span');
+      if (sj) sj.textContent = hl ? 'SUBIR' : 'PULAR'; if (sc) sc.innerHTML = hl ? 'DES&shy;CER' : own ? 'AGACHAR' : 'AGA&shy;CHAR';
+      if (own) self.layout(); // avião: PULAR vai para o canto
+      if (m === 'air' || m === 'drive' || m === 'heli') { if (st.a) { st.a = 0; btn.aim.classList.remove('on'); } showTray(false); }
     };
     // botão de ação: só aparece perto de algo (baú, item, veículo, colega caído)
     this.setAction = function (label) {
@@ -438,16 +488,17 @@
       btn.swap.firstChild.textContent = name || 'arma'; btn.swap.lastChild.textContent = ammo || '';
       btn.swap.classList.toggle('low', !!low);
     };
-    var wsl = document.createElement('div'); wsl.className = 'wsl'; q('.ctop').insertBefore(wsl, btn.swap);
+    var wsl = document.createElement('div'); wsl.className = 'wsl'; if (own) q('.cbot').appendChild(wsl); else q('.ctop').insertBefore(wsl, btn.swap);
     var slots = ['', '', 'faca'], slotCur = -1, slotKey = '';
     function wsvg(k) { var sh = PDB.WICON[k] || PDB.WICON.faca, sc = k === 'gren' || k === 'smoke' ? 2.4 : 1; return '<svg viewBox="-50 -20 100 40"><g transform="scale(' + sc + ')">' + sh.map(function (pl) { var d = 'M' + pl[0] + ' ' + pl[1]; for (var i = 2; i < pl.length; i += 2) d += 'L' + pl[i] + ' ' + pl[i + 1]; return '<path d="' + d + 'Z"/>'; }).join('') + '</g></svg>'; }
     // armas: tocar no ícone da arma que você quer (a da mão fica amarela)
     this.setSlots = function (ws) {
-      if (!Array.isArray(ws)) return; var key = ws.join('|'); if (key === slotKey) return; slotKey = key;
+      if (!Array.isArray(ws)) return; var key = JSON.stringify(ws); if (key === slotKey) return; slotKey = key;
       slots = [String(ws[0] || ''), String(ws[1] || ''), String(ws[2] || 'faca')]; slotCur = +ws[3];
       wsl.textContent = '';
       var gb = document.createElement('button'); gb.className = 'pb wsb wgr'; gb.dataset.sl = 3; gb.innerHTML = wsvg(ws[4] === 'smoke' ? 'smoke' : 'gren') + '<i>' + (ws[4] === 'smoke' ? 'fumaça' : 'explosiva') + ' ×' + (ws[5] | 0) + '</i>';
-      for (var i = 0; i < 3; i++) { var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) : '<span>vazio</span>'; wsl.appendChild(b); }
+      var nm = Array.isArray(ws[6]) ? ws[6] : [], am = Array.isArray(ws[7]) ? ws[7] : [], esc = function (t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).slice(0, 18); };
+      for (var i = 0; i < 3; i++) { var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) + (own ? '<b>' + esc(nm[i]) + '</b><em>' + esc(am[i]) + '</em>' : '') : '<span>vazio</span>'; wsl.appendChild(b); }
       wsl.appendChild(gb);
     };
     if (!document.getElementById('wslCss')) { var cs1 = document.createElement('style'); cs1.id = 'wslCss'; cs1.textContent = '.wsl{display:flex;gap:6px;pointer-events:auto}.wsl .wsb{position:relative;width:64px;height:40px;border-radius:10px;background:#1b1f14b3;border:2px solid #ffffff55}.wsl .wsb svg{width:56px;height:24px;fill:#9a9a90}.wsl .wsb.on{border-color:#ffcf4a;background:#3a2f12d0}.wsl .wsb.on svg{fill:#ffcf4a}.wsl .wsb.empty{opacity:.45}.wsl .wsb span{font-size:11px;font-family:system-ui,sans-serif}.wsl .wgr{width:76px;flex-direction:column;border-color:#ff8a6a}.wsl .wgr svg{width:30px;height:18px;fill:#ffcf4a}.wsl .wgr i{font-style:normal;font-size:10px;font-family:system-ui,sans-serif;color:#ffd9a0}.bw small:after{content:""!important}.ctl.tapfire:not(.air):not(.drive):not(.ride):not(.editing) .pb.bj{display:flex}.ctl.air .wsl,.ctl.drive .wsl{display:none}'; document.head.appendChild(cs1); }
@@ -456,6 +507,7 @@
       var cur = smoke ? s : n;
       btn.gren.textContent = (smoke ? 'Fumaça' : 'Explosão') + ' ×' + cur; btn.gren.classList.toggle('off', !n && !s);
       btn.gtype.textContent = 'Trocar p/ ' + (smoke ? 'explosão ×' + n : 'fumaça ×' + s);
+      var g2 = btn.gren2.querySelector('small'); if (g2) g2.textContent = '×' + cur; btn.gren2.classList.toggle('off', !cur);
     };
     this.tick = function () { if (trayT && Date.now() - trayT > 5000) showTray(false); };
   };
@@ -641,7 +693,9 @@
         '#ars .sw{display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:-.1em;margin-right:.3em;border:2px solid #0006}' +
         '#ars .chg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#ars .ch{display:grid;grid-template-columns:1fr 6.5em;gap:2px 10px;align-items:center;padding:max(3px,.55vh) 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:clamp(12px,1.95vh,21px)}#ars .ch.ok{color:#8be37f}#ars .ch small{display:block;opacity:.75;font-size:.8em}' +
         '#ars .ft{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#ars .hint{opacity:.7;font-size:clamp(11px,1.75vh,18px)}' +
-        '@media (max-width:760px){#ars .g3,#ars .chg{grid-template-columns:1fr}}';
+        '@media (max-width:760px){#ars .g3,#ars .chg{grid-template-columns:1fr}}' +
+        // celular deitado (tela baixa): cada coluna rola sozinha, nada fica cortado embaixo
+        '@media (max-height:560px){#ars .g3{grid-template-rows:minmax(0,1fr)}#ars .g3>*{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#ars .card{padding-bottom:14px}}';
       document.head.appendChild(css);
     }
     var root = document.getElementById('ars');

@@ -13,6 +13,13 @@
   $('pname').value = name;
   $('pcodebox').hidden = false; $('pcode').value = code || '';
   P.store.set('pdb-padmode', '1'); // ícone na Tela de Início volta sempre para o controle
+  if (!/^#controle/i.test(location.hash) && !P.hashCode()) { // celular abriu o endereço puro (sem vir do QR da TV): perguntar como quer jogar
+    var pm = $('pmenu'), box = pm.parentNode; pm.textContent = 'Jogar neste celular'; pm.className = 'big';
+    $('pjmsg').textContent = 'Jogar neste celular, ou usar o celular como controle da TV?';
+    box.style.margin = '6px 0 10px'; $('pjmsg').parentNode.insertBefore(box, $('pjmsg').nextSibling);
+    var sub = document.createElement('p'); sub.className = 'hint'; sub.style.margin = '4px 0'; sub.textContent = 'Para ser controle da TV: nome, código da TV e Entrar.'; box.parentNode.insertBefore(sub, box.nextSibling);
+    $('pgo').className = 'big alt';
+  }
   $('pmenu').addEventListener('click', function () { P.store.set('pdb-padmode', '0'); try { history.replaceState(null, '', location.pathname + location.search + '#menu'); } catch (e) { location.hash = '#menu'; } location.reload(); });
   // ler o QR da TV com a câmera (foto), funciona também sem https e no app da Tela de Início
   function loadJsQR(cb) { if (window.jsQR) return cb(); var sc = document.createElement('script'); sc.src = 'jsqr.js'; sc.onload = cb; sc.onerror = function () { $('pjmsg').textContent = 'Não consegui abrir o leitor de QR. Digite o código da TV.'; }; document.head.appendChild(sc); }
