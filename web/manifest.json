@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-32",
+  "version": "2026.12.31-33",
   "server": 6,
   "files": {
     "app.webmanifest": "9ad53ada5c3aed26e26b67ce8f2dc004e94182c1c541265ef968bb49cae495a5",
@@ -24,10 +24,10 @@
     "cartucho.mp3": "3f3c55511ed45a1fd3d702406a758f3d5691bea79145e27b91dcd9bd27e139bc",
     "chuva-dentro.mp3": "32f5f58fb1e85632e61dc4d661eeb8db93ddf2f42504ce06ca38f73e0cc1ce83",
     "chuva.mp3": "71d3f0d93ef07c81cfdbe5920c946161184408a70f9944e91d3852f08531f8bf",
-    "common.js": "cda50238574136c0d1852defac6784b9cc6319afa608c8b519d0d528a21b3987",
+    "common.js": "7c0bc8237cba1143de5b784812062e1dd3d6f72adf020921133c3939b2eb1f3a",
     "engatilha.mp3": "dd8ee9c84fd96aef9640882aa9f4023c8bb7c1d1f1624caa90c086a39dc71dd2",
     "ferrolho.mp3": "c4a938360bb1c26004cfdded5ca4d2c7af2fb4dc3e5463d3b0a5aeb4500873a1",
-    "game.js": "97e7fc154840d4a171cd8466c5e5b146ed496c3436dfb7cc424c74e2f167605b",
+    "game.js": "ea257d9784ed77bd4642e1e1972eb0262123ea1bdd77d9862f0d82c51e3a1ef4",
     "helice.mp3": "ce5517f49d8e9ac2e13adddb5f542116b345971b35fe38e21a803f8bd3412246",
     "icone-180.png": "87d99ccb46021001b544ab4d844bbec469b6143b550d7878f49a608994773b7c",
     "icone-192.png": "eabd77fc7660798f13027b1833829518ac8c9e617e67e5a91653e50f4b637988",
