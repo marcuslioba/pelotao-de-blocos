@@ -857,7 +857,7 @@
     WLIST.forEach(function (w) { p.res[w] = 0; }); p.res.pistola = 36;
     p.model = soldierModel(false, p.color);
     if (src !== 'net' && src !== 'other') {
-      p.cam = new THREE.PerspectiveCamera(72, 16 / 9, 0.15, 200); // perto maior = profundidade mais precisa longe (a arma tem passada própria) p.cam.rotation.order = 'YXZ'; scene.add(p.cam);
+      p.cam = new THREE.PerspectiveCamera(72, 16 / 9, 0.15, 200); p.cam.rotation.order = 'YXZ'; scene.add(p.cam); // perto maior = profundidade mais precisa longe (a arma tem passada própria)
       p.gun = new THREE.Group(); p.cam.add(p.gun); p.gunBase = new THREE.Group(); p.gunBase.scale.set(0.5, 0.5, 0.5); p.gunBase.position.set(0.075, -0.03, 0); p.gun.add(p.gunBase);
       p.gunMesh = new THREE.Mesh(fpGunGeo('pistola'), flatMat); p.gunBase.add(p.gunMesh);
       p.muzzle = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xffd36a, fog: false }));
@@ -1338,8 +1338,8 @@
       });
       tb.appendChild(tr);
     });
-    $('endhint').textContent = G.role === 'client' ? 'Esperando quem criou a sala começar outra partida.' : G.tv ? 'Aperte Jogar de novo no celular ou OK no controle remoto.' : 'Toque em Jogar de novo para voltar à sala.';
-    $('endgo').hidden = G.role === 'client'; $('endlobby').hidden = G.role === 'client'; endShown = -1;
+    $('endhint').textContent = G.role === 'client' ? 'Toque em Jogar de novo para começar outra partida.' : G.tv ? 'Aperte Jogar de novo no celular ou OK no controle remoto.' : 'Toque em Jogar de novo para voltar à sala.';
+    $('endgo').hidden = false; $('endlobby').hidden = G.role === 'client'; endShown = -1;
     focusFirst();
     showScreen('end');
   }
@@ -2688,7 +2688,7 @@
   function readRoute(rt) { if (Array.isArray(rt)) { route.x0 = rt[0] / 10; route.z0 = rt[1] / 10; route.x1 = rt[2] / 10; route.z1 = rt[3] / 10; route.t = rt[4] / 10; } }
   function clientLost() {
     if (G.st === 'play') toast('Perdi a conexão com quem criou a sala…', 2);
-    else { $('lstatus').textContent = 'Procurando a sala ' + G.code + '… Quem criou precisa estar com o jogo aberto.'; }
+    else { $('lstatus').textContent = 'Procurando a sala ' + G.code + '… ' + (P.LOCAL ? 'Ela só aparece no endereço do PC onde foi criada (' + location.host + ' é este). Confira se é o mesmo PC e se o programa está aberto.' : 'Quem criou precisa estar com o jogo aberto.'); }
   }
   var clientPubT = 0;
   function clientPublish() {
@@ -4218,8 +4218,10 @@
       if (left !== gasCount) { gasCount = left; if (left === 10 || left === 5) { toast('O gás avança em ' + left + ' s', 1.5); A.tick(false); } else if (left > 0 && left <= 3) { toast(String(left), 0.9); A.tick(left === 1); } }
     } else gasCount = -1;
   }
+  var qroomMini = null;
   function render(dt) {
     gasFx(dt);
+    var qm = G.st === 'play'; if (qm !== qroomMini) { qroomMini = qm; var qr = $('qroom'); if (qr) qr.classList.toggle('mini', qm); } // na partida o botão fica só com o código, sem cobrir o contador de abates
     renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, RW, RH); renderer.setClearColor(0x0b0f08); renderer.clear();
     bindTarget(0, 0, RW, RH, false); renderer.clear();
     hx.clearRect(0, 0, hud.width, hud.height);
@@ -4358,7 +4360,7 @@
       $('jgo').disabled = false;
       if (!r) { $('jmsg').textContent = (P.LOCAL ? 'Não consegui entrar. Confira se o programa do jogo continua aberto no PC e se este aparelho está na mesma Wi-Fi.' : 'Não deu para entrar. Neste link do Claude, só entra quem está logado na mesma conta de quem criou a sala. Para jogar com aparelhos de outras pessoas, use a versão de casa (programa no PC).'); G.role = 'menu'; return; }
       G.st = 'lobby'; showScreen('lobby');
-      $('lmode').textContent = 'Sala ' + code; $('lhint1').textContent = 'Esperando quem criou a sala tocar em Começar.'; $('lhint2').hidden = true; $('lstart').hidden = false; $('lstart').textContent = 'Pedir para começar';
+      $('lmode').textContent = 'Sala ' + code; $('lhint1').textContent = 'Você já está na sala. Qualquer um pode tocar em Começar.'; $('lhint2').hidden = true; $('lstart').hidden = false; $('lstart').textContent = 'Começar';
       $('qrbox').hidden = true;
     });
   }
@@ -4606,9 +4608,9 @@
   $('lstart').addEventListener('click', function () {
     if (G.touch) P.fullscreen();
     if (G.role === 'host') { if (playerCount() > 0) startMatch(); }
-    else { net.g = (net.g || 0) + 1; $('lhint1').textContent = 'Pedido enviado. A partida começa quando quem criou a sala aceitar.'; }
+    else { net.g = (net.g || 0) + 1; $('lhint1').textContent = 'Começando…'; } // na casa dele não precisa de aceite: o PC que criou a sala começa na hora
   });
-  $('endgo').addEventListener('click', function () { if (G.role === 'host') playAgain(); });
+  $('endgo').addEventListener('click', function () { if (G.role === 'host') playAgain(); else if (G.role === 'client') { net.g = (net.g || 0) + 1; $('endhint').textContent = 'Começando de novo…'; } });
   $('endlobby').addEventListener('click', function () { if (G.role === 'host') backToLobby(); });
   // sair da sala: volta ao menu inicial (recarrega a página sem o código da sala)
   function leaveRoom() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } try { location.reload(); } catch (e) { location.hash = ''; } }
