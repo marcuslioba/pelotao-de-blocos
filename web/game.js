@@ -596,7 +596,7 @@
   function addSmokeCloud(x, y, z) {
     var mt = new THREE.SpriteMaterial({ map: smokeTex2, transparent: true, depthWrite: false, opacity: 0, fog: true });
     var sp = [], r = P.mulberry(Math.round(x * 31 + z * 7));
-    for (var i = 0; i < (gfx.preset === 'baixo' ? 30 : 44); i++) { var s0 = new THREE.Sprite(mt); var a = r() * 6.28, d = Math.sqrt(r()) * SMOKE_R * 0.85; s0.userData = { ox: Math.cos(a) * d, oz: Math.sin(a) * d, oy: r() < 0.7 ? r() * 2.2 : r() * 3.6, sz: 4.4 + r() * 2.8, ph: r() * 6 }; scene.add(s0); sp.push(s0); }
+    for (var i = 0; i < (gfx.preset === 'baixo' ? 30 : 44); i++) { var s0 = new THREE.Sprite(mt); var a = r() * 6.28, d = (i % 3 ? 0.6 + 0.45 * Math.sqrt(r()) : Math.sqrt(r()) * 0.6) * SMOKE_R; /* 2 de cada 3 bolas na borda: a borda fica tão densa quanto o meio */ s0.userData = { ox: Math.cos(a) * d, oz: Math.sin(a) * d, oy: r() < 0.7 ? r() * 2.2 : r() * 3.6, sz: 4.4 + r() * 2.8, ph: r() * 6 }; scene.add(s0); sp.push(s0); }
     // miolo denso: uma massa cinza sem buracos no meio da nuvem (as bolinhas sozinhas deixavam ver através)
     if (!smokeCoreGeo) { smokeCoreGeo = new THREE.IcosahedronGeometry(1, 1); }
     var core = new THREE.Mesh(smokeCoreGeo, new THREE.MeshLambertMaterial({ color: 0xc9cac4, transparent: true, opacity: 0, depthWrite: false, fog: true, flatShading: true })); core.renderOrder = -1; scene.add(core);
@@ -608,7 +608,7 @@
   function updateSmokeClouds(dt) {
     for (var i = smokeClouds.length - 1; i >= 0; i--) {
       var c = smokeClouds[i]; c.t += dt; var k = smokeK(c);
-      c.mt.opacity = 0.97 * k; c.core.position.set(c.x, c.y + 1.5 * k, c.z); c.core.scale.set(SMOKE_R * 0.78 * (0.4 + 0.6 * k), 2.2 * k + 0.2, SMOKE_R * 0.78 * (0.4 + 0.6 * k)); c.core.rotation.y += dt * 0.05; c.core.material.opacity = 0.96 * k; c.core.material.depthWrite = k > 0.9;
+      c.mt.opacity = 0.97 * k; c.core.position.set(c.x, c.y + 1.5 * k, c.z); c.core.scale.set(SMOKE_R * 0.95 * (0.4 + 0.6 * k), 2.6 * k + 0.2, SMOKE_R * 0.95 * (0.4 + 0.6 * k)); c.core.rotation.y += dt * 0.05; c.core.material.opacity = 0.96 * k; c.core.material.depthWrite = k > 0.9;
       c.sp.forEach(function (q) { var u = q.userData; u.ph += dt * 0.3; q.position.set(c.x + u.ox * (0.5 + k * 0.5) + Math.sin(u.ph) * 0.3, c.y + 0.6 + u.oy * k, c.z + u.oz * (0.5 + k * 0.5) + Math.cos(u.ph) * 0.3); q.scale.setScalar(u.sz * (0.4 + k * 0.6)); });
       if (c.t >= SMOKE_LIFE) { c.sp.forEach(function (q) { scene.remove(q); }); scene.remove(c.core); smokeClouds.splice(i, 1); }
     }
@@ -616,11 +616,12 @@
   // a linha entre dois pontos passa por dentro de alguma nuvem de fumaça?
   function smokeBlocks(ax, ay, az, bx, by, bz) {
     for (var i = 0; i < smokeClouds.length; i++) {
-      var c = smokeClouds[i], k = smokeK(c); if (k < 0.45) continue;
-      var R = SMOKE_R * (0.6 + 0.4 * k), cx = c.x, cy = c.y + 1.6, cz = c.z;
+      var c = smokeClouds[i], k = smokeK(c); if (k < 0.25) continue;
+      var R = SMOKE_R * (0.75 + 0.45 * k), cx = c.x, cy = c.y + 1.6, cz = c.z; // bloqueia até um pouco além da borda que se vê
+      if (Math.hypot(bx - cx, bz - cz) < R && by < c.y + 4.5) return true; if (Math.hypot(ax - cx, az - cz) < R && ay < c.y + 4.5) return true; // quem está dentro da nuvem não vê nem é visto
       var dx = bx - ax, dy = by - ay, dz = bz - az, l2 = dx * dx + dy * dy + dz * dz || 1;
       var t = clamp(((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / l2, 0, 1);
-      var px = ax + dx * t - cx, py = (ay + dy * t - cy) * 0.7, pz = az + dz * t - cz;
+      var px = ax + dx * t - cx, py = (ay + dy * t - cy) * 0.5, pz = az + dz * t - cz;
       if (px * px + py * py + pz * pz < R * R) return true;
     }
     return false;
@@ -1458,9 +1459,11 @@
     arenaSetup();
     if (side !== 'A' && side !== 'R') side = p.side === 'R' ? 'R' : 'A';
     var b = dmFFA() ? openNear(AR.cx + (rnd() - 0.5) * 70, AR.cz + (rnd() - 0.5) * 60) : AR.base[side || p.side || 'A'];
+    var again = G.st === 'play' && G.t > 4 && G.kind === 'dm'; if (again) { var sb = safeSpawn(p); if (sb) b = sb; } // Mata-mata: renasce em lugares variados, longe dos inimigos
     var a = (p.slot || 0) * 1.6 + rnd() * 0.6;
     p.x = b.x + Math.cos(a) * 1.4; p.z = b.z + Math.sin(a) * 1.4; p.y = W.floorAt(p.x, p.z, b.y + 1.5); if (!clearAt(p.x, p.y, p.z, 1.75)) { p.x = b.x; p.z = b.z; p.y = b.y; }
     p.vy = 0; p.ground = true; p.state = 'alive'; p.hp = 100; p.veh = null; p.seat = -1; p.prone = false; p.downT = 0; p.revive = 0; p.respawnT = 0; p._dead = 0; p.vault = null; p.cover = null;
+    p.prot = again ? 2.5 : 0; // 2,5 s de proteção ao renascer (acaba se atirar)
     var sw = (p.prog && p.prog.lo && p.prog.lo.start) || 'fuzil', sw2 = sw === 'pistola' ? 'rajada' : 'pistola';
     p.w = [sw, sw2]; p.cur = 0; p.rar = [0, 0]; p.att = [buildAtt(p, sw), buildAtt(p, sw2)]; WLIST.forEach(function (w) { p.res[w] = 0; }); p.mag = [magSize(p, sw), 0]; p.cur = 1; p.mag[1] = magSize(p, sw2); p.cur = 0; p.res[sw] = WEAPONS[sw].mag * 4; p.res[sw2] = WEAPONS[sw2].mag * 4;
     p.segs = []; addVest(p, 1); p.gren = Math.max(p.gren || 0, 1); p.smk = Math.max(p.smk || 0, 1); p.blade = false; p.reload = 0;
@@ -1529,6 +1532,16 @@
     if (k.warn > 0) hint = 'Essa arma ainda está trancada: faça ' + pickKills(p, ARS.WL[k.i]) + ' abates com ela';
     txt(hint, vx + vw / 2, y0 + ch + 18 * u, 10 * u, k.warn > 0 ? '#ffcf6a' : '#d8d0b4', 'center');
     txt('Começa em ' + Math.max(0, Math.ceil(k.t)) + ' s', vx + vw / 2, y0 + ch + 34 * u, 9 * u, '#9a937e', 'center');
+  }
+  function safeSpawn(p) {
+    var best = null, bs = -1e9;
+    for (var i = 0; i < 16; i++) {
+      var a = rnd() * 6.28, rr = 12 + rnd() * 38, c = openNear(AR.cx + Math.cos(a) * rr, AR.cz + Math.sin(a) * rr); if (!c) continue;
+      var md = 1e9, seen = 0; bots.forEach(function (o) { if (o.dead || (versus() && o.side === p.side)) return; var d = Math.hypot(o.x - c.x, o.z - c.z); if (d < md) md = d; if (d < 45 && W.los(o.x, o.y + 1.6, o.z, c.x, c.y + 1.6, c.z)) seen++; });
+      var sc = Math.min(md, 60) - seen * 18 - (Math.hypot(c.x - p.x, c.z - p.z) < 15 ? 25 : 0); // longe de onde morreu
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best;
   }
   function arenaBot(b, side) {
     arenaSetup();
@@ -1827,7 +1840,7 @@
     p.cd -= dt; p.hurt -= dt; p.hitMark -= dt; p.flash -= dt;
     p.recoil = Math.max(0, p.recoil - dt * 8);
     if (p.pick) { if (G.st !== 'play' || !isArena() || p.state !== 'alive') p.pick = null; else { pickStep(p, dt); I.mx = I.my = 0; I.fire = I.tap = I.jump = I.swap = I.grab = I.gren = I.melee = false; I.wheel = 0; I.sprint = false; } }
-    breathStep(p, dt);
+    breathStep(p, dt); if (p.prot > 0) p.prot -= dt;
     var s = p.state;
     if (s === 'out') {
       if (isArena() && p.respawnT > 0) { p.respawnT -= dt; if (p.respawnT <= 0 && G.st === 'play') { arenaSpawn(p, p.side || 'A'); return; } }
@@ -2284,6 +2297,7 @@
     return !!p.afHit && p.cd <= 0 && p.reload <= 0;
   }
   function fire(p) {
+    p.prot = 0;
     var wk = weapon(p), Wd = WEAPONS[wk];
     if (p.sprint) { p.sprint = false; p.sprintBlk = 0.6; } // atirar correndo: para de correr e atira
     if (p.reload > 0 || p.cd > 0) return;
@@ -2450,12 +2464,22 @@
       burst(b.x, b.y + 1, b.z, 'hit', 8);
     }
   }
+  // quantos bots atacam o mesmo jogador ao mesmo tempo: 2 nos níveis Fácil e Normal, 3 no Difícil e no Muito difícil; os outros flanqueiam ou seguram posição
+  function engCap() { return (isArena() ? [2, 2, 3, 3] : [2, 3, 3, 4])[G.diff] + (!isArena() && zone.phase >= 3 ? 1 : 0); }
+  function engagedOn(p, except) { var n = 0; for (var i = 0; i < bots.length; i++) { var o = bots[i]; if (o !== except && !o.dead && o.state === 'fight' && o.target === p) n++; } return n; }
+  function flankHold(b, p) { // vai para um ponto ao lado do jogador, a 18-28 m, e espera abrigado
+    var side = (b.fside || (b.i % 2 ? 1 : -1)), ang = Math.atan2(b.x - p.x, b.z - p.z) + side * (0.9 + rnd() * 0.6), rr = 18 + rnd() * 10;
+    var fx = clamp(p.x + Math.sin(ang) * rr, 6, W.SIZE - 6), fz = clamp(p.z + Math.cos(ang) * rr, 6, W.SIZE - 6);
+    b.state = 'hunt'; b.lastSeen = { x: fx, z: fz }; b.flankHold = G.t; b.target = null; b.fside = side;
+  }
+  function protectedNow(p) { return p.prot > 0 && p.state === 'alive'; }
   function guarding(p) { return p.shield > 0 && !!p.blade && !!p.ads && !(p.swing > 0) && p.state === 'alive'; }
   function damagePlayer(p, dmg, from) { // chamado no anfitrião
     if (p.veh && !p.veh.dead) { damageVehicle(p.veh, dmg * 0.7); dmg *= 0.3; }
+    if (protectedNow(p) && from) return; // acabou de renascer
     if (guarding(p) && from && p.src !== 'net') { // o escudo só segura com espada e escudo na mão, defendendo (botão direito), e de frente
       var face = Math.abs(angDiff(p.yaw, Math.atan2(-(from.x - p.x), -(from.z - p.z))));
-      if (face < 1.0) { p.shield -= dmg; burst(p.x - Math.sin(p.yaw) * 0.6, p.y + 1.2, p.z - Math.cos(p.yaw) * 0.6, 'spark', 4); A.bounce(0); if (p.shield <= 0) { p.shield = 0; toast(p.name + ': o escudo quebrou!', 1.5); A.armor(); } return; }
+      if (face < 1.45) { /* de frente (até uns 80° para cada lado): o escudo segura tudo, parado ou andando */ p.shield -= dmg; burst(p.x - Math.sin(p.yaw) * 0.6, p.y + 1.2, p.z - Math.cos(p.yaw) * 0.6, 'spark', 4); A.bounce(0); if (p.shield <= 0) { p.shield = 0; toast(p.name + ': o escudo quebrou!', 1.5); A.armor(); } return; }
     }
     if (p.src === 'net') { dmgOut[p.id] = (dmgOut[p.id] || 0) + dmg; return; }
     hurtMe(p, dmg, from);
@@ -2478,9 +2502,11 @@
     }
     if (b.inPlane) { if (G.st === 'play' && (route.t >= (b.jumpF || 0) * route.dur || route.t >= route.dur - 0.4) && G.role !== 'client') botJump(b); else { b.m.root.visible = false; b.m.blob.visible = false; b.m.chute.visible = false; return; } }
     if (b.chute) {
-      if (b.lx !== undefined) { var gx2 = b.lx - b.x, gz2 = b.lz - b.z, gd2 = Math.hypot(gx2, gz2); if (gd2 > 0.5) { var gs = Math.min(gd2, 9 * dt); b.x += gx2 / gd2 * gs; b.z += gz2 / gd2 * gs; b.yaw = Math.atan2(-gx2, -gz2); } }
+      if (b.lx !== undefined) { var gx2 = b.lx - b.x, gz2 = b.lz - b.z, gd2 = Math.hypot(gx2, gz2); if (gd2 > 0.5) { var gs = Math.min(gd2, 12 * dt); b.x += gx2 / gd2 * gs; b.z += gz2 / gd2 * gs; b.yaw = Math.atan2(-gx2, -gz2); } }
       b.y -= (b.y - W.floorAt(b.x, b.z, b.y) > 30 ? 9 : 5) * dt; var gnd = W.floorAt(b.x, b.z, b.y);
-      if (b.y <= gnd) { b.y = gnd; b.chute = false; b.lx = undefined; b.hx = b.wx = b.x; b.hz = b.wz = b.z; }
+      if (b.y <= gnd) { b.y = gnd; b.chute = false; b.lx = undefined;
+        for (var cq = 0; cq < bots.length; cq++) { var o5 = bots[cq]; if (o5 === b || o5.dead || o5.inPlane || o5.chute) continue; var ddx = b.x - o5.x, ddz = b.z - o5.z, dd5 = Math.hypot(ddx, ddz); if (dd5 < 6) { var pu = (6 - dd5) + 1, ux = dd5 > 0.01 ? ddx / dd5 : Math.cos(b.i), uz = dd5 > 0.01 ? ddz / dd5 : Math.sin(b.i); W.move(b, ux * pu, uz * pu, 0.001, 1.75); b.y = W.floorAt(b.x, b.z, b.y + 1); } } // pousou colado em alguém: dá uns passos para o lado
+        b.hx = b.wx = b.x; b.hz = b.wz = b.z; }
       b.m.root.visible = true;
       b.m.root.position.set(b.x, b.y, b.z); b.m.root.rotation.y = b.yaw; b.m.chute.visible = b.chute; b.m.blob.visible = false;
       return;
@@ -2502,7 +2528,7 @@
         if (d > [10, 14, 18, 22][G.diff] && face > [1.6, 1.9, 2.2, 2.5][G.diff] && b.target !== p && !hT) return;
         if (p.sprint && !p.crouch && d < [10, 14, 17, 20][G.diff] && b.state !== 'fight') { b.state = 'hunt'; b.lastSeen = { x: p.x, z: p.z }; } // ouve passos correndo perto
         // no máximo alguns bots atacam o mesmo jogador ao mesmo tempo (os outros esperam a vez)
-        if (b.target !== p) { var cap = [3, 4, 5, 6][G.diff] + (zone.phase >= 3 ? 1 : 0), eng = 0; for (var bi = 0; bi < bots.length; bi++) { var o = bots[bi]; if (!o.dead && o.state === 'fight' && o.target === p) eng++; } if (eng >= cap && d > 6) return; }
+        if (b.target !== p && engagedOn(p, b) >= engCap() && d > 6) { if (b.state !== 'hunt' || !b.flankHold) flankHold(b, p); return; } // já tem gente atirando nele: este vai flanquear ou segurar posição
         if (W.los(b.x, b.y + 1.6, b.z, p.x, p.y + 1.4, p.z) && !smokeBlocks(b.x, b.y + 1.6, b.z, p.x, p.y + 1.4, p.z)) { best = p; bd = d; }
       });
       if (best) {
@@ -2517,6 +2543,7 @@
       else if (b.state !== 'fight' && (isArena() || b.sq !== undefined)) { // o squad avisa: quem está em combate chama os colegas (até 70 m; nos modos de arena, o time até 45 m)
         for (var sk = 0; sk < bots.length; sk++) { var mt = bots[sk]; if (mt === b || mt.dead || (!isArena() && mt.sq !== b.sq) || mt.state !== 'fight' || !mt.target || mt.target.state !== 'alive') continue; if (Math.hypot(mt.x - b.x, mt.z - b.z) > (isArena() ? 45 : 70)) continue;
           var eng3 = 0; for (var bk = 0; bk < bots.length; bk++) { var o3 = bots[bk]; if (o3 !== b && !o3.dead && (isArena() || o3.sq === b.sq) && o3.state === 'fight' && o3.target === mt.target) eng3++; }
+          if (engagedOn(mt.target, b) >= engCap()) { flankHold(b, mt.target); b.called = G.t; break; } // o time chamou, mas já tem gente atirando: vai pelo lado, sem atirar ainda
           b.target = mt.target; b.state = 'fight'; b.seenT = 1.2; b.lastSeen = { x: mt.target.x, z: mt.target.z }; b.react = 0.5 + rnd() * 0.5; b.coverT = 0;
           b.role = eng3 === 0 ? 'cobre' : eng3 === 1 ? 'flanco' : 'avanca'; b.fside = mt.fside ? -mt.fside : (rnd() < 0.5 ? 1 : -1); b.called = G.t; break; }
       }
@@ -2594,7 +2621,7 @@
       }
     } else {
       var tx, tz; b.prone = false;
-      if (b.state === 'hunt' && b.lastSeen) { tx = b.lastSeen.x; tz = b.lastSeen.z; if (Math.hypot(tx - b.x, tz - b.z) < 1.5 || b.stuck > 2) { b.state = 'wander'; b.lastSeen = null; b.stuck = 0; } } // preso contra parede: desiste da caça
+      if (b.state === 'hunt' && b.lastSeen) { tx = b.lastSeen.x; tz = b.lastSeen.z; if (Math.hypot(tx - b.x, tz - b.z) < 1.5 || b.stuck > 2) { b.state = 'wander'; b.lastSeen = null; b.stuck = 0; if (b.flankHold && G.t - b.flankHold < 12) { b.holdT = 2 + rnd() * 2.5; b.crouch = true; } b.flankHold = 0; } } // preso contra parede: desiste da caça
       else {
         var early = playing && zone.phase === 0 && !zone.shrinking && !isArena(); // começo: cada bot saqueia perto de onde caiu
         if (isArena() && playing && b.holdT > 0) { b.holdT -= dt; b.wx = b.x; b.wz = b.z; }
@@ -4237,6 +4264,7 @@
     var g = hx, u = Math.min(vh / 360, vw / 520) * (touch ? 1.15 : 1);
     drawNames(p, vx, vy, vw, vh, u);
     if (p.pick) { drawPick(p, vx, vy, vw, vh, u); return; }
+    if (p.prot > 0 && p.state === 'alive') txt('PROTEGIDO ' + Math.ceil(p.prot) + ' s', vx + vw / 2, vy + vh * 0.62, 11 * u, '#9fe08a', 'center'); // acabou de renascer
     g.save(); g.beginPath(); g.rect(vx, vy, vw, vh); g.clip();
     if (p.hurt > 0 && p.state !== 'out') {
       var a = clamp(p.hurt, 0, 0.4) * 1.2, cx0 = vx + vw / 2, cy0 = vy + vh / 2;
@@ -5387,7 +5415,7 @@
 
   // para testes automáticos
   applyGfx();
-  window.__PDB = { openAvatar: function () { openAvatar(); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
+  window.__PDB = { openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
     damageBot: damageBot, AR: AR, arenaText: function () { return arenaText(); },
     setQuality: function (q, sh) { autoQ = false; quality = q; setShadows(sh); resize(); }, setPreset: setPreset, setWeather: setWeather, sky: sky, hemi: hemi, sun: sun, fogc: function () { return scene.fog.color; }, gfx: function () { return gfx; }, tod: tod, setTod: function (t) { TOD_START[0] = TOD_START[1] = TOD_START[2] = TOD_START[3] = TOD_START[4] = t; } };
   Object.defineProperty(window.__PDB, 'bots', { get: function () { return bots; } });
