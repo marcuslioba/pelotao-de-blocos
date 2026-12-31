@@ -2345,7 +2345,7 @@
   // Rede (sala ao vivo do claude.ai)
   // ======================================================================
   var room = null, netState = 'connecting';
-  var net = { hs: [], hseq: 0, tk: [], op: [], dp: [], dseq: 0, od: 0, known: {}, host: null, lastHost: 0, clientsSeen: {}, gt: [], gseq: 0 };
+  var net = { kicked: {}, hs: [], hseq: 0, tk: [], op: [], dp: [], dseq: 0, od: 0, known: {}, host: null, lastHost: 0, clientsSeen: {}, gt: [], gseq: 0 };
   function setNet(s) {
     netState = s;
     var el = $('net'); if (!el) return;
@@ -2365,6 +2365,9 @@
       if (!pr || pe.sameTab || typeof pr.id !== 'string' || !/^[a-z0-9]{8}$/.test(pr.id)) continue;
       var isPad = pr.pad === G.code, isCl = pr.cl === G.code;
       if (!isPad && !isCl) continue;
+      if (pr.bye || net.kicked[pr.id]) { // saiu do controle (ou foi tirado no PC): sai da tela na hora
+        players.forEach(function (q, si) { if (q && q.id === pr.id) { toast(q.name + ' saiu', 2); dropPlayer(si); } }); if (pr.bye) delete net.kicked[pr.id]; continue;
+      }
       seenIds[pr.id] = 1;
       var k = net.known[pr.id];
       if (!k) k = net.known[pr.id] = { g: +pr.g || 0, s: +pr.s || 0, j: +pr.j || 0, r: +pr.r || 0, i: +pr.i || 0, w: +pr.w || 0, yaw: +pr.yaw || 0, pit: +pr.pit || 0, hseq: 0, dseq: 0, tk: {}, op: {}, od: 0 };
@@ -2388,7 +2391,10 @@
     }
     players.forEach(function (p, slot) {
       if (!p || (p.src !== 'pad' && p.src !== 'net')) return;
-      if (!seenIds[p.id]) { if (G.st === 'lobby') dropPlayer(slot); else { p.afk = true; p.in.mx = p.in.my = 0; p.in.fire = false; } }
+      if (!seenIds[p.id]) {
+        if (G.st === 'lobby') dropPlayer(slot);
+        else { if (!p.afk) p.goneT = now; p.afk = true; p.in.mx = p.in.my = 0; p.in.fire = false; if (now - (p.goneT || now) > 20000) { toast(p.name + ' saiu', 2); dropPlayer(slot); } } // sem conexão por 20 s: sai da tela
+      }
     });
   }
   function readPad(p, pr, k) {
@@ -4502,7 +4508,16 @@
     sleaveArm = Date.now(); $('sleave').textContent = 'Toque de novo para sair';
     setTimeout(function () { $('sleave').textContent = 'Sair da partida'; }, 4000);
   });
-  $('qset').addEventListener('click', function () { $('set').hidden = false; });
+  // ajustes no PC/TV: tirar da partida um controle ou jogador de outro aparelho
+  var kickBox = document.createElement('div'); kickBox.className = 'setline'; kickBox.hidden = true;
+  (function () { var sr0 = $('sclose') && $('sclose').parentNode; if (sr0) sr0.parentNode.insertBefore(kickBox, sr0); })();
+  function fillKick() {
+    kickBox.textContent = ''; var list = G.role === 'host' ? players.filter(function (q) { return q && (q.src === 'pad' || q.src === 'net'); }) : [];
+    kickBox.hidden = !list.length; if (!list.length) return;
+    var sp = document.createElement('span'); sp.textContent = 'Tirar da partida:'; kickBox.appendChild(sp);
+    list.forEach(function (q) { var b = document.createElement('button'); b.className = 'qbtn'; b.textContent = q.name + (q.src === 'pad' ? ' (controle)' : ''); b.addEventListener('click', function () { net.kicked[q.id] = 1; var si = players.indexOf(q); if (si >= 0) { toast(q.name + ' saiu', 2); dropPlayer(si); } fillKick(); }); kickBox.appendChild(b); });
+  }
+  $('qset').addEventListener('click', function () { fillKick(); $('set').hidden = false; });
   // tela Como jogar (menu e pausa)
   function openHelp() { $('help').hidden = false; $('hintson').checked = P.store.get('pdb-hints') !== '0'; setTimeout(function () { try { $('hclose').focus(); } catch (e) { } }, 30); }
   $('mhelp').addEventListener('click', openHelp); $('shelp').addEventListener('click', function () { openHelp(); });

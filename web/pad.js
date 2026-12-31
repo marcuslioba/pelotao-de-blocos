@@ -20,7 +20,7 @@
     var sub = document.createElement('p'); sub.className = 'hint'; sub.style.margin = '4px 0'; sub.textContent = 'Para ser controle da TV: nome, código da TV e Entrar.'; box.parentNode.insertBefore(sub, box.nextSibling);
     $('pgo').className = 'big alt';
   }
-  $('pmenu').addEventListener('click', function () { P.store.set('pdb-padmode', '0'); try { history.replaceState(null, '', location.pathname + location.search + '#menu'); } catch (e) { location.hash = '#menu'; } location.reload(); });
+  $('pmenu').addEventListener('click', function () { P.store.set('pdb-padmode', '0'); P.store.set('pdb-padcode', ''); try { history.replaceState(null, '', location.pathname + location.search + '#menu'); } catch (e) { location.hash = '#menu'; } location.reload(); });
   // partidas abertas na mesma Wi-Fi: um toque para entrar
   if (P.LOCAL && P.watchSalas) {
     var pb0 = document.createElement('div'); pb0.hidden = true; pb0.style.cssText = 'margin:6px auto 10px;padding:8px 10px;border-radius:10px;background:rgba(47,107,58,.35);border:2px solid #8be37f;max-width:560px';
@@ -170,7 +170,13 @@
     mic.out = { s: ++mic.seq, d: btoa(bin) }; mic.outT = Date.now(); mic.last = Date.now(); dirty = true;
   }
   Array.prototype.forEach.call(document.querySelectorAll('#pset .vmic'), function (c) { c.addEventListener('change', function () { if (c.checked) micStart(); else { micStop(); micMsg(''); } }); });
-  if ($('pleave')) $('pleave').addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search + '#controle'); } catch (e) { } location.reload(); });
+  function toMenu() { // sair do controle: para de reconectar e volta ao menu do jogo (dá para jogar neste celular)
+    var go = function () { try { if (room) room.leave(); } catch (e) { } room = null; joined = false;
+      try { history.replaceState(null, '', location.pathname + location.search + '#menu'); } catch (e) { location.hash = '#menu'; } location.reload(); };
+    P.store.set('pdb-padmode', '0'); P.store.set('pdb-padcode', '');
+    try { if (room) { room.presence({ bye: 1 }); return setTimeout(go, 1200); } } catch (e) { } go(); // avisa a TV que saiu (a tela dividida fecha na hora)
+  }
+  if ($('pleave')) { $('pleave').textContent = 'Sair do controle'; $('pleave').addEventListener('click', toMenu); }
   if ($('pchange')) $('pchange').addEventListener('click', function () { try { if (room) room.leave(); } catch (e) { } room = null; joined = false; $('plobby').hidden = true; $('pjoin').hidden = false; $('pgo').disabled = false; $('pjmsg').textContent = 'Digite o código que aparece na TV agora, ou leia o QR Code.'; $('pcode').focus(); });
   $('psens').value = ctl.sens; $('pinv').checked = ctl.inv;
   $('psens').addEventListener('input', function () { ctl.setSens($('psens').value); });
@@ -302,5 +308,5 @@
   function loop(now) { readTv(now); send(now); requestAnimationFrame(loop); }
   requestAnimationFrame(loop);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) keepAwake(); else ctl.release(); });
-  if (code && name) setTimeout(function () { if (!joined && !$('pgo').disabled) $('pgo').click(); }, 400);
+  if (P.hashCode() && name) setTimeout(function () { if (!joined && !$('pgo').disabled) $('pgo').click(); }, 400); // entra sozinho só quando veio do QR da TV
 })();
