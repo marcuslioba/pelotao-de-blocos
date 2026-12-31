@@ -9,7 +9,12 @@
   function hexRgb(c) { var n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
   P.mulberry = mulberry;
 
-  var SIZE = 256, STEP = 2, N = SIZE / STEP + 1, WATER = 1.0, CX = 128, CZ = 128, VX = 64, VZ = 64;
+  var SIZE = 256, STEP = 2, N = SIZE / STEP + 1, WATER = 1.0, CX = 128, CZ = 128, VX = 64, VZ = 64, NMAX = 257;
+  // mapa grande (v32): 4 blocos de 256 m; TILE diz onde o bloco que está sendo gerado fica no mapa todo
+  var TILE = null, KEEPB = false, TM = new THREE.Matrix4(), TM2 = new THREE.Matrix4();
+  function setSize(s) { SIZE = s; N = s / STEP + 1; CX = CZ = s / 2; if (World) { World.SIZE = SIZE; World.CX = CX; World.CZ = CZ; } }
+  function tileP(x, z) { var t = TILE; if (!t) return [x, z]; var r = t.rot, S = 256, X = r === 0 ? x : r === 90 ? z : r === 180 ? S - x : S - z, Z = r === 0 ? z : r === 90 ? S - x : r === 180 ? S - z : x; return [t.ox + X, t.oz + Z]; }
+  function tileM(m) { if (!TILE) return m; return TM2.copy(TILE.M).multiply(m); }
 
   var PAL = {
     grass: ['#7aab3e', '#82b344', '#74a439', '#89ba4b', '#6f9f35'],
@@ -62,7 +67,8 @@
   var CH = 64;
   function ChunkBuilder() { this.parts = {}; }
   ChunkBuilder.prototype.addGeo = function (geo, m, color, jitter, rng) {
-    var e = m.elements, k = Math.floor(clamp(e[12], 0, SIZE - 1) / CH) + '_' + Math.floor(clamp(e[14], 0, SIZE - 1) / CH);
+    m = tileM(m); var GS = TILE ? TILE.gs : SIZE;
+    var e = m.elements, k = Math.floor(clamp(e[12], 0, GS - 1) / CH) + '_' + Math.floor(clamp(e[14], 0, GS - 1) / CH);
     if (!this.parts[k]) { this.parts[k] = new Builder(); this.parts[k].ao = true; }
     this.parts[k].addGeo(geo, m, color, jitter, rng);
   };
@@ -78,9 +84,9 @@
   var BOX = new THREE.BoxGeometry(1, 1, 1);
 
   // ---------------- mundo ----------------
-  var World = P.World = {
+  var World = null; World = P.World = {
     SIZE: SIZE, WATER: WATER, CX: CX, CZ: CZ, PAL: PAL,
-    H: new Float32Array(N * N), road: new Uint8Array(N * N), boxes: [], cyls: [], houses: [], smokes: [], lootSpots: [], spawns: [], stairs: [], cables: []
+    H: new Float32Array(NMAX * NMAX), road: new Uint8Array(NMAX * NMAX), boxes: [], cyls: [], houses: [], smokes: [], lootSpots: [], spawns: [], stairs: [], cables: []
   };
   var H = World.H;
 
@@ -126,19 +132,25 @@
     { n: 'Serra Norte', x: 128, z: 36, r: 26, flat: 0 }
   ];
   World.regions = REGIONS;
-  World.regionAt = function (x, z) { var best = null, bd = 1e9; REGIONS.forEach(function (r) { var d = Math.hypot(x - r.x, z - r.z) - r.r; if (d < bd) { bd = d; best = r; } }); return bd < 18 ? best.n : World.cityKind ? 'Centro de Aquiraz' : 'Campo aberto'; };
+  World.regionAt = function (x, z) { var best = null, bd = 1e9; REGIONS.forEach(function (r) { var d = Math.hypot(x - r.x, z - r.z) - r.r; if (d < bd) { bd = d; best = r; } }); if (bd < 18) return best.n; if (World.mapId === 'grande') return x > 256 && z < 256 ? 'Aquiraz' : 'Campo aberto'; return World.cityKind ? 'Centro de Aquiraz' : 'Campo aberto'; };
   // estradas: segmentos entre as regiões
   var ROADS = [[128, 18, 128, 238], [18, 128, 238, 128], [64, 24, 64, 108], [24, 64, 108, 64], [64, 64, 128, 64], [128, 62, 200, 62], [128, 196, 200, 196], [60, 128, 60, 196], [60, 196, 128, 196], [128, 128, 210, 128]];
   World.roads = ROADS;
   function riverZ(x) { return 162 + Math.sin(x * 0.045) * 9; }
   World.riverZ = riverZ;
+  function edgeE(x, z) { if (!TILE) return Math.min(x, z, SIZE - x, SIZE - z); var g = tileP(x, z); return Math.min(g[0], g[1], TILE.gs - g[0], TILE.gs - g[1]); }
   function segDist(x, z, s0) { var ax = s0[0], az = s0[1], bx = s0[2], bz = s0[3], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1); return Math.hypot(x - ax - dx * t, z - az - dz * t); }
   World.tunnels = [];
   World.bridges = [128, 60];
   World.generate = function (seed, mapId) {
+    if (mapId === 'grande') return generateBig(seed);
+    setSize(256); TILE = null; KEEPB = false; World.tiles = null;
     var cd = window.PDB_MAPS && window.PDB_MAPS[mapId];
     World.mapId = cd ? mapId : 'vale';
     if (cd) return generateCity(seed, cd);
+    generateVale(seed);
+  };
+  function generateVale(seed) {
     REGIONS.length = 0; VALE_REGIONS.forEach(function (r) { REGIONS.push(r); }); ROADS.length = 0; VALE_ROADS.forEach(function (r) { ROADS.push(r); });
     World.bridges = [128, 60]; World.cityRoads = null; World.cityData = null; World.parkSpots = null; World.heliSpots = null; World.signs = []; World.cityKind = null;
     openings = [];
@@ -161,7 +173,7 @@
         var d = Math.hypot(x - R.x, z - R.z), t = clamp((d - R.r) / 14, 0, 1); t = t * t * (3 - 2 * t);
         h = lerp(R.flat, h, t);
       }
-      var e = Math.min(x, z, SIZE - x, SIZE - z);
+      var e = edgeE(x, z);
       if (e < 18) h += Math.pow((18 - e) / 18, 1.6) * 20 + (rng() - 0.5) * 1.6;
       // lago do porto e rio
       var dl = Math.hypot(x - lake.x, z - lake.z);
@@ -207,6 +219,83 @@
     buildStructures(rng);
     buildIndex();
   };
+
+  // ======================================================================
+  // Mapa grande do Battle Royale (v32): 512 x 512 m em 4 blocos
+  //   Vale das Ruínas (0,0) · Aquiraz (256,0) · Vale Sul girado 180° (0,256) · Serra Leste girada 90° (256,256)
+  // ======================================================================
+  var BIG_NAMES = {
+    180: { 'Vila Cardo': 'Vila Palmas', 'Cidade Velha': 'Forte Sul', 'Base Ferro': 'Base Cobre', 'Fábrica Rubra': 'Usina Cinza', 'Porto Azul': 'Porto Verde', 'Túneis do Vale': 'Minas Velhas', 'Mata Funda': 'Mata do Rio', 'Serra Norte': 'Serra Sul' },
+    90: { 'Vila Cardo': 'Vila Areia', 'Cidade Velha': 'Pátio Real', 'Base Ferro': 'Base Aço', 'Fábrica Rubra': 'Fábrica Velha', 'Porto Azul': 'Cais Leste', 'Túneis do Vale': 'Túneis da Serra', 'Mata Funda': 'Mata Alta', 'Serra Norte': 'Serra Leste' }
+  };
+  function trRecords(list, rot, recs) {
+    // copia os registros do bloco para o mapa todo (posições, caixas, giros)
+    var th = rot * Math.PI / 180, out = [];
+    function P2(x, z) { return tileP(x, z); }
+    function box(o, kx0, kx1, kz0, kz1) { var a = P2(o[kx0], o[kz0]), b = P2(o[kx1], o[kz1]); o[kx0] = Math.min(a[0], b[0]); o[kx1] = Math.max(a[0], b[0]); o[kz0] = Math.min(a[1], b[1]); o[kz1] = Math.max(a[1], b[1]); }
+    list.forEach(function (o) {
+      if (Array.isArray(o)) { var p = P2(o[0], o[1]); var c = o.slice(); c[0] = p[0]; c[1] = p[1]; if (recs === 'yaw' && typeof c[2] === 'number') c[2] += th; if (recs === 'seg') { var q = P2(o[2], o[3]); c[2] = q[0]; c[3] = q[1]; } if (recs === 'xyz') { var p3 = P2(o[0], o[2]); c[0] = p3[0]; c[1] = o[1]; c[2] = p3[1]; } out.push(c); return; }
+      if (o.x0 !== undefined && o.x1 !== undefined) box(o, 'x0', 'x1', 'z0', 'z1');
+      else if (o.x0 !== undefined && o.w !== undefined) { var A = P2(o.x0, o.z0), B2 = P2(o.x0 + o.w, o.z0 + o.d); var nx0 = Math.min(A[0], B2[0]), nz0 = Math.min(A[1], B2[1]); var nw = Math.abs(B2[0] - A[0]), nd = Math.abs(B2[1] - A[1]); o.x0 = nx0; o.z0 = nz0; o.w = nw; o.d = nd; }
+      if (o.x !== undefined && o.z !== undefined) { var p2 = P2(o.x, o.z); o.x = p2[0]; o.z = p2[1]; }
+      if (o.cx !== undefined && o.cz !== undefined) { var pc = P2(o.cx, o.cz); o.cx = pc[0]; o.cz = pc[1]; }
+      if (o.lx !== undefined && o.lz !== undefined && recs !== 'region') { var pl = P2(o.lx, o.lz); o.lx = pl[0]; o.lz = pl[1]; }
+      if (typeof o.yaw === 'number') o.yaw += th; if (typeof o.ry === 'number') o.ry += th;
+      if (o.horiz !== undefined && (rot === 90 || rot === 270)) o.horiz = !o.horiz;
+      out.push(o);
+    });
+    return out;
+  }
+  World.tiles = null;
+  World.tilePoint = function (t, x, z) { var o = TILE; TILE = { ox: t.ox, oz: t.oz, rot: t.rot }; var p = tileP(x, z); TILE = o; return p; };
+  function generateBig(seed) {
+    var GS = 512, GN2 = GS / STEP + 1;
+    var gH = new Float32Array(GN2 * GN2), gRoad = new Uint8Array(GN2 * GN2), gKind = new Uint8Array(GN2 * GN2); gKind.fill(255);
+    var acc = { boxes: [], cyls: [], houses: [], smokes: [], lootSpots: [], tunnels: [], stairs: [], cables: [], signs: [], spawns: [], parkSpots: [], heliSpots: [], regions: [], roads: [], craters: [], cityRoads: [] };
+    props = new ChunkBuilder(); trees = new ChunkBuilder(); detail = new ChunkBuilder(); flatB = new NoAoChunks(); KEEPB = true;
+    var cd = window.PDB_MAPS && window.PDB_MAPS.aquiraz;
+    var tiles = [{ g: 'vale', sd: seed, ox: 0, oz: 0, rot: 0 }, { g: cd ? 'city' : 'vale', sd: seed + 7, ox: 256, oz: 0, rot: 0 }, { g: 'vale', sd: seed + 101, ox: 0, oz: 256, rot: 180 }, { g: 'vale', sd: seed + 202, ox: 256, oz: 256, rot: 90 }];
+    tiles.forEach(function (t) {
+      setSize(256); gridB = []; gridC = [];
+      var M = new THREE.Matrix4().makeTranslation(t.ox + 128, 0, t.oz + 128).multiply(new THREE.Matrix4().makeRotationY(-t.rot * Math.PI / 180)).multiply(new THREE.Matrix4().makeTranslation(-128, 0, -128));
+      TILE = { ox: t.ox, oz: t.oz, rot: t.rot, gs: GS, M: M };
+      // confere o giro da matriz com o giro dos pontos (os dois têm que bater)
+      var tv = new THREE.Vector3(10, 0, 30).applyMatrix4(M), tp = tileP(10, 30); if (Math.abs(tv.x - tp[0]) > 0.01 || Math.abs(tv.z - tp[1]) > 0.01) { TILE.M = new THREE.Matrix4().makeTranslation(t.ox + 128, 0, t.oz + 128).multiply(new THREE.Matrix4().makeRotationY(t.rot * Math.PI / 180)).multiply(new THREE.Matrix4().makeTranslation(-128, 0, -128)); }
+      if (t.g === 'city') { World.cityKind = null; generateCity(t.sd, cd); } else { World.cityKind = null; generateVale(t.sd); }
+      // terreno do bloco para o mapa todo
+      for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) { var p = tileP(i * STEP, j * STEP), gi = Math.round(p[0] / STEP), gj = Math.round(p[1] / STEP); if (gi < 0 || gj < 0 || gi >= GN2 || gj >= GN2) continue; var k = gi + gj * GN2; gH[k] = H[i + j * N]; gRoad[k] = World.road[i + j * N]; if (World.cityKind) gKind[k] = World.cityKind[i + j * N]; }
+      ['boxes', 'cyls', 'houses', 'tunnels', 'stairs', 'cables', 'signs', 'craters'].forEach(function (key) { if (World[key]) acc[key] = acc[key].concat(trRecords(World[key], t.rot)); });
+      acc.smokes = acc.smokes.concat(trRecords(World.smokes || [], t.rot, 'xyz'));
+      acc.lootSpots = acc.lootSpots.concat(trRecords(World.lootSpots || [], t.rot));
+      acc.spawns = acc.spawns.concat(trRecords(World.spawns || [], t.rot));
+      acc.parkSpots = acc.parkSpots.concat(trRecords(World.parkSpots || [], t.rot, 'yaw'));
+      acc.heliSpots = acc.heliSpots.concat(trRecords(World.heliSpots || [], t.rot));
+      acc.roads = acc.roads.concat(trRecords(ROADS.map(function (r) { return r.slice(); }), t.rot, 'seg'));
+      var nm = BIG_NAMES[t.rot] || {};
+      acc.regions = acc.regions.concat(trRecords(REGIONS.map(function (r) { var c = {}; for (var q in r) c[q] = r[q]; c.n = nm[r.n] || r.n; return c; }), t.rot, 'region'));
+      if (t.g === 'city' && cd) acc.cityRoads = cd.roads.map(function (r) { var c = {}; for (var q in r) c[q] = r[q]; c.p = r.p.map(function (v, ii) { return ii % 2 ? v + t.oz : v + t.ox; }); return c; });
+    });
+    TILE = null; KEEPB = false; setSize(GS);
+    for (var q = 0; q < GN2 * GN2; q++) { H[q] = gH[q]; World.road[q] = gRoad[q]; }
+    // emendas entre os blocos: suaviza o chão numa faixa de 16 m
+    [[256, 'x'], [256, 'z']].forEach(function (sm) {
+      var c = sm[0] / STEP, band = 8;
+      for (var a = 0; a < GN2; a++) {
+        var h0 = sm[1] === 'x' ? H[(c - band) + a * GN2] : H[a + (c - band) * GN2], h1 = sm[1] === 'x' ? H[(c + band) + a * GN2] : H[a + (c + band) * GN2];
+        for (var b = -band + 1; b < band; b++) { var t2 = (b + band) / (2 * band), k2 = sm[1] === 'x' ? (c + b) + a * GN2 : a + (c + b) * GN2, w = 1 - Math.abs(b) / band; H[k2] = lerp(H[k2], lerp(h0, h1, t2), w * w * (3 - 2 * w) * 0.85 + 0.15); }
+      }
+    });
+    function put(key) { World[key].length = 0; acc[key].forEach(function (o) { World[key].push(o); }); }
+    ['boxes', 'cyls', 'houses', 'smokes', 'lootSpots', 'stairs', 'cables'].forEach(put);
+    World.tunnels = acc.tunnels; World.signs = acc.signs; World.craters = acc.craters; World.spawns = acc.spawns;
+    World.parkSpots = acc.parkSpots.length ? acc.parkSpots : null; World.heliSpots = acc.heliSpots.length ? acc.heliSpots : null;
+    REGIONS.length = 0; acc.regions.forEach(function (r) { REGIONS.push(r); }); ROADS.length = 0; acc.roads.forEach(function (r) { ROADS.push(r); });
+    World.cityKind = gKind; World.cityData = null; World.cityRoads = acc.cityRoads.length ? acc.cityRoads : null;
+    World.lake = { x: -999, z: -999, r: 0 }; World.bridges = [];
+    World.tiles = tiles.map(function (t) { return { g: t.g, ox: t.ox, oz: t.oz, rot: t.rot }; });
+    World.mapId = 'grande';
+    buildIndex();
+  }
   // ---------------- malha do terreno ----------------
   World.terrainGeometry = function (seed) {
     var rng = mulberry(seed + 5), bld = new Builder();
@@ -222,8 +311,9 @@
         ny = Math.abs(ny / nl);
         var my = (T[0][1] + T[1][1] + T[2][1]) / 3, mx = (T[0][0] + T[1][0] + T[2][0]) / 3, mz = (T[0][2] + T[1][2] + T[2][2]) / 3;
         var col;
-        if (World.cityKind) {
+        if (World.cityKind && World.cityKind[clamp(Math.round(mx / STEP), 0, N - 1) + clamp(Math.round(mz / STEP), 0, N - 1) * N] !== 255) {
           var ck = World.cityKind[clamp(Math.round(mx / STEP), 0, N - 1) + clamp(Math.round(mz / STEP), 0, N - 1) * N];
+          if (ck === 255) ck = -1;
           col = my < WATER + 0.5 ? PAL.sand : ck === 2 ? PAL.grass[Math.floor(rng() * 3)] : ck === 1 || ck === 3 ? '#6a665c' : ck === 4 ? '#a9a291' : my > 4 ? (rng() < 0.6 ? '#d9cba0' : '#cfc195') : (rng() < 0.5 ? '#ada276' : rng() < 0.6 ? '#a39b72' : '#949766');
           var rcC = hexRgb(col), vC = (ck === 2 ? 0.95 : 0.78) + rng() * 0.06; // chão da cidade um pouco mais escuro (o sol forte estourava) bld.tri(T[0], T[1], T[2], [rcC[0] * vC, rcC[1] * vC, rcC[2] * vC]); return;
         }
@@ -260,7 +350,7 @@
     }
   }
   function buildStructures(rng) {
-    props = new ChunkBuilder(); trees = new ChunkBuilder();
+    if (!KEEPB) { props = new ChunkBuilder(); trees = new ChunkBuilder(); }
     var G = World.ground;
     function plaster() { return PAL.plaster[Math.floor(rng() * PAL.plaster.length)]; }
     // lugares novos onde o enfeite antigo da vila não deve cair
@@ -784,7 +874,8 @@
   var flatB = null; // chão da cidade (asfalto, calçada): sem sombra assada
   function NoAoChunks() { this.parts = {}; }
   NoAoChunks.prototype.addGeo = function (geo, m, color) {
-    var e = m.elements, k = Math.floor(clamp(e[12], 0, SIZE - 1) / CH) + '_' + Math.floor(clamp(e[14], 0, SIZE - 1) / CH);
+    m = tileM(m); var GS = TILE ? TILE.gs : SIZE;
+    var e = m.elements, k = Math.floor(clamp(e[12], 0, GS - 1) / CH) + '_' + Math.floor(clamp(e[14], 0, GS - 1) / CH);
     if (!this.parts[k]) this.parts[k] = new Builder();
     this.parts[k].addGeo(geo, m, color);
   };
@@ -805,7 +896,7 @@
     var n1 = noiseFactory(rng, 9), n2 = noiseFactory(rng, 31);
     for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
       var x = i * STEP, z = j * STEP, h = 2.4 + (n1(x / SIZE, z / SIZE) - 0.5) * 0.5 + (n2(x / SIZE, z / SIZE) - 0.5) * 0.15, k = 0;
-      var e = Math.min(x, z, SIZE - x, SIZE - z);
+      var e = edgeE(x, z);
       if (e < 12) h += Math.pow((12 - e) / 12, 1.5) * 8 + (rng() - 0.5) * 0.7; // dunas em volta da cidade
       for (var wq = 0; wq < D.water.length; wq++) { var W0 = D.water[wq]; if (pip(x, z, W0)) { var dd = polyDist(x, z, W0); h = lerp(h, -0.7, clamp(dd / 4, 0, 1)); k = 5; } }
       if (!k) for (var si = 0; si < ROADS.length; si++) { var R = ROADS[si], dr = segDist(x, z, R); if (dr < R[4] / 2 + 0.6) { k = 1; break; } if (dr < R[4] / 2 + 1.8 && (R[5] === 'A' || R[5] === 'R')) k = 4; }
@@ -817,7 +908,7 @@
   }
 
   function buildCity(rng, D) {
-    props = new ChunkBuilder(); trees = new ChunkBuilder(); detail = new ChunkBuilder(); flatB = new NoAoChunks();
+    if (!KEEPB) { props = new ChunkBuilder(); trees = new ChunkBuilder(); detail = new ChunkBuilder(); flatB = new NoAoChunks(); }
     var G = World.ground;
     function gy(x, z) { return G(x, z); }
     var ASF = '#4b4b4a', ASF2 = '#555553', CALC = '#9d998d', FAIXA = '#f2efe2', GUIA = '#d9d3c3';
@@ -1137,7 +1228,7 @@
   var detail = null;
   var openings = [];
   function decorate(rng) {
-    detail = new ChunkBuilder();
+    if (!KEEPB) detail = new ChunkBuilder();
     var G = World.ground;
     function hit(x0, z0, x1, z1, y0, y1) {
       for (var i = 0; i < World.boxes.length; i++) { var b = World.boxes[i]; if (b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1 && b.y1 > y0 && b.y0 < y1) return true; }
@@ -1246,6 +1337,7 @@
   // ---------------- grade espacial (só testa as caixas perto) ----------------
   var CELL = 8, GN = SIZE / CELL, gridB = [], gridC = [], stamp = 1;
   function buildIndex() {
+    GN = Math.ceil(SIZE / CELL);
     gridB = []; gridC = []; for (var i = 0; i < GN * GN; i++) { gridB.push([]); gridC.push([]); }
     World.boxes.forEach(function (b) { b.st = 0; cellsOf(b.x0 - 0.5, b.z0 - 0.5, b.x1 + 0.5, b.z1 + 0.5, function (k) { gridB[k].push(b); }); });
     World.cyls.forEach(function (c) { c.st = 0; cellsOf(c.x - c.r - 0.5, c.z - c.r - 0.5, c.x + c.r + 0.5, c.z + c.r + 0.5, function (k) { gridC[k].push(c); }); });

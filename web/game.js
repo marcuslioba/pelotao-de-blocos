@@ -328,7 +328,7 @@
   function roadLen(r) { if (r.len) return r.len; var p = r.p, L = 0; for (var i = 0; i < p.length - 2; i += 2) L += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); return (r.len = L); }
   function buildLife() {
     clearLife();
-    if (W.mapId !== 'aquiraz' || !W.cityRoads) return;
+    if ((W.mapId !== 'aquiraz' && W.mapId !== 'grande') || !W.cityRoads) return;
     var L = lifeGeos(), low = gfx.preset === 'baixo' || G.tv, rr = P.mulberry(builtSeed + 77);
     var roads = W.cityRoads.filter(function (r) { return (r.k === 'A' || r.k === 'R') && roadLen(r) > 40; });
     var walks = W.cityRoads.filter(function (r) { return r.k !== 'P' && roadLen(r) > 25; });
@@ -396,9 +396,10 @@
       h.bd.rotation.x = h.cower > 0 ? 0.6 : (h.scare > 0 ? 0.18 : t.bend || 0); h.bd.position.y = h.cower > 0 ? -0.3 : 0;
     });
   }
+  function effMap() { return (G.kind || 'br') === 'br' ? 'grande' : G.map; } // Battle Royale usa o mapa grande; os outros modos usam pedaços (Vale ou Aquiraz)
   function buildWorld(seed) {
     [terrainMesh, waterMesh].concat(chunkMeshes).forEach(function (m) { if (m) { scene.remove(m); m.geometry.dispose(); } }); chunkMeshes = [];
-    W.generate(seed, G.map); builtSeed = seed; builtMap = W.mapId; setTimeout(buildLife, 0);
+    W.generate(seed, effMap()); builtSeed = seed; builtMap = W.mapId; setTimeout(buildLife, 0);
     terrainMesh = new THREE.Mesh(W.terrainGeometry(seed), flatMat); terrainMesh.receiveShadow = true;
     var tg0 = W.terrainGeometry && terrainMesh.geometry, pa = tg0.attributes.position, uv = new Float32Array(pa.count * 2);
     for (var ui = 0; ui < pa.count; ui++) { uv[ui * 2] = pa.getX(ui) / 3; uv[ui * 2 + 1] = pa.getZ(ui) / 3; } tg0.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -1379,11 +1380,11 @@
     audio();
     G.st = 'play'; G.t = 0; G.win = false; G.kills = 0; G.mn++; liveClips = []; liveT = 20 + rnd() * 20;
     G.sd = (Math.random() * 1e9) | 0;
-    zone.cx = zone.fromX = zone.toX = W.CX; zone.cz = zone.fromZ = zone.toZ = W.CZ; zone.r = zone.fromR = 182; zone.toR = 182 * PHASES[0].f;
+    zone.cx = zone.fromX = zone.toX = W.CX; zone.cz = zone.fromZ = zone.toZ = W.CZ; zone.r = zone.fromR = 182 * W.SIZE / 256; zone.toR = zone.r * PHASES[0].f;
     var a0 = rnd() * 6.28, rr0 = 10 + rnd() * 40; zone.toX = clamp(W.CX + Math.cos(a0) * rr0, 60, W.SIZE - 60); zone.toZ = clamp(W.CZ + Math.sin(a0) * rr0, 60, W.SIZE - 60);
     zone.phase = 0; zone.t = 0; zone.shrinking = false; zone.dps = 0; zone.done = false;
     // rota do avião cruzando o mapa
-    var a = rnd() * Math.PI * 2, rr = 150, off = (rnd() - 0.5) * 70;
+    var a = rnd() * Math.PI * 2, rr = 150 * W.SIZE / 256, off = (rnd() - 0.5) * 70 * W.SIZE / 256; route.dur = W.SIZE > 300 ? 70 : 46; // mapa grande: rota maior, avião um pouco mais demorado
     route.x0 = W.CX + Math.cos(a) * rr - Math.sin(a) * off; route.z0 = W.CZ + Math.sin(a) * rr + Math.cos(a) * off; route.x1 = W.CX - Math.cos(a) * rr - Math.sin(a) * off; route.z1 = W.CZ - Math.sin(a) * rr + Math.cos(a) * off; route.t = 0;
     taken = {}; opened = {}; dropped = []; nextDropId = 1000; dmgOut = {};
     chests.forEach(function (c) { c.open = false; c.lid.rotation.x = 0; });
@@ -3135,7 +3136,7 @@
     net.lastHost = now;
     if (h.tvm) { $('jmsg').textContent = 'Essa sala é de TV: use este link como controle.'; return; }
     if (typeof h.mp === 'string' && /^(vale|aquiraz)$/.test(h.mp) && h.mp !== G.map) { G.map = h.mp; markMap(); }
-    if (h.ws && (h.ws !== builtSeed || G.map !== builtMap)) { buildWorld(h.ws); spawnBots(0, false); }
+    if (h.ws && (h.ws !== builtSeed || effMap() !== builtMap)) { buildWorld(h.ws); spawnBots(0, false); }
     if (!worldReady) return;
     var meRow = null;
     if (h.avs && typeof h.avs === 'object') players.forEach(function (q) { if (q && q.src === 'other' && typeof h.avs[q.id] === 'string') setAv(q, h.avs[q.id]); });
@@ -3258,7 +3259,7 @@
       }
     }
   }
-  function readRoute(rt) { if (Array.isArray(rt)) { route.x0 = rt[0] / 10; route.z0 = rt[1] / 10; route.x1 = rt[2] / 10; route.z1 = rt[3] / 10; route.t = rt[4] / 10; } }
+  function readRoute(rt) { if (Array.isArray(rt)) { route.x0 = rt[0] / 10; route.z0 = rt[1] / 10; route.x1 = rt[2] / 10; route.z1 = rt[3] / 10; route.t = rt[4] / 10; route.dur = W.SIZE > 300 ? 70 : 46; } }
   function clientLost() {
     if (G.st === 'play') toast('Perdi a conexão com quem criou a sala…', 2);
     else { $('lstatus').textContent = 'Procurando a sala ' + G.code + '… ' + (P.LOCAL ? 'Ela só aparece no endereço do PC onde foi criada (' + location.host + ' é este). Confira se é o mesmo PC e se o programa está aberto.' : 'Quem criou precisa estar com o jogo aberto.'); }
@@ -3727,7 +3728,14 @@
     var r = P.mulberry(seed + 777), spots = [];
     var R0 = W.regions;
     spots.push([64 + 5, 64 + 12, 0], [30, 64 + 5, 1.57], [128 + 5, 128 + 22, 0], [128 - 22, 128 + 5, 1.57], [128 + 5, 128 - 40, 0], [180, 62 + 5, 1.57], [205, 62 - 2, 0], [196 + 18, 196 + 8, 0], [150, 196 + 5, 1.57], [84 + 12, 198 - 6, 0], [60 + 5, 150, 0], [128 + 5, 200, 0], [100, 128 + 5, 1.57], [170, 128 + 5, 1.57]);
-    if (W.parkSpots) { // cidade: carros estacionados nas ruas e helicópteros nos estacionamentos
+    if (W.mapId === 'grande') { // mapa grande: os veículos do Vale em cada bloco do Vale, e os carros da cidade em Aquiraz
+      var vs = spots.slice(); spots = [];
+      (W.tiles || []).forEach(function (t) { if (t.g !== 'vale') return; vs.forEach(function (q) { var p2 = W.tilePoint(t, q[0], q[1]); spots.push([p2[0], p2[1], (q[2] || 0) + t.rot * Math.PI / 180, q[3]]); }); });
+      var CTY2 = ['carro', 'carro', 'jipe', 'moto', 'carro', 'caminhao', 'carro', 'quadri', 'moto', 'carro', 'golfe'];
+      (W.parkSpots || []).forEach(function (q, k) { if (k % 2 === 0) spots.push([q[0], q[1], q[2], CTY2[k % CTY2.length]]); });
+      (W.heliSpots || []).forEach(function (q) { spots.push([q[0], q[1], 0.6, 'heli']); });
+      (W.tiles || []).forEach(function (t) { if (t.g !== 'vale') return; var hp = W.tilePoint(t, 214, 58); spots.push([hp[0], hp[1], 0.6, 'heli']); });
+    } else if (W.parkSpots) { // cidade: carros estacionados nas ruas e helicópteros nos estacionamentos
       var CTY = ['carro', 'carro', 'jipe', 'moto', 'carro', 'caminhao', 'carro', 'quadri', 'moto', 'carro', 'golfe'];
       spots = W.parkSpots.map(function (q, k) { return [q[0], q[1], q[2], CTY[k % CTY.length]]; });
       (W.heliSpots || []).forEach(function (q) { spots.push([q[0], q[1], 0.6, 'heli']); });
@@ -5366,7 +5374,7 @@
   });
   var KIND_HINT = { br: 'Salto do avião, gás fechando, último de pé vence.', dm: 'Cidade Velha, volta em 4 s ao cair. Juntos: 25 abates do pelotão vencem. Todos contra todos: 12 abates.', ctf: 'Pegue a bandeira vermelha e leve até a azul. Bots também tentam pegar a de vocês. 3 capturas vencem.', bomb: 'Rodadas: numa vocês plantam a bomba no ponto A ou B, na outra defendem e desarmam. 3 rodadas vencem.' };
   Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
-    b.addEventListener('click', function () { if (G.role === 'client') return; G.kind = b.getAttribute('data-k'); P.store.set('pdb-kind', G.kind); markKind(); A.ui(); });
+    b.addEventListener('click', function () { if (G.role === 'client') return; G.kind = b.getAttribute('data-k'); P.store.set('pdb-kind', G.kind); markKind(); A.ui(); if (worldReady && effMap() !== builtMap) { buildWorld(G.wseed); spawnBots(10, false); } });
   });
   // escolha do modo com cartões e desenhos (cara de jogo) + modo Squads
   (function () {
@@ -5438,6 +5446,7 @@
     var kh = $('kindhint'); if (kh) kh.textContent = KIND_HINT[G.kind || 'br'] || '';
     var mr = $('moderow'); if (mr) { mr.style.visibility = ''; mr.style.display = G.kind === 'ctf' || G.kind === 'bomb' ? 'none' : ''; }
     var nr = $('nbrow'); if (nr) nr.style.display = (G.kind || 'br') === 'br' ? '' : 'none'; // bots só valem no Battle Royale
+    var mpw = $('maprow'); if (mpw) mpw.style.display = (G.kind || 'br') === 'br' ? 'none' : ''; // o Battle Royale usa o mapa grande, com Vale e Aquiraz juntos
   }
   G.kind = KINDS_M[P.store.get('pdb-kind') || ''] ? P.store.get('pdb-kind') : 'br'; markKind();
   function markMode() { setTimeout(drawSqRow, 0); Array.prototype.forEach.call(document.querySelectorAll('[data-m]'), function (b) { b.classList.toggle('sel', b.getAttribute('data-m') === (G.mode || 'coop')); }); var dr = $('diffrow'); if (dr) dr.style.opacity = G.mode === 'ffa' ? 0.45 : 1; }
