@@ -201,6 +201,7 @@
     } var t = now(); osc('square', 900, 500, 0.05, 0.08, null, t); osc('square', 700, 1300, 0.05, 0.09, null, t + 0.45); nz(0.05, 0.15, 'bandpass', 3000, 2, null, t + 0.5, 0.05); };
   A.swap = function () { if (A.ready()) { osc('square', 600, 900, 0.05, 0.06); nz(0.08, 0.1, 'bandpass', 2500, 2, null, now() + 0.05, 0.08); } };
   A.pickup = function () { if (!A.ready()) return; if (buf['ui-coleta']) { play('ui-coleta', 0.45, 1, 0); return; } osc('triangle', 660, 990, 0.08, 0.12); osc('triangle', 990, 1320, 0.1, 0.1, null, now() + 0.07); };
+  A.snap = function () { if (!A.ready()) return; if (buf['engatilha']) play('engatilha', 0.35, 1.45, 0); osc('square', 1800, 1200, 0.025, 0.05); }; // peça encaixando na arma
   A.buy = function () { if (!A.ready()) return; if (buf['ui-compra']) play('ui-compra', 0.5, 1, 0); else A.ui(); };
   A.heal = function () { if (A.ready()) { osc('sine', 520, 780, 0.25, 0.12); osc('sine', 780, 1040, 0.25, 0.1, null, now() + 0.12); } };
   A.armor = function () { if (A.ready()) { nz(0.12, 0.3, 'bandpass', 1200, 1.5); osc('square', 300, 200, 0.12, 0.08); } };

@@ -947,6 +947,55 @@
     else b.addGeo(B, mat(0.1, -0.29, -0.2, 0, 0.1, 0.1, 0.3, 0.2, 0.6), '#4a5d36');
     GEO[k] = b.geometry(); return GEO[k];
   }
+  // Arsenal: arma grande em 3D, cada peça é um pedaço que encaixa com animação
+  function gunPartGeo(kind, part, sk) {
+    var b = new W.Builder(), Bx = B, X = 0, Y = 0, Z = 0;
+    if (part === 'base') gunInto(b, kind, X, Y, Z, sk === 'ouro', sk && sk !== 'ouro' ? ARS.skinCol(sk) : '');
+    else if (part === 'grip') { if (kind === 'pistola') return null; b.addGeo(Bx, mat(X, Y - 0.1, Z - 0.28, 0, 0.035, 0.11, 0.04), '#1b1d1f'); }
+    else if (part === 'barrel') { var cb = cyl(0.02, 0.02, 0.16, 6); cb.rotateX(Math.PI / 2); b.addGeo(cb, mat(X, Y + 0.025, Z + (kind === 'pistola' ? -0.24 : kind === 'precisao' ? -0.86 : kind === 'escopeta' ? -0.7 : -0.67)), '#141516'); }
+    else if (part === 'mag') b.addGeo(Bx, mat(X, Y - 0.15, Z + (kind === 'pistola' ? 0.02 : -0.15), 0, 0.05, 0.16, 0.07, 0.15), sk && sk !== 'ouro' ? ARS.skinCol(sk) : '#2b2e31');
+    else if (part === 'laser') { b.addGeo(Bx, mat(X, Y - 0.04, Z - 0.3, 0, 0.04, 0.04, 0.12), '#2b2e31'); b.addGeo(Bx, mat(X, Y - 0.04, Z - 0.365, 0, 0.02, 0.02, 0.01), '#ff3b2f'); }
+    else if (part === 'holo') { if (kind === 'precisao') return null; b.addGeo(Bx, mat(X, Y + 0.08, Z - 0.1, 0, 0.07, 0.025, 0.1), '#2b2e31'); b.addGeo(Bx, mat(X, Y + 0.115, Z - 0.13, 0, 0.07, 0.06, 0.012), '#2b2e31'); }
+    else if (part === 'scope') { if (kind === 'precisao') return null; var sc2 = cyl(0.028, 0.028, 0.24, 8); sc2.rotateX(Math.PI / 2); b.addGeo(sc2, mat(X, Y + 0.1, Z - 0.1), '#1b1d1f'); }
+    return b.geometry();
+  }
+  PDB.gunPreview = function (cv) {
+    var R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    var sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 0.62));
+    var d1 = new THREE.DirectionalLight(0xffffff, 0.9); d1.position.set(2, 4, 3); sc.add(d1); var d2 = new THREE.DirectionalLight(0xffe2b0, 0.5); d2.position.set(-3, 1, -2); sc.add(d2);
+    var cam = new THREE.PerspectiveCamera(26, 2, 0.05, 20), holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); sc.add(holder);
+    var meshes = {}, anim = {}, cur = null, raf = 0, t0 = performance.now(), spin = -0.55, drag = null, alive = true;
+    function fit() { var w = cv.clientWidth || 600, h = cv.clientHeight || 300; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    function frame() {
+      if (!alive) return; raf = requestAnimationFrame(frame);
+      var now = performance.now(), dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+      if (!drag) spin += dt * 0.35; holder.rotation.set(0.1, -Math.PI / 2 + Math.sin(spin) * 0.55 + (drag ? 0 : 0), 0); // de lado, balançando devagar (arrastar gira)
+      Object.keys(anim).forEach(function (k) { var a = anim[k], m = meshes[k]; if (!m) { delete anim[k]; return; } a.t += dt / 0.38; var e = Math.min(1, a.t), ee = 1 - Math.pow(1 - e, 3); m.position.set(a.dx * (1 - ee), a.dy * (1 - ee), a.dz * (1 - ee)); if (a.t >= 1) { m.position.set(0, 0, 0); delete anim[k]; } });
+      if (cv.clientWidth && cv.width !== Math.round(cv.clientWidth * R.getPixelRatio())) fit();
+      R.render(sc, cam);
+    }
+    cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, s: spin }; try { cv.setPointerCapture(e.pointerId); } catch (er) { } });
+    cv.addEventListener('pointermove', function (e) { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.006; });
+    cv.addEventListener('pointerup', function () { drag = null; }); cv.addEventListener('pointercancel', function () { drag = null; });
+    var PARTS = ['grip', 'barrel', 'mag', 'laser', 'holo', 'scope'];
+    var FROM = { grip: [0, -0.5, 0], barrel: [0, 0, -0.6], mag: [0, -0.6, 0], laser: [0.4, 0, 0], holo: [0, 0.5, 0], scope: [0, 0.6, 0] };
+    function want(att) { var w = { base: 1 }; if (att.grip) w.grip = 1; if (att.barrel) w.barrel = 1; if (att.mag) w.mag = 1; if (att.laser) w.laser = 1; if (att.optic === 'holo') w.holo = 1; if (att.optic === 'scope') w.scope = 1; return w; }
+    fit(); frame();
+    return {
+      set: function (wk, att) { // devolve quantas peças novas encaixaram
+        att = att || {}; var sk = att.skin || '', key = wk + '|' + sk, w = want(att), snapped = 0, fresh = !cur || cur.key !== key;
+        if (fresh) { Object.keys(meshes).forEach(function (k) { inner.remove(meshes[k]); }); meshes = {}; anim = {}; }
+        var anime = cur && cur.wk === wk; cur = { key: key, wk: wk };
+        ['base'].concat(PARTS).forEach(function (p) {
+          if (w[p] && !meshes[p]) { var g = gunPartGeo(wk, p, sk); if (!g) return; var m = new THREE.Mesh(g, flatMat); meshes[p] = m; inner.add(m); if (p !== 'base' && anime) { var f = FROM[p]; anim[p] = { t: 0, dx: f[0], dy: f[1], dz: f[2] }; m.position.set(f[0], f[1], f[2]); snapped++; } }
+          else if (!w[p] && meshes[p]) { inner.remove(meshes[p]); delete meshes[p]; }
+        });
+        if (fresh) { meshes.base.geometry.computeBoundingBox(); var bb = meshes.base.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()); inner.position.set(-c.x, -c.y, -c.z); var L = Math.max(sz.z, sz.x, sz.y * 2); cam.position.set(0, 0.05, L * 1.75 + 0.1); cam.lookAt(0, 0, 0); }
+        return snapped;
+      },
+      stop: function () { alive = false; cancelAnimationFrame(raf); try { R.dispose(); R.forceContextLoss(); } catch (e) { } }
+    };
+  };
   function itemGeo(kind) {
     var k = 'it_' + kind; if (GEO[k]) return GEO[k];
     var b = new W.Builder();
@@ -3365,6 +3414,7 @@
     ARS.ui({ name: nm, lv: levelOf(pr.xp), prog: pr, lo: pr.lo, profiles: G.tv ? profiles : null, pid: pid, inMatch: G.st === 'play' && G.role !== 'menu', kbd: !G.touch }, {
       change: function (lo) { pr.lo = lo; if (A.buy) A.buy(); if (live) { saveProg(live); if (G.st === 'play') applyBuilds(live); } else P.store.set(progKey(pid), JSON.stringify(pr)); A.ui(); },
       close: function () { focusFirst(); },
+      snap: function () { if (A.snap) A.snap(); },
       profile: function (id) { openArsenal(id); }
     });
   }

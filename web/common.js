@@ -715,7 +715,12 @@
         '#ars .sw{display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:-.1em;margin-right:.3em;border:2px solid #0006}' +
         '#ars .chg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#ars .ch{display:grid;grid-template-columns:1fr 6.5em;gap:2px 10px;align-items:center;padding:max(3px,.55vh) 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:clamp(12px,1.95vh,21px)}#ars .ch.ok{color:#8be37f}#ars .ch small{display:block;opacity:.75;font-size:.8em}' +
         '#ars .ft{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#ars .hint{opacity:.7;font-size:clamp(11px,1.75vh,18px)}' +
-        '@media (max-width:760px){#ars .g3,#ars .chg{grid-template-columns:1fr}}' +
+        '#ars .g2{display:grid;grid-template-columns:minmax(140px,.5fr) minmax(0,2fr);gap:max(8px,1.4vh) max(10px,1.6vw);flex:1;min-height:0}' +
+        '#ars .stage{display:flex;flex-direction:column;gap:max(6px,1vh);min-height:0}#ars .stage canvas{width:100%;flex:1;min-height:clamp(150px,38vh,460px);background:radial-gradient(ellipse at 50% 60%,rgba(255,179,74,.14),rgba(0,0,0,0) 65%);border:2px solid rgba(255,217,160,.16);border-radius:8px;touch-action:none;cursor:grab}' +
+        '#ars .wname{font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(18px,3.2vh,34px);color:#ffb34a;margin:0}' +
+        '#ars .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:max(4px,.8vh) 14px}#ars .parts .ar{margin:0}' +
+        '#ars .saved{font-weight:700;color:#8be37f;font-size:clamp(14px,2.2vh,24px);opacity:0;transition:opacity .25s}#ars .saved.on{opacity:1}' +
+        '@media (max-width:760px){#ars .g3,#ars .g2,#ars .chg{grid-template-columns:1fr}}@media (max-height:560px){#ars .stage canvas{min-height:24vh}#ars .g2{grid-template-columns:minmax(110px,.42fr) minmax(0,2fr)}#ars .g2>*{overflow-y:auto}}' +
         // celular deitado (tela baixa): cada coluna rola sozinha, nada fica cortado embaixo
         '@media (max-height:560px){#ars .g3{grid-template-rows:minmax(0,1fr)}#ars .g3>*{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#ars .card{padding-bottom:14px}}';
       document.head.appendChild(css);
@@ -726,7 +731,7 @@
     var pr = m.prog || {}, lo = ARS.cleanLo(m.lo || pr.lo, pr), tab = m.tab || 'armas', wsel = m.wsel || lo.start || 'fuzil';
     function el(tag, txt, cls) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (cls) e.className = cls; return e; }
     function btn(txt, sel, on, dis) { var b = el('button', txt); if (sel) b.classList.add('sel'); if (dis) b.disabled = true; b.addEventListener('click', function () { if (!b.disabled) on(); }); return b; }
-    function chg() { lo = ARS.cleanLo(lo, pr); if (cb.change) cb.change(lo); draw(); }
+    function chg() { lo = ARS.cleanLo(lo, pr); if (cb.change) cb.change(lo); root._savedT = Date.now(); draw(); }
     function needFor(r) { for (var i = 0; i < ARS.CH.length; i++) if (ARS.CH[i].r.indexOf(r) >= 0) { var c = ARS.CH[i]; return '🔒 ' + c.t + ' (' + Math.min(ARS.val(pr, c.st), c.n) + '/' + c.n + ')'; } return '🔒'; }
     function draw() {
       var foc = document.activeElement && root.contains(document.activeElement) ? document.activeElement.textContent : null;
@@ -739,12 +744,13 @@
         root.appendChild(pf);
       }
       var tb = el('div', null, 'tabs');
-      [['armas', 'Armas'], ['desafios', 'Desafios'], ['titulo', 'Título']].forEach(function (t) { tb.appendChild(btn(t[1], tab === t[0], function () { tab = t[0]; draw(); })); });
-      var back = btn('Voltar', false, function () { root.hidden = true; if (cb.close) cb.close(); }); back.id = 'arsBack'; tb.appendChild(back);
+      var sv = el('span', 'Salvo ✓', 'saved'); if (root._savedT && Date.now() - root._savedT < 1600) { sv.classList.add('on'); setTimeout(function () { sv.classList.remove('on'); }, Math.max(0, 1600 - (Date.now() - root._savedT))); } tb.appendChild(sv);
+      [['armas', 'Acessórios'], ['detalhes', 'Números e pintura'], ['desafios', 'Desafios'], ['titulo', 'Título']].forEach(function (t) { tb.appendChild(btn(t[1], tab === t[0], function () { tab = t[0]; draw(); })); });
+      var back = btn('Salvar e voltar', false, function () { root.hidden = true; if (root._gp) { root._gp.stop(); root._gp = null; root._cv = null; } if (cb.close) cb.close(); }); back.id = 'arsBack'; tb.appendChild(back);
       h.appendChild(tb); root.appendChild(h);
       function short(t) { return t.replace('🔒 ', '').replace('Derrube ', '').replace(' inimigos', ' abates').replace(' no total', ' no total'); }
-      if (tab === 'armas') {
-        var g3 = el('div', null, 'g3'), wl = el('div', null, 'wl');
+      if (tab === 'armas' || tab === 'detalhes') {
+        var g3 = el('div', null, 'g2'), wl = el('div', null, 'wl');
         ARS.WL.forEach(function (wk) { var wb = btn(ARS.W[wk].name + (lo.start === wk ? ' ★' : ''), wsel === wk, function () { wsel = wk; draw(); }); var u = PDB.iconURL ? PDB.iconURL(wk) : ''; if (u) { var im = el('img'); im.alt = ''; im.src = u; wb.insertBefore(im, wb.firstChild); } wl.appendChild(wb); });
         g3.appendChild(wl);
         var b = lo.b[wsel] || {}, row = g3, c1 = el('div', null, 'card'), c2 = el('div', null, 'card');
@@ -783,7 +789,18 @@
         });
         c1.appendChild(sk);
         if (skl.length) c1.appendChild(el('p', '🔒 ' + skl.slice(0, 2).join(' · ') + (skl.length > 2 ? ' · e mais ' + (skl.length - 2) + ' nos Desafios' : ''), 'lock'));
-        row.appendChild(c1); row.appendChild(c2); root.appendChild(row);
+        if (tab === 'detalhes') { c1.insertBefore(el('p', 'Os acessórios ficam na aba Acessórios.', 'lock'), c1.children[1]); row.appendChild(c1); }
+        else {
+          var stg = el('div', null, 'stage'); stg.appendChild(el('p', ARS.W[wsel].name, 'wname'));
+          if (PDB.gunPreview) {
+            if (!root._cv) { root._cv = document.createElement('canvas'); try { root._gp = PDB.gunPreview(root._cv); } catch (e) { root._gp = null; } }
+            stg.appendChild(root._cv);
+          }
+          c2.className = 'card parts'; var h3 = c2.querySelector('h3'); if (h3) h3.remove();
+          stg.appendChild(c2); row.appendChild(stg);
+        }
+        root.appendChild(row);
+        if (root._gp && tab === 'armas') { var nSnap = root._gp.set(wsel, b); if (nSnap && cb.snap) cb.snap(); }
       } else if (tab === 'desafios') {
         var cd = el('div', null, 'card'), cg = el('div', null, 'chg');
         var nd = ARS.CH.filter(function (c) { return (pr.done || []).indexOf(c.id) >= 0; }).length;
