@@ -303,7 +303,7 @@ func handleMsg(c *client, b []byte) {
 }
 
 // ---------- atualização automática pelo GitHub ----------
-const serverVersion = 5
+const serverVersion = 6
 const repoRaw = "https://raw.githubusercontent.com/marcuslioba/pelotao-de-blocos/main/"
 const zipURL = "https://github.com/marcuslioba/pelotao-de-blocos/raw/main/casa/PelotaoDeBlocos-casa.zip"
 
@@ -502,6 +502,7 @@ func main() {
 		files.ServeHTTP(w, r)
 	})
 
+	liberarPorta(8080)
 	port := 8080
 	var ln net.Listener
 	var err error
@@ -535,6 +536,8 @@ func main() {
 	fmt.Println("      " + baseURL)
 	if len(ips) == 0 {
 		printNoWifi()
+	} else {
+		avisarSeEnderecoMudou(baseURL)
 	}
 	if len(ips) > 1 {
 		fmt.Println()

@@ -10,6 +10,15 @@
   PDB.COLOR_NAMES = ['Verde', 'Azul', 'Laranja', 'Roxo'];
   PDB.ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+  // Ícone na tela de início do celular: ao abrir de novo, começa no menu, não numa sala antiga que já acabou.
+  try {
+    var saStart = navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (saStart && !sessionStorage.getItem('pdb-aberto')) {
+      sessionStorage.setItem('pdb-aberto', '1');
+      if (/^#(?:controle|sala)-/i.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    }
+  } catch (e) { }
+
   PDB.isPad = function () {
     if (/^#controle/i.test(location.hash)) return true;
     if (location.hash) return false;

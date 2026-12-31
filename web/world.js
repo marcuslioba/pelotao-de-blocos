@@ -962,6 +962,8 @@
       if (b.roof === 'telha' && !big) {
         var rh = 1.3, sl = Math.atan2(rh, d / 2), rl = Math.hypot(rh, d / 2) + 0.35, tc = TELHA[Math.floor(rng() * TELHA.length)];
         [-1, 1].forEach(function (sg) { var q = P(0, sg * d / 4); props.addGeo(BOX, matYXZ(q[0], fy + H0 + rh / 2 + 0.05, q[1], ry, sg * sl, w + 0.5, 0.12, rl), tc); });
+        // telhado firme: faixas em degrau seguindo a inclinação (quem cai de paraquedas pousa em cima e não atravessa)
+        [-1, 1].forEach(function (sg) { for (var rk = 0; rk < 6; rk++) { var za = sg * d / 2 * rk / 6, zb = sg * d / 2 * (rk + 1) / 6, top = fy + H0 + 0.12 + rh * (1 - (rk + 0.5) / 6); coll(-w / 2, Math.min(za, zb), w / 2, Math.max(za, zb), top - 0.35, top, 3); } });
         // empenas
         [-1, 1].forEach(function (sg) { var tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -d / 2, 0, 0, d / 2, 0, rh, 0, 0, 0, d / 2, 0, 0, -d / 2, 0, rh, 0], 3)); var q = P(sg * (w / 2 - 0.05), 0); props.addGeo(tri, mat(q[0], fy + H0, q[1], ry), col); });
       } else {
@@ -971,8 +973,8 @@
         bx(-w / 2 + 0.1, fy + H0, 0, 0.2, ph * 0.6, d, col); bx(w / 2 - 0.1, fy + H0, 0, 0.2, ph * 0.6, d, col);
         bx(0, fy + H0 + ph, f * (d / 2 - 0.1), w + 0.2, 0.1, 0.3, tint(col, 0.8));
         if (!open) bx(0, fy + H0 - 0.02, 0, w - 0.4, 0.1, d - 0.4, '#9c968a');
-        if (big || b.k === 'loja') { // laje dá para andar em cima (cabo de subida nos grandes)
-          coll(-w / 2 + 0.25, -d / 2 + 0.25, w / 2 - 0.25, d / 2 - 0.25, fy + H0 - 0.1, fy + H0 + 0.1, 3);
+        coll(-w / 2 + 0.25, -d / 2 + 0.25, w / 2 - 0.25, d / 2 - 0.25, fy + H0 - 0.1, fy + H0 + 0.1, 3); // laje firme: dá para pousar e andar em cima
+        if (big || b.k === 'loja') { // cabo de subida nos grandes
           if (big) { var cq = P(-f * 0 + (w / 2 - 1.2), f * (d / 2 + 0.6)), iq = P(w / 2 - 1.2, f * (d / 2 - 1.2)); World.cables.push({ x: cq[0], z: cq[1], y0: gy(cq[0], cq[1]), y1: fy + H0 + 0.9, tx: iq[0], tz: iq[1], ty: fy + H0 + 0.1 }); props.addGeo(new THREE.CylinderGeometry(0.04, 0.04, H0 + 1.2, 4), mat(cq[0], fy + (H0 + 1.2) / 2, cq[1]), '#3a3a36'); bx(w / 2 - 1.2, gy(cq[0], cq[1]), f * (d / 2 + 0.6), 0.8, 0.05, 0.8, '#d8b03a'); var rq = P(w / 2 - 1.2, -f * 0); World.lootSpots.push([iq[0], iq[1], fy + H0 + 0.1, 1]); }
         }
       }

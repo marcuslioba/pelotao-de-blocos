@@ -115,7 +115,7 @@
       if (!kbm.on) return; delete kbm.keys[e.code];
       if (e.code === 'KeyG' && st.ga) { st.ga = 0; st.n++; } if (e.code === 'KeyE') st.ih = 0; if (e.code === 'KeyQ') st.lq = 0; upd();
     });
-    document.addEventListener('mousemove', function (e) { if (!kbm.on || !kbm.locked) return; var k = (P.num(P.store.get('pdb-sens'), 2, 20, 8)) * 0.00028 * (st.a ? 0.5 : 1); st.yaw = Math.round((st.yaw + e.movementX * k) * 10000) / 10000; st.pit = Math.round((st.pit - e.movementY * k) * 10000) / 10000; dirty = true; });
+    document.addEventListener('mousemove', function (e) { if (!kbm.on || !kbm.locked) return; var k = (P.num(P.store.get('pdb-sens'), 2, 20, 8)) * 0.000075 * (st.a ? 0.5 : 1); st.yaw = Math.round((st.yaw + e.movementX * k) * 10000) / 10000; st.pit = Math.round((st.pit - e.movementY * k) * 10000) / 10000; dirty = true; });
     document.addEventListener('mousedown', function (e) { if (!kbm.on || !kbm.locked) return; if (e.button === 0) { if (kbm.gr) { kbm.gr = false; st.ga = 0; st.n++; } else { st.f = 1; st.s++; } } else if (e.button === 2) st.a = 1; dirty = true; e.preventDefault(); });
     document.addEventListener('mouseup', function (e) { if (!kbm.on) return; if (e.button === 0) st.f = 0; else if (e.button === 2) st.a = 0; dirty = true; });
     document.addEventListener('contextmenu', function (e) { if (kbm.on) e.preventDefault(); });

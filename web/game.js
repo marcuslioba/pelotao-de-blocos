@@ -496,40 +496,82 @@
   }
   // soldado articulado: quadril, tronco, cabeça, braços com a arma, coxas e canelas (joelhos)
   var HIP = 0.86, SHO = 0.46, NECK = 0.6;
-  function soldierGeo(bot, color) {
-    var key = 'r' + (bot ? 'bot' : 'p') + (color || '');
+  function tint(col, k) { var c = parseInt(col.slice(1), 16), f2 = function (v) { return Math.min(255, Math.max(0, Math.round(v * k))); }; return '#' + ((1 << 24) + (f2((c >> 16) & 255) << 16) + (f2((c >> 8) & 255) << 8) + f2(c & 255)).toString(16).slice(1); }
+  // visual do soldado (tela "Seu soldado"): uniforme, cabelo, blusa, calça, sapato e cor de destaque
+  var AV_UNI = { verde: ['Verde-oliva', '#4a5d36', '#3b4b2b', '#3e4a2c', '#56683d', null], deserto: ['Deserto', '#b59a6a', '#9c8257', '#8a7450', '#a88f5f', ['#cbb488', '#8f7448', '#6f5a3a']], mata: ['Mata camuflado', '#4f6338', '#3e4f2c', '#3b4a2a', '#4d5f37', ['#2f3d22', '#6b7a43', '#5a4630']], urbano: ['Urbano cinza', '#6f7377', '#585c60', '#3f4347', '#5c6064', ['#8a8e92', '#3f4347', '#a3a7ab']], noite: ['Noite', '#2f3540', '#262b33', '#1d2129', '#2a303a', null], marinho: ['Marinho', '#2f4f7a', '#273f61', '#22344f', '#2d4a72', ['#3d6394', '#1f324d', '#5a7fae']] };
+  var AV_CAB = { capacete: 'Capacete', bone: 'Boné', boina: 'Boina', curto: 'Cabelo curto', moicano: 'Moicano', cacheado: 'Cacheado', raspado: 'Raspado' };
+  var AV_HAIR = { preto: '#1d1a16', castanho: '#4a2f1c', loiro: '#c9a24f', ruivo: '#9c3f1f', grisalho: '#8f8c86' };
+  var AV_BLUSA = { colete: 'Colete tático', camiseta: 'Camiseta', regata: 'Regata', jaqueta: 'Jaqueta' };
+  var AV_SAP = { coturno: 'Coturno', tenis: 'Tênis', bota: 'Bota curta' };
+  var AV_COR = ['#c8272d', '#e07a1f', '#ffcf4a', '#2f7d3a', '#1d6fb8', '#7a3fa0', '#e85a9a', '#f4f1e8', '#1b1d1f'];
+  var AV_DEF = { uni: 'verde', cab: 'capacete', cc: 'preto', bl: 'colete', blc: '', ca: '', sp: 'coturno', spc: '#2b241c', cor: '' };
+  function avClean(a) { a = a && typeof a === 'object' ? a : {}; var o = {}, hx6 = /^#[0-9a-f]{6}$/i;
+    o.uni = AV_UNI[a.uni] ? a.uni : AV_DEF.uni; o.cab = AV_CAB[a.cab] ? a.cab : AV_DEF.cab; o.cc = AV_HAIR[a.cc] ? a.cc : AV_DEF.cc; o.bl = AV_BLUSA[a.bl] ? a.bl : AV_DEF.bl;
+    o.blc = hx6.test(a.blc || '') ? a.blc : ''; o.ca = hx6.test(a.ca || '') ? a.ca : ''; o.sp = AV_SAP[a.sp] ? a.sp : AV_DEF.sp; o.spc = hx6.test(a.spc || '') ? a.spc : AV_DEF.spc; o.cor = hx6.test(a.cor || '') ? a.cor : ''; return o; }
+  function soldierGeo(bot, color, av) {
+    av = bot ? null : av ? avClean(av) : null;
+    var key = 'r' + (bot ? 'bot' : 'p') + (color || '') + (av ? JSON.stringify(av) : '');
     if (GEO[key]) return GEO[key];
-    var cloth = bot ? '#8a8467' : '#4a5d36', cloth2 = bot ? '#726c52' : '#3b4b2b', helm = bot ? '#4c4b43' : '#56683d';
-    var skin = '#d8a97c', vest = bot ? '#5e5947' : '#3e4a2c', boot = '#2b241c';
+    var U = av ? AV_UNI[av.uni] : null;
+    var cloth = bot ? '#8a8467' : U ? U[1] : '#4a5d36', cloth2 = bot ? '#726c52' : U ? U[2] : '#3b4b2b', helm = bot ? '#4c4b43' : U ? U[4] : '#56683d';
+    var skin = '#d8a97c', vest = bot ? '#5e5947' : U ? U[3] : '#3e4a2c', boot = av ? av.spc : '#2b241c', camo = U && U[5];
+    if (av && av.ca) cloth2 = av.ca;
+    var shirt = av && av.bl !== 'colete' ? (av.blc || cloth) : cloth, accent = av && av.cor ? av.cor : color, hair = av ? AV_HAIR[av.cc] : '#1d1a16';
     function part(fn) { var bb = new W.Builder(); fn(function (x, y, z, w, h, d, c, rx, ry) { bb.addGeo(B, mat(x, y, z, ry || 0, w, h, d, rx || 0), c); }, bb); return bb.geometry(); }
+    function spots(bx, cx, cy, cz, w, h, dz, n, seed) { if (!camo) return; for (var k = 0; k < n; k++) { var r1 = ((seed * 9301 + k * 49297) % 233280) / 233280, r2 = ((seed * 7 + k * 131) % 97) / 97; bx(cx + (r1 - 0.5) * w * 0.75, cy + (r2 - 0.5) * h * 0.75, cz + dz, w * 0.34, h * 0.26, 0.014, camo[k % camo.length]); } }
     // tronco (origem no quadril)
     var torso = part(function (bx) {
-      bx(0, 0.28, 0, 0.5, 0.58, 0.28, cloth); bx(0, 0.31, -0.02, 0.54, 0.44, 0.34, vest);
-      bx(-0.12, 0.18, -0.2, 0.12, 0.14, 0.06, '#3a3527'); bx(0.12, 0.18, -0.2, 0.12, 0.14, 0.06, '#3a3527');
-      bx(0, 0, 0, 0.52, 0.1, 0.3, '#2d2619'); bx(0, 0.28, 0.22, 0.42, 0.46, 0.18, bot ? '#5d573f' : (color || '#55623a'));
+      var bl = av ? av.bl : 'colete';
+      bx(0, 0.28, 0, 0.5, 0.58, 0.28, shirt);
+      if (bl === 'colete') { bx(0, 0.31, -0.02, 0.54, 0.44, 0.34, av && av.blc ? av.blc : vest); bx(-0.12, 0.18, -0.2, 0.12, 0.14, 0.06, '#3a3527'); bx(0.12, 0.18, -0.2, 0.12, 0.14, 0.06, '#3a3527'); bx(0, 0.28, 0.22, 0.42, 0.46, 0.18, bot ? '#5d573f' : (accent || '#55623a')); }
+      else if (bl === 'jaqueta') { bx(0, 0.3, 0, 0.56, 0.6, 0.33, shirt); bx(0, 0.56, -0.02, 0.36, 0.08, 0.3, tint(shirt, 0.8)); bx(0, 0.3, -0.168, 0.03, 0.5, 0.01, '#1b1d1f'); bx(0.15, 0.2, -0.17, 0.12, 0.1, 0.02, tint(shirt, 0.8)); bx(-0.15, 0.2, -0.17, 0.12, 0.1, 0.02, tint(shirt, 0.8)); if (accent) bx(0, 0.4, 0.17, 0.3, 0.06, 0.02, accent); }
+      else if (bl === 'regata') { bx(0, 0.3, 0, 0.46, 0.56, 0.27, shirt); bx(0, 0.5, -0.137, 0.16, 0.1, 0.01, skin); if (accent) bx(0, 0.3, -0.14, 0.14, 0.14, 0.01, accent); }
+      else { bx(0, 0.3, 0, 0.5, 0.58, 0.29, shirt); if (accent) bx(0, 0.32, -0.15, 0.16, 0.12, 0.01, accent); }
+      spots(bx, 0, 0.3, 0, 0.5, 0.5, bl === 'colete' ? -0.207 : bl === 'jaqueta' ? -0.172 : -0.152, 8, 3); spots(bx, 0, 0.3, 0, 0.5, 0.5, bl === 'colete' ? 0.312 : 0.16, 6, 7);
+      bx(0, 0, 0, 0.52, 0.1, 0.3, '#2d2619');
       bx(0, 0.56, 0, 0.16, 0.08, 0.14, skin);
     });
     // cabeça (origem no pescoço)
     var head = part(function (bx, bb) {
       bb.addGeo(new THREE.IcosahedronGeometry(0.19, 0), mat(0, 0.16, 0, 0, 1, 1.08, 1), skin);
-      bb.addGeo(new THREE.SphereGeometry(0.24, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0, 0.24, 0.01), helm);
-      bb.addGeo(cyl(0.27, 0.27, 0.04, 8), mat(0, 0.24, 0.01), helm);
-      if (!bot && color) bb.addGeo(cyl(0.245, 0.245, 0.05, 8), mat(0, 0.3, 0.01), color);
+      var cab = av ? av.cab : 'capacete';
+      if (bot || cab === 'capacete') {
+        bb.addGeo(new THREE.SphereGeometry(0.24, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0, 0.24, 0.01), helm);
+        bb.addGeo(cyl(0.27, 0.27, 0.04, 8), mat(0, 0.24, 0.01), helm);
+        if (!bot && accent) bb.addGeo(cyl(0.245, 0.245, 0.05, 8), mat(0, 0.3, 0.01), accent);
+      } else if (cab === 'bone') {
+        bb.addGeo(new THREE.SphereGeometry(0.205, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0, 0.25, 0.01), accent || helm); bx(0, 0.26, -0.24, 0.3, 0.025, 0.16, accent ? tint(accent, 0.75) : '#2b2b2b'); bx(0, 0.2, 0.15, 0.28, 0.06, 0.06, hair);
+      } else if (cab === 'boina') {
+        bb.addGeo(new THREE.SphereGeometry(0.23, 8, 3), mat(0.04, 0.33, 0.02, 0, 1, 0.32, 1, -0.2), accent || '#7a1f24'); bx(-0.17, 0.24, 0.06, 0.03, 0.07, 0.18, hair); bx(0.17, 0.24, 0.06, 0.03, 0.07, 0.18, hair);
+      } else if (cab === 'curto') {
+        bb.addGeo(new THREE.SphereGeometry(0.205, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0, 0.2, 0.015, 0, 1, 0.95, 1), hair); bx(0, 0.3, -0.15, 0.28, 0.06, 0.06, hair);
+      } else if (cab === 'moicano') {
+        bx(0, 0.36, 0.02, 0.07, 0.14, 0.36, hair); bx(0, 0.3, 0.02, 0.1, 0.06, 0.38, tint(hair, 0.85));
+      } else if (cab === 'cacheado') {
+        for (var hc = 0; hc < 9; hc++) { var an = hc / 9 * Math.PI * 2; bb.addGeo(new THREE.IcosahedronGeometry(0.09, 0), mat(Math.cos(an) * 0.13, 0.3 + (hc % 2) * 0.04, Math.sin(an) * 0.13 + 0.03), hair); } bb.addGeo(new THREE.IcosahedronGeometry(0.12, 0), mat(0, 0.36, 0.02), hair);
+      } else { bb.addGeo(new THREE.SphereGeometry(0.198, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2.4), mat(0, 0.2, 0.01), tint(skin, 0.82)); }
       if (bot) { bx(0, 0.19, -0.17, 0.32, 0.08, 0.05, '#18181a'); bx(-0.08, 0.19, -0.2, 0.09, 0.06, 0.02, '#ff3b2f'); bx(0.08, 0.19, -0.2, 0.09, 0.06, 0.02, '#ff3b2f'); bx(0, 0.06, -0.16, 0.22, 0.1, 0.06, '#3b3a33'); }
       else { bx(-0.07, 0.18, -0.175, 0.05, 0.04, 0.02, '#1d1a16'); bx(0.07, 0.18, -0.175, 0.05, 0.04, 0.02, '#1d1a16'); }
     });
     // braços e arma (origem nos ombros)
     var arms = part(function (bx, bb) {
-      var o = -(HIP + SHO);
-      bx(-0.33, 1.2 + o, -0.12, 0.13, 0.34, 0.13, cloth, 0.6); bx(-0.22, 1.08 + o, -0.36, 0.12, 0.12, 0.3, cloth, 0, -0.4);
-      bx(0.33, 1.2 + o, -0.1, 0.13, 0.34, 0.13, cloth, 0.5); bx(0.2, 1.05 + o, -0.3, 0.12, 0.12, 0.26, cloth, 0, 0.5);
+      var o = -(HIP + SHO), bl = av ? av.bl : 'colete', up = bl === 'regata' ? skin : shirt, low = bl === 'camiseta' || bl === 'regata' ? skin : shirt;
+      bx(-0.33, 1.2 + o, -0.12, 0.13, 0.34, 0.13, up, 0.6); bx(-0.22, 1.08 + o, -0.36, 0.12, 0.12, 0.3, low, 0, -0.4);
+      bx(0.33, 1.2 + o, -0.1, 0.13, 0.34, 0.13, up, 0.5); bx(0.2, 1.05 + o, -0.3, 0.12, 0.12, 0.26, low, 0, 0.5);
       bx(-0.17, 1.06 + o, -0.5, 0.09, 0.09, 0.09, skin); bx(0.12, 1.02 + o, -0.42, 0.09, 0.09, 0.09, skin);
-      if (!bot && color) { bx(0.33, 1.32 + o, -0.06, 0.14, 0.08, 0.14, color, 0.5); bx(-0.33, 1.32 + o, -0.06, 0.14, 0.08, 0.14, color, 0.6); }
+      if (!bot && accent) { bx(0.33, 1.32 + o, -0.06, 0.14, 0.08, 0.14, accent, 0.5); bx(-0.33, 1.32 + o, -0.06, 0.14, 0.08, 0.14, accent, 0.6); }
       gunInto(bb, 'fuzil', 0.02, 1.08 + o, -0.45);
     });
-    // coxa (origem no quadril) e canela com bota (origem no joelho)
-    var thigh = part(function (bx) { bx(0, -0.2, 0, 0.2, 0.44, 0.23, cloth2); bx(0, -0.1, -0.02, 0.22, 0.1, 0.25, cloth); });
-    var shin = part(function (bx) { bx(0, -0.18, 0, 0.18, 0.4, 0.2, cloth2); bx(0, -0.4, -0.05, 0.2, 0.12, 0.3, boot); bx(0, -0.02, -0.08, 0.17, 0.1, 0.08, '#4a4434'); });
+    // coxa (origem no quadril) e canela com sapato (origem no joelho)
+    var thigh = part(function (bx) { bx(0, -0.2, 0, 0.2, 0.44, 0.23, cloth2); bx(0, -0.1, -0.02, 0.22, 0.1, 0.25, av && av.ca ? tint(cloth2, 0.85) : cloth); spots(bx, 0, -0.2, 0, 0.2, 0.4, -0.12, 3, 5); });
+    var shin = part(function (bx) {
+      var sp = av ? av.sp : 'coturno';
+      bx(0, -0.18, 0, 0.18, 0.4, 0.2, cloth2);
+      if (sp === 'tenis') { bx(0, -0.41, -0.05, 0.2, 0.1, 0.3, boot); bx(0, -0.465, -0.05, 0.21, 0.035, 0.31, '#f2efe6'); }
+      else if (sp === 'bota') { bx(0, -0.38, -0.05, 0.2, 0.16, 0.3, boot); bx(0, -0.46, -0.05, 0.21, 0.04, 0.31, '#1b1712'); }
+      else { bx(0, -0.4, -0.05, 0.2, 0.12, 0.3, boot); bx(0, -0.26, 0, 0.19, 0.16, 0.21, boot); }
+      bx(0, -0.02, -0.08, 0.17, 0.1, 0.08, '#4a4434');
+    });
     GEO[key] = { torso: torso, head: head, arms: arms, thigh: thigh, shin: shin };
     return GEO[key];
   }
@@ -2278,6 +2320,9 @@
     if (k === 'ping' && !e.repeat) p.in.ping = true;
     if (k) key[k] = 1;
   });
+  function releaseKeys() { for (var kk in key) key[kk] = 0; mouse.down = false; mouse.ads = false; mouse.dx = mouse.dy = 0; }
+  window.addEventListener('blur', releaseKeys); document.addEventListener('visibilitychange', function () { if (document.hidden) releaseKeys(); });
+  document.addEventListener('pointerlockchange', function () { if (!document.pointerLockElement) releaseKeys(); });
   document.addEventListener('keyup', function (e) { var k = KEYS[e.keyCode]; if (k) key[k] = 0; if (k === 'grab') key.leanR = 0; if (k === 'gren') { var p = G.tv ? keyPlayer() : devPlayer(); if (p && p.in.gaim) { p.in.gaim = false; p.in.gren = true; } } });
   function keyInput(p, dt) {
     var I = p.in;
@@ -2309,7 +2354,7 @@
   document.addEventListener('pointerlockerror', function () { mouse.drag = true; });
   document.addEventListener('mousemove', function (e) {
     var me = G.touch || G.tv ? null : devPlayer(), air = me && G.st === 'play' && (me.state === 'plane' || me.state === 'fall' || me.state === 'chute');
-    if (mouse.locked || mouse.drag || mouse.down || air) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; }
+    if (mouse.locked || mouse.drag || mouse.down || air) { var mxv = e.movementX || 0, myv = e.movementY || 0; if (Math.abs(mxv) > 300 || Math.abs(myv) > 300) return; mouse.dx += mxv; mouse.dy += myv; } // salto falso do mouse (Chrome no Windows) não gira a câmera
   });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   // rodinha do mouse troca de arma (fogo 1, fogo 2, arma branca); botão do meio marca para o time
@@ -2336,7 +2381,7 @@
       I.my = (key.up ? 1 : 0) - (key.down ? 1 : 0); I.mx = (key.sr ? 1 : 0) - (key.sl ? 1 : 0); I.fire = !!key.fire || mouse.down; I.lean = (key.leanL ? -1 : 0) + (key.leanR ? 1 : 0);
       I.ads = !!mouse.ads; I.sprint = !!key.sprint;
       p.yaw -= ((key.right ? 1 : 0) - (key.left ? 1 : 0)) * 2.3 * dt;
-      var sens = 0.0022 * (P.num(P.store.get('pdb-msens'), 2, 20, 8) / 8);
+      var sens = 0.0006 * (P.num(P.store.get('pdb-msens'), 2, 20, 8) / 8);
       p.yaw -= mouse.dx * sens; p.pitch = clamp(p.pitch - mouse.dy * sens, -1.4, 1.4); mouse.dx = mouse.dy = 0;
     }
   }
@@ -4463,6 +4508,74 @@
       });
     });
   }
+  // ---------------- tela "Seu soldado" (prévia para aprovar: só aparece com localStorage pdb-avprev = 1) ----------------
+  var AV_ON = P.store.get('pdb-avprev') === '1';
+  function loadAv() { try { return avClean(JSON.parse(P.store.get('pdb-av') || '{}')); } catch (e) { return avClean({}); } }
+  var avt = null;
+  function openAvatar() {
+    var av = loadAv(), tab = 'uni';
+    if (!avt) {
+      avt = document.createElement('div'); avt.id = 'avt'; avt.setAttribute('data-ui', '1'); document.body.appendChild(avt);
+      var cs = document.createElement('style'); cs.textContent = '#avt{position:fixed;inset:0;z-index:41;background:#140e07;color:#f2ead2;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;display:flex;flex-direction:column;padding:max(10px,1.8vh) max(12px,2.4vw);box-sizing:border-box;gap:max(6px,1.2vh)}' +
+        '#avt h2{margin:0;font-family:"Black Ops One",Impact,sans-serif;font-weight:400;font-size:clamp(24px,5vh,52px);color:#ffb34a;line-height:1}#avt .ah{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#avt .ah .sp{flex:1}' +
+        '#avt button{font:inherit;font-size:clamp(14px,2.3vh,24px);font-weight:700;color:#f2ead2;background:rgba(255,255,255,.07);border:2px solid rgba(255,217,160,.28);border-radius:6px;padding:.25em .7em;cursor:pointer}#avt button.sel{background:#ffb34a;color:#1a1209;border-color:#ffb34a}' +
+        '#avt .bd{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,1.3fr);gap:max(10px,1.6vw);flex:1;min-height:0}#avt .pv{position:relative;background:radial-gradient(circle at 50% 60%,#3a2c18,#140e07 70%);border:2px solid rgba(255,217,160,.2);border-radius:10px;min-height:0;overflow:hidden}#avt .pv canvas{width:100%;height:100%;display:block;touch-action:none}#avt .pv small{position:absolute;bottom:8px;left:0;right:0;text-align:center;opacity:.65}' +
+        '#avt .op{display:flex;flex-direction:column;gap:max(6px,1vh);min-height:0;overflow-y:auto}#avt .tabs{display:flex;gap:6px;flex-wrap:wrap}#avt .row{display:flex;gap:6px;flex-wrap:wrap}#avt h3{margin:.2em 0 0;font-size:clamp(14px,2.2vh,22px);color:#ffcf8a;font-weight:700}' +
+        '#avt .sw{width:clamp(30px,5.2vh,48px);height:clamp(30px,5.2vh,48px);padding:0;border-radius:50%}#avt .sw.sel{outline:3px solid #fff;outline-offset:2px;background:inherit}#avt .none{font-size:clamp(12px,1.8vh,16px)}' +
+        '@media (max-height:560px){#avt .bd{grid-template-columns:1fr 1.3fr}}';
+      document.head.appendChild(cs);
+    }
+    avt.innerHTML = '<div class="ah"><h2>Seu soldado</h2><span class="sp"></span><button class="rnd">Aleatório</button><button class="sel ok">Pronto</button></div><div class="bd"><div class="pv"><canvas></canvas><small>arraste para girar</small></div><div class="op"><div class="tabs"></div><div class="body"></div></div></div>';
+    avt.hidden = false;
+    var cv = avt.querySelector('canvas'), rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    rr.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    sc.add(new THREE.HemisphereLight(0xfff2dc, 0x3a2c18, 0.9)); var dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(-2, 4, -3); sc.add(dl);
+    var floor = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 24), new THREE.MeshLambertMaterial({ color: 0x4a3a22 })); floor.position.y = -0.03; sc.add(floor);
+    cam.position.set(0, 1.25, -4.2); cam.lookAt(0, 0.95, 0);
+    var grp = null, rot = 0.5, drag = null, alive = true;
+    function build() {
+      if (grp) sc.remove(grp);
+      var g = soldierGeo(false, P.COLORS ? P.COLORS[0] : '#3fae49', av); grp = new THREE.Group();
+      var hips = new THREE.Group(); hips.position.y = HIP; grp.add(hips);
+      var torso = new THREE.Mesh(g.torso, flatMat); hips.add(torso); var head = new THREE.Mesh(g.head, flatMat); head.position.y = NECK; torso.add(head);
+      var arms = new THREE.Mesh(g.arms, flatMat); arms.position.y = SHO; torso.add(arms);
+      [-0.12, 0.12].forEach(function (x) { var t = new THREE.Mesh(g.thigh, flatMat), sh = new THREE.Mesh(g.shin, flatMat); t.position.set(x, HIP, 0); sh.position.y = -0.42; sh.rotation.x = -0.04; t.add(sh); grp.add(t); });
+      sc.add(grp);
+    }
+    function size() { var r = cv.parentNode.getBoundingClientRect(); rr.setSize(Math.max(50, r.width), Math.max(50, r.height), false); cam.aspect = r.width / Math.max(1, r.height); cam.fov = cam.aspect < 0.8 ? 38 : 30; cam.updateProjectionMatrix(); }
+    function loop() { if (!alive) return; if (!drag) rot += 0.006; if (grp) grp.rotation.y = rot; rr.render(sc, cam); requestAnimationFrame(loop); }
+    cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, r: rot }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
+    cv.addEventListener('pointermove', function (e) { if (drag) rot = drag.r + (e.clientX - drag.x) * 0.012; });
+    cv.addEventListener('pointerup', function () { drag = null; });
+    var TABS = [['uni', 'Uniforme'], ['cab', 'Cabelo'], ['bl', 'Blusa'], ['ca', 'Calça'], ['sp', 'Sapato'], ['cor', 'Cor']];
+    var SW = ['#4a5d36', '#b59a6a', '#6f7377', '#2f3540', '#2f4f7a', '#7a1f24', '#c8272d', '#e07a1f', '#ffcf4a', '#f4f1e8', '#1b1d1f', '#e85a9a', '#3d8f8a', '#6b4a2e'];
+    function opt(label, on, fn) { var b = document.createElement('button'); b.textContent = label; if (on) b.className = 'sel'; b.addEventListener('click', function () { fn(); save(); draw(); }); return b; }
+    function sw(col, on, fn) { var b = document.createElement('button'); b.className = 'sw' + (on ? ' sel' : ''); b.style.background = col; b.setAttribute('aria-label', 'cor'); b.addEventListener('click', function () { fn(); save(); draw(); }); return b; }
+    function sec(t, kids) { var h = document.createElement('h3'); h.textContent = t; var r = document.createElement('div'); r.className = 'row'; kids.forEach(function (k) { r.appendChild(k); }); return [h, r]; }
+    function draw() {
+      var tb = avt.querySelector('.tabs'), body = avt.querySelector('.body'); tb.textContent = ''; body.textContent = '';
+      TABS.forEach(function (t) { tb.appendChild(opt(t[1], t[0] === tab, function () { tab = t[0]; })); });
+      var parts = [];
+      if (tab === 'uni') parts = sec('Uniforme', Object.keys(AV_UNI).map(function (k) { return opt(AV_UNI[k][0], av.uni === k, function () { av.uni = k; av.ca = ''; av.blc = ''; }); }));
+      if (tab === 'cab') parts = sec('Estilo', Object.keys(AV_CAB).map(function (k) { return opt(AV_CAB[k], av.cab === k, function () { av.cab = k; }); })).concat(sec('Cor do cabelo', Object.keys(AV_HAIR).map(function (k) { return sw(AV_HAIR[k], av.cc === k, function () { av.cc = k; }); })));
+      if (tab === 'bl') parts = sec('Modelo', Object.keys(AV_BLUSA).map(function (k) { return opt(AV_BLUSA[k], av.bl === k, function () { av.bl = k; }); })).concat(sec('Cor da blusa', [opt('Do uniforme', !av.blc, function () { av.blc = ''; })].concat(SW.map(function (c) { return sw(c, av.blc === c, function () { av.blc = c; }); }))));
+      if (tab === 'ca') parts = sec('Cor da calça', [opt('Do uniforme', !av.ca, function () { av.ca = ''; })].concat(SW.map(function (c) { return sw(c, av.ca === c, function () { av.ca = c; }); })));
+      if (tab === 'sp') parts = sec('Modelo', Object.keys(AV_SAP).map(function (k) { return opt(AV_SAP[k], av.sp === k, function () { av.sp = k; }); })).concat(sec('Cor do sapato', ['#2b241c', '#1b1d1f', '#6b4a2e', '#f4f1e8', '#c8272d', '#1d6fb8', '#e07a1f'].map(function (c) { return sw(c, av.spc === c, function () { av.spc = c; }); })));
+      if (tab === 'cor') parts = sec('Cor de destaque (braçadeira, faixa do capacete, boné)', [opt('Cor do jogador', !av.cor, function () { av.cor = ''; })].concat(AV_COR.map(function (c) { return sw(c, av.cor === c, function () { av.cor = c; }); })));
+      parts.forEach(function (n) { body.appendChild(n); });
+      build();
+    }
+    function save() { P.store.set('pdb-av', JSON.stringify(av)); }
+    avt.querySelector('.rnd').addEventListener('click', function () { var pk = function (o) { var k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; av = avClean({ uni: pk(AV_UNI), cab: pk(AV_CAB), cc: pk(AV_HAIR), bl: pk(AV_BLUSA), sp: pk(AV_SAP), spc: ['#2b241c', '#1b1d1f', '#f4f1e8', '#6b4a2e'][Math.floor(Math.random() * 4)], cor: AV_COR[Math.floor(Math.random() * AV_COR.length)] }); save(); draw(); });
+    avt.querySelector('.ok').addEventListener('click', function () { alive = false; try { rr.dispose(); } catch (e) { } avt.hidden = true; focusFirst(); });
+    draw(); size(); setTimeout(size, 50); loop();
+    window.addEventListener('resize', size);
+  }
+  if (AV_ON) (function () {
+    var mb = document.createElement('button'); mb.className = 'choice'; mb.id = 'mavt'; mb.innerHTML = '<b>Seu soldado</b><small>Uniforme, cabelo, roupa, sapato e cor</small>';
+    var mm = $('menuMain'), mp = $('mprog'); if (mp && mp.parentNode === mm) mm.insertBefore(mb, mp); else mm.appendChild(mb);
+    mb.addEventListener('click', openAvatar);
+  })();
   $('mtv').addEventListener('click', function () { startHost(true); });
   $('mprog').addEventListener('click', showProgress);
   // botão Arsenal: menu principal, sala de espera e ajustes da partida
@@ -4673,7 +4786,7 @@
 
   // para testes automáticos
   applyGfx();
-  window.__PDB = { get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
+  window.__PDB = { openAvatar: function () { openAvatar(); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
     damageBot: damageBot, AR: AR, arenaText: function () { return arenaText(); },
     setQuality: function (q, sh) { autoQ = false; quality = q; setShadows(sh); resize(); }, setPreset: setPreset, setWeather: setWeather, sky: sky, hemi: hemi, sun: sun, fogc: function () { return scene.fog.color; }, gfx: function () { return gfx; }, tod: tod, setTod: function (t) { TOD_START[0] = TOD_START[1] = TOD_START[2] = TOD_START[3] = TOD_START[4] = t; } };
   Object.defineProperty(window.__PDB, 'bots', { get: function () { return bots; } });
