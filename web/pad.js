@@ -212,6 +212,7 @@
     dirty = false; lastSend = now;
     var pr = { pad: code, id: myId, n: name, km: kbm.on && kbm.locked ? 1 : 0, lq: st.lq ? 1 : 0, af: P.store.get('pdb-autofire') === '0' || (kbm.on && kbm.locked) ? 0 : 1, mx: st.mx, my: st.my, yaw: st.yaw, pit: st.pit, f: st.f, s: st.s, j: st.j, r: st.r, i: st.i, ih: st.ih, w: st.w, a: st.a, gr: st.n, c: st.c, sp: st.sp, mm: st.mm, gt: st.gt, wb: st.wb, ga: st.ga ? 1 : 0, mic: mic.on ? 1 : 0, dr: st.dr, pg: st.pg, sl: st.sl || 0, sls: st.sls || 0, kb: kbm.on ? 1 : 0, g: gCount, t: Math.round(now) };
     if (mic.out && Date.now() - mic.outT < 1500) pr.vc = mic.out; else pr.vc = null;
+    var myAv = P.store.get('pdb-av'); if (myAv && myAv.length < 600) pr.av = myAv; // soldado escolhido neste celular
     pr.ao = ars.open ? 1 : 0; pr.gp = st.gp === undefined ? 0.5 : st.gp; if (ars.lo) pr.lo = [ars.seq, ars.lo];
     try { room.presence(pr).catch(function () { }); } catch (e) { }
   }

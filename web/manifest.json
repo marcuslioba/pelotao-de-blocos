@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-27",
+  "version": "2026.12.31-28",
   "server": 6,
   "files": {
     "app.webmanifest": "9ad53ada5c3aed26e26b67ce8f2dc004e94182c1c541265ef968bb49cae495a5",
@@ -25,7 +25,7 @@
     "common.js": "1e6cce81ba684fb5054c0badab53fe5726796e8d10d600305cf8a58bc10d6140",
     "engatilha.mp3": "dd8ee9c84fd96aef9640882aa9f4023c8bb7c1d1f1624caa90c086a39dc71dd2",
     "ferrolho.mp3": "c4a938360bb1c26004cfdded5ca4d2c7af2fb4dc3e5463d3b0a5aeb4500873a1",
-    "game.js": "81b503b7e21d0710b7c3cf3f7b7faff3cd97f1637d93439c69c5157dd841aba2",
+    "game.js": "57661c040c95163bf6f3d15f78a036c7b798dc6420a08ae3a290f916d7d78985",
     "helice.mp3": "ce5517f49d8e9ac2e13adddb5f542116b345971b35fe38e21a803f8bd3412246",
     "icone-180.png": "87d99ccb46021001b544ab4d844bbec469b6143b550d7878f49a608994773b7c",
     "icone-192.png": "eabd77fc7660798f13027b1833829518ac8c9e617e67e5a91653e50f4b637988",
@@ -43,7 +43,7 @@
     "musica-3.mp3": "b24c0291266b4cd4fa8551608622be61806fe517385fbba91ec76dd72aeae59e",
     "musica-4.mp3": "c71d0f35f874fc8eb6bebc7303626f04ac82381668d8dffe8e220682a6989c11",
     "musica-partida.mp3": "3ffb0dc0d4f15cacdcf29d7506b955d21d550c8efda59ff2f413fdcf777ae6b7",
-    "pad.js": "8e4d9bd1f2b568ce3c8ce6acfc3c034f565c8d1ad6f584a1c8652ab64da40c76",
+    "pad.js": "9dd3bbf5a8eb9c282af0f05de2c8afe50416fd1cdc94d264333f10d7cff1bba8",
     "qrcode.min.js": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
     "recarga-pente.mp3": "f08acc403e465684575c3146f8380d33d5f3f634fe7729c530f4ca63ffac09d3",
     "recarga-pistola.mp3": "99f5ca1965afd492a1cafcd306aca42b1ce2d25bad6792ac9dc1b8e9104a9395",

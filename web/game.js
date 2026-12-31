@@ -125,7 +125,7 @@
   var hemi = new THREE.HemisphereLight(0xd7e8f4, 0x4f5a34, 0.55); scene.add(hemi);
   var sun = new THREE.DirectionalLight(0xfff0d2, 1.05);
   sun.position.set(W.CX + 50, 80, W.CZ - 35); sun.target.position.set(W.CX, 0, W.CZ);
-  sun.castShadow = true; var smz = gfx.preset === 'ultra' ? 3072 : gfx.preset === 'alto' ? 2048 : 1536; sun.shadow.mapSize.set(smz, smz);
+  sun.castShadow = true; var smz = gfx.preset === 'ultra' ? 4096 : gfx.preset === 'alto' ? 2048 : 1536; sun.shadow.mapSize.set(smz, smz);
   var sc = sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 10; sc.far = 260;
   var shadowFocus = { x: W.CX, z: W.CZ };
   sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05;
@@ -136,12 +136,12 @@
     var rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false });
     var hasDepth = false; try { if (renderer.capabilities.isWebGL2 || renderer.extensions.get('WEBGL_depth_texture')) { rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.type = THREE.UnsignedIntType; hasDepth = true; } } catch (e) { hasDepth = false; }
     var mat0 = new THREE.ShaderMaterial({
-      uniforms: { tD: { value: rt.texture }, res: { value: new THREE.Vector2(4, 4) }, aa: { value: 1 }, fx: { value: 1 }, night: { value: 0 }, hurt: { value: 0 }, gas: { value: 0 }, gt: { value: 0 }, tZ: { value: hasDepth ? rt.depthTexture : null }, tB: { value: null }, tR: { value: null }, tF: { value: null }, nf: { value: new THREE.Vector2(0.1, 260) }, eff: { value: new THREE.Vector4(0, 0, 0, 0) }, eff2: { value: new THREE.Vector4(0, 0, 0, 0) }, iVP: { value: new THREE.Matrix4() }, pVP: { value: new THREE.Matrix4() }, focus: { value: new THREE.Vector2(0, 0) } },
+      uniforms: { tD: { value: rt.texture }, res: { value: new THREE.Vector2(4, 4) }, aa: { value: 1 }, fx: { value: 1 }, night: { value: 0 }, hurt: { value: 0 }, gas: { value: 0 }, gt: { value: 0 }, tZ: { value: hasDepth ? rt.depthTexture : null }, tB: { value: null }, tR: { value: null }, tF: { value: null }, nf: { value: new THREE.Vector2(0.1, 260) }, eff: { value: new THREE.Vector4(0, 0, 0, 0) }, eff2: { value: new THREE.Vector4(0, 0, 0, 0) }, iVP: { value: new THREE.Matrix4() }, pVP: { value: new THREE.Matrix4() }, focus: { value: new THREE.Vector2(0, 0) }, camP: { value: new THREE.Vector3() }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 0.85, 0.6) }, hazeC: { value: new THREE.Color(0.8, 0.85, 0.9) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: [
         'uniform sampler2D tD; uniform vec2 res; uniform float aa; uniform float fx; uniform float night; uniform float hurt; uniform float gas; uniform float gt; varying vec2 vUv;',
         // efeitos do gráfico Alto/Ultra: eff = (bloom, oclusão, raios de sol, desfoque de fundo), eff2 = (desfoque de movimento, ...)
-        'uniform sampler2D tZ; uniform sampler2D tB; uniform sampler2D tR; uniform sampler2D tF; uniform vec2 nf; uniform vec4 eff; uniform vec4 eff2; uniform mat4 iVP; uniform mat4 pVP; uniform vec2 focus;',
+        'uniform sampler2D tZ; uniform sampler2D tB; uniform sampler2D tR; uniform sampler2D tF; uniform vec2 nf; uniform vec4 eff; uniform vec4 eff2; uniform mat4 iVP; uniform mat4 pVP; uniform vec2 focus; uniform vec3 camP; uniform vec3 sunD; uniform vec3 sunC; uniform vec3 hazeC;',
         'float lin(float d){ return nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }',
         'float lu(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
         'vec3 fxaa(vec2 uv){ vec2 px = 1.0 / res;',
@@ -163,9 +163,15 @@
         ' if (eff.w > 0.5) { float coc = focus.y > 0.5 ? smoothstep(focus.x * 1.35 + 1.5, focus.x * 3.0 + 6.0, z0) : smoothstep(70.0, 140.0, z0) * 0.55; if (d0 >= 0.99999) coc = focus.y > 0.5 ? 1.0 : 0.4; c = mix(c, texture2D(tF, vUv).rgb, clamp(coc, 0.0, 1.0)); }',
         ' if (eff.y > 0.5 && d0 < 0.99999) { float r = clamp(36.0 / z0, 1.5, 22.0) * res.y / 720.0; float oc = 0.0;',
         '  for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39; vec2 o = vec2(cos(a), sin(a)) * r * (0.55 + 0.45 * mod(float(i), 2.0)) / res; float zs = lin(texture2D(tZ, vUv + o).r); float dz = z0 - zs; oc += step(0.06, dz) * (1.0 - smoothstep(0.4, 2.2 + z0 * 0.03, dz)); }',
-        '  c *= 1.0 - clamp(oc / 8.0, 0.0, 1.0) * 0.55 * (1.0 - smoothstep(60.0, 110.0, z0)); }',
+        '  c *= 1.0 - clamp(oc / 8.0, 0.0, 1.0) * (eff2.z > 0.5 ? 0.85 : 0.55) * (1.0 - smoothstep(60.0, 110.0, z0)); }',
+        // Ultra: luz do sol espalhada na névoa (dispersão), mais forte olhando para o sol e com a distância
+        ' if (eff2.z > 0.5) { vec4 wq = iVP * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); wq /= wq.w; vec3 vd = normalize(wq.xyz - camP); float mu = max(dot(vd, sunD), 0.0); float sky = step(0.99999, d0);',
+        '  float fa = sky > 0.5 ? 1.0 : 1.0 - exp(-z0 * 0.016); vec3 sc = sunC * (pow(mu, 6.0) * 0.32 + pow(mu, 60.0) * 0.55) * fa * (1.0 - night * 0.9);',
+        '  c = mix(c, mix(hazeC, sunC, pow(mu, 3.0)), (sky > 0.5 ? 0.0 : fa) * 0.28 * (1.0 - night * 0.6)) + sc * eff2.w; }',
         ' if (eff.x > 0.5) c += texture2D(tB, vUv).rgb * 0.45;',
         ' if (eff.z > 0.5) c += texture2D(tR, vUv).rgb * (1.0 - night * 0.8);',
+        ' if (eff2.z > 0.5) { float l2 = lu(c); c = mix(c, c * vec3(0.92, 1.0, 1.08), (1.0 - smoothstep(0.0, 0.45, l2)) * 0.5); c = mix(c, c * vec3(1.08, 1.0, 0.9), smoothstep(0.5, 1.0, l2) * 0.6); c = (c - 0.5) * 1.08 + 0.5;',
+        '  c += (fract(sin(dot(vUv * res + gt * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.025; }',
         ' if (fx > 0.5) { float l = lu(c); c = mix(vec3(l), c, 1.05 - night * 0.2); c = (c - 0.5) * 1.04 + 0.52;',
         '  c *= mix(vec3(1.0), vec3(0.78, 0.86, 1.12), night * 0.6);',
         '  vec2 q = vUv - 0.5; float v = smoothstep(0.85, 0.25, length(q * vec2(1.1, 1.0))); c *= mix(0.78 - night * 0.15, 1.0, v); }',
@@ -191,8 +197,8 @@
     var down = M('uniform sampler2D tD; uniform vec2 px; varying vec2 vUv; void main(){ gl_FragColor = vec4((texture2D(tD, vUv + px * vec2(-1.0,-1.0)).rgb + texture2D(tD, vUv + px * vec2(1.0,-1.0)).rgb + texture2D(tD, vUv + px * vec2(-1.0,1.0)).rgb + texture2D(tD, vUv + px).rgb) * 0.25, 1.0); }', { tD: { value: post.rt.texture }, px: { value: new THREE.Vector2() } });
     var blur = M('uniform sampler2D tD; uniform vec2 dir; varying vec2 vUv; void main(){ vec3 c = texture2D(tD, vUv).rgb * 0.227; c += (texture2D(tD, vUv + dir * 1.385).rgb + texture2D(tD, vUv - dir * 1.385).rgb) * 0.316; c += (texture2D(tD, vUv + dir * 3.231).rgb + texture2D(tD, vUv - dir * 3.231).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }', { tD: { value: null }, dir: { value: new THREE.Vector2() } });
     var rays = M('uniform sampler2D tD; uniform sampler2D tZ; uniform vec2 sun; uniform float k; varying vec2 vUv; void main(){ vec2 d = (vUv - sun) / 28.0; vec2 uv = vUv; float w = 1.0; vec3 acc = vec3(0.0);' +
-      ' for (int i = 0; i < 28; i++) { uv -= d; vec2 cu = clamp(uv, 0.001, 0.999); float sky = step(0.99999, texture2D(tZ, cu).r); vec3 s = texture2D(tD, cu).rgb; acc += s * sky * smoothstep(0.55, 1.0, dot(s, vec3(0.333))) * w; w *= 0.95; }' +
-      ' float fall = 1.0 - smoothstep(0.1, 0.9, distance(vUv, sun)); gl_FragColor = vec4(acc / 28.0 * k * fall * vec3(1.0, 0.92, 0.76), 1.0); }', { tD: { value: post.rt.texture }, tZ: { value: post.mat.uniforms.tZ.value }, sun: { value: new THREE.Vector2(0.5, 0.5) }, k: { value: 1 } });
+      ' for (int i = 0; i < 28; i++) { uv -= d; vec2 cu = clamp(uv, 0.001, 0.999); float sky = step(0.99999, texture2D(tZ, cu).r); vec3 s = texture2D(tD, cu).rgb; float near = 1.0 - smoothstep(0.0, 0.32, distance(cu, sun)); acc += (s * 0.5 + 0.5) * sky * max(near * near, smoothstep(0.6, 1.0, dot(s, vec3(0.333)))) * w; w *= 0.96; }' +
+      ' float fall = 1.0 - smoothstep(0.05, 1.0, distance(vUv, sun)); gl_FragColor = vec4(acc / 28.0 * k * fall * vec3(1.0, 0.86, 0.66), 1.0); }', { tD: { value: post.rt.texture }, tZ: { value: post.mat.uniforms.tZ.value }, sun: { value: new THREE.Vector2(0.5, 0.5) }, k: { value: 1 } });
     var scn = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bright); quad.frustumCulled = false; scn.add(quad);
     function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(scn, cam); }
     function blur2(src, tmp, w, h) { blur.uniforms.tD.value = src.texture; blur.uniforms.dir.value.set(1 / w, 0); pass(blur, tmp); blur.uniforms.tD.value = tmp.texture; blur.uniforms.dir.value.set(0, 1 / h); pass(blur, src); }
@@ -228,6 +234,20 @@
     c.putImageData(img, 0, 0); var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   })();
   var groundMatHi = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 4, specular: 0x111111, normalMap: groundTex, normalScale: new THREE.Vector2(0.7, 0.7) });
+  // Ultra: paredes, casas e objetos com relevo fino (bump), aspereza que varia (rugosidade) e reflexo do céu (mapa do ambiente)
+  var propMeshes = [], SKY_LAYER = 3;
+  var skyCube = new THREE.WebGLCubeRenderTarget(64, { format: THREE.RGBFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  var skyCubeCam = new THREE.CubeCamera(1, 400, skyCube); skyCubeCam.layers.set(SKY_LAYER); var skyCubeT = -1;
+  var propMatHi = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: 0x262626, envMap: skyCube.texture, reflectivity: 0.1, combine: THREE.MixOperation });
+  propMatHi.onBeforeCompile = function (sh) {
+    var NZ = 'float pdbH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' +
+      'float pdbN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(pdbH(i), pdbH(i + vec3(1,0,0)), f.x), mix(pdbH(i + vec3(0,1,0)), pdbH(i + vec3(1,1,0)), f.x), f.y), mix(mix(pdbH(i + vec3(0,0,1)), pdbH(i + vec3(1,0,1)), f.x), mix(pdbH(i + vec3(0,1,1)), pdbH(i + vec3(1,1,1)), f.x), f.y), f.z); }\n';
+    sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN;\n' + NZ + sh.fragmentShader
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 wp = vWP * 2.4; float e = 0.08, n0 = pdbN(wp) + 0.5 * pdbN(wp * 2.7); vec3 gr = vec3(pdbN(wp + vec3(e,0,0)) + 0.5 * pdbN((wp + vec3(e,0,0)) * 2.7) - n0, pdbN(wp + vec3(0,e,0)) + 0.5 * pdbN((wp + vec3(0,e,0)) * 2.7) - n0, pdbN(wp + vec3(0,0,e)) + 0.5 * pdbN((wp + vec3(0,0,e)) * 2.7) - n0) / e; gr -= dot(gr, vWN) * vWN; normal = normalize(normal - (viewMatrix * vec4(gr, 0.0)).xyz * 0.045); }')
+      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n specularStrength *= 0.25 + 1.1 * pdbN(vWP * 0.8);');
+  };
+  function updateSkyCube() { if (gfx.preset !== 'ultra') return; if (Math.abs(tod.t - skyCubeT) < 0.01 && skyCubeT >= 0) return; skyCubeT = tod.t; var cp = locals()[0]; skyCubeCam.position.copy(cp && cp.cam ? cp.cam.position : sky.position); sky.position.copy(skyCubeCam.position); sky.updateMatrixWorld(true); skyCubeCam.update(renderer, scene); }
   var treeMeshes = [], detailMeshes = [], detailT = 0;
   function detailLOD(dt) {
     detailT -= dt; if (detailT > 0) return; detailT = 0.5;
@@ -235,7 +255,7 @@
     if (!eyes.length && attract) eyes = [attract.position];
     detailMeshes.forEach(function (m) { var v = false; if (on) for (var i = 0; i < eyes.length; i++) if (Math.hypot(eyes[i].x - m.userData.cx, eyes[i].z - m.userData.cz) < 75) { v = true; break; } m.visible = v; });
   }
-  function richMats() { var hi = gfx.preset !== 'baixo' && !(gfx.preset === 'custom' && !gfx.fx) && !(gfx.preset === 'auto' && TV_UA); if (terrainMesh) terrainMesh.material = hi ? groundMatHi : flatMat; treeMeshes.forEach(function (m) { m.material = hi ? leafMat : flatMat; }); }
+  function richMats() { var hi = gfx.preset !== 'baixo' && !(gfx.preset === 'custom' && !gfx.fx) && !(gfx.preset === 'auto' && TV_UA); if (terrainMesh) terrainMesh.material = hi ? groundMatHi : flatMat; treeMeshes.forEach(function (m) { m.material = hi ? leafMat : flatMat; }); var ul = gfx.preset === 'ultra'; propMeshes.forEach(function (m) { m.material = ul ? propMatHi : flatMat; }); detailMeshes.forEach(function (m) { m.material = ul ? propMatHi : flatMat; }); }
   var basicV = new THREE.MeshBasicMaterial({ vertexColors: true });
   var terrainMesh, waterMesh, chunkMeshes = [];
   var worldReady = false, builtSeed = -1, builtMap = '';
@@ -250,7 +270,7 @@
     var tg0 = W.terrainGeometry && terrainMesh.geometry, pa = tg0.attributes.position, uv = new Float32Array(pa.count * 2);
     for (var ui = 0; ui < pa.count; ui++) { uv[ui * 2] = pa.getX(ui) / 3; uv[ui * 2 + 1] = pa.getZ(ui) / 3; } tg0.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     treeMeshes = [];
-    W.propsGeometry().forEach(function (g) { var m = new THREE.Mesh(g, flatMat); m.castShadow = !g.userData.flat; m.receiveShadow = true; chunkMeshes.push(m); });
+    propMeshes = []; W.propsGeometry().forEach(function (g) { var m = new THREE.Mesh(g, flatMat); m.castShadow = !g.userData.flat; m.receiveShadow = true; chunkMeshes.push(m); propMeshes.push(m); });
     W.treesGeometry().forEach(function (g) { var m = new THREE.Mesh(g, flatMat); m.castShadow = true; m.receiveShadow = true; chunkMeshes.push(m); treeMeshes.push(m); });
     // detalhes finos (móveis completos, faróis, capim): só do Médio para cima e só perto de alguém
     detailMeshes = []; var dk = W.detailCenters ? W.detailCenters() : [];
@@ -365,6 +385,7 @@
     scene.add(m); return m;
   })();
 
+  sky.layers.enable(SKY_LAYER); clouds.layers.enable(SKY_LAYER); if (sunSprite) sunSprite.layers.enable(SKY_LAYER); // o céu também vai para o mapa do ambiente do Ultra
   // água do Alto/Ultra: ondas, brilho do sol e reflexo (no Ultra, reflexo de verdade do cenário)
   var waterLo = new THREE.MeshLambertMaterial({ color: 0x4fb3c4, transparent: true, opacity: 0.8 });
   var reflRT = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
@@ -599,9 +620,10 @@
   var AV_SAP = { coturno: 'Coturno', tenis: 'Tênis', bota: 'Bota curta' };
   var AV_COR = ['#c8272d', '#e07a1f', '#ffcf4a', '#2f7d3a', '#1d6fb8', '#7a3fa0', '#e85a9a', '#f4f1e8', '#1b1d1f'];
   var AV_DEF = { uni: 'verde', cab: 'capacete', cc: 'preto', bl: 'colete', blc: '', ca: '', sp: 'coturno', spc: '#2b241c', cor: '' };
+  function avHas(t, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(t, k); }
   function avClean(a) { a = a && typeof a === 'object' ? a : {}; var o = {}, hx6 = /^#[0-9a-f]{6}$/i;
-    o.uni = AV_UNI[a.uni] ? a.uni : AV_DEF.uni; o.cab = AV_CAB[a.cab] ? a.cab : AV_DEF.cab; o.cc = AV_HAIR[a.cc] ? a.cc : AV_DEF.cc; o.bl = AV_BLUSA[a.bl] ? a.bl : AV_DEF.bl;
-    o.blc = hx6.test(a.blc || '') ? a.blc : ''; o.ca = hx6.test(a.ca || '') ? a.ca : ''; o.sp = AV_SAP[a.sp] ? a.sp : AV_DEF.sp; o.spc = hx6.test(a.spc || '') ? a.spc : AV_DEF.spc; o.cor = hx6.test(a.cor || '') ? a.cor : ''; return o; }
+    o.uni = avHas(AV_UNI, a.uni) ? a.uni : AV_DEF.uni; o.cab = avHas(AV_CAB, a.cab) ? a.cab : AV_DEF.cab; o.cc = avHas(AV_HAIR, a.cc) ? a.cc : AV_DEF.cc; o.bl = avHas(AV_BLUSA, a.bl) ? a.bl : AV_DEF.bl;
+    o.blc = hx6.test(a.blc || '') ? a.blc : ''; o.ca = hx6.test(a.ca || '') ? a.ca : ''; o.sp = avHas(AV_SAP, a.sp) ? a.sp : AV_DEF.sp; o.spc = hx6.test(a.spc || '') ? a.spc : AV_DEF.spc; o.cor = hx6.test(a.cor || '') ? a.cor : ''; return o; }
   function soldierGeo(bot, color, av) {
     av = bot ? null : av ? avClean(av) : null;
     var key = 'r' + (bot ? 'bot' : 'p') + (color || '') + (av ? JSON.stringify(av) : '');
@@ -683,6 +705,14 @@
     [torso, head, arms, L[0], L[1], R[0], R[1]].forEach(function (m) { m.castShadow = gfx.shadows === 2; });
     scene.add(root);
     return { root: root, body: torso, hips: hips, torso: torso, head: head, arms: arms, legL: L[0], legR: R[0], shinL: L[1], shinR: R[1], flash: flash, chute: chute, blob: blob() };
+  }
+  // soldado escolhido na tela "Seu soldado" (aprovada pelo Marcus em 31/12): troca as peças do boneco deste jogador
+  function setAv(p, raw) {
+    if (!p || !p.model || raw === undefined || raw === null) return; var av;
+    try { if (typeof raw === 'string') { if (raw.length > 600) return; raw = JSON.parse(raw); } av = avClean(raw); } catch (e) { return; }
+    var k = JSON.stringify(av); if (p.avS === k) return; p.avS = k;
+    var g = soldierGeo(false, p.color, av), m = p.model; m.torso.geometry = g.torso; m.head.geometry = g.head; m.arms.geometry = g.arms;
+    m.legL.geometry = g.thigh; m.legR.geometry = g.thigh; m.shinL.geometry = g.shin; m.shinR.geometry = g.shin;
   }
   function chuteGeo() {
     if (GEO.chute) return GEO.chute;
@@ -822,6 +852,10 @@
   }
   var ringGeo = new THREE.RingGeometry(0.42, 0.55, 14); ringGeo.rotateX(-Math.PI / 2);
   var ringMats = {};
+  // instâncias: todos os anéis de itens no chão saem num desenho só (antes era um desenho por item)
+  var ringIM = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }), 1200);
+  ringIM.count = 0; ringIM.frustumCulled = false; ringIM.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(ringIM);
+  function fillRings() { var ri = 0; for (var id in items) { var r = items[id].ring; if (!r.visible) continue; r.updateMatrix(); ringIM.setMatrixAt(ri, r.matrix); ringIM.setColorAt(ri, r.userData.c); if (++ri >= 1200) break; } ringIM.count = ri; ringIM.instanceMatrix.needsUpdate = true; if (ringIM.instanceColor) ringIM.instanceColor.needsUpdate = true; }
   function ringMat(c) { if (!ringMats[c]) ringMats[c] = new THREE.MeshBasicMaterial({ color: new THREE.Color(c), transparent: true, opacity: 0.75, depthWrite: false }); return ringMats[c]; }
 
   // baú (abre com PEGAR)
@@ -904,8 +938,8 @@
   function addItem(id, kind, x, y, z) {
     if (items[id]) return items[id];
     var m = new THREE.Mesh(itemGeo(kind), flatMat), rar = itemRar(id, kind);
-    var ring = new THREE.Mesh(ringGeo, ringMat(kind.indexOf('w_') === 0 ? RAR[rar].col : RARITY[kind] || '#fff'));
-    m.position.set(x, y, z); ring.position.set(x, y + 0.04, z); scene.add(m); scene.add(ring);
+    var ring = new THREE.Object3D(); ring.userData.c = new THREE.Color(kind.indexOf('w_') === 0 ? RAR[rar].col : RARITY[kind] || '#fff');
+    m.position.set(x, y, z); ring.position.set(x, y + 0.04, z); scene.add(m);
     if (rar === 2) ring.scale.set(1.35, 1, 1.35);
     return (items[id] = { id: id, kind: kind, x: x, y: y, z: z, m: m, ring: ring, ph: rnd() * 6, rar: rar });
   }
@@ -949,7 +983,7 @@
     if (src !== 'net' && src !== 'other') { p.prog = loadProg(id); p.lv = levelOf(p.prog.xp); }
     p.team = teamOf(slot);
     WLIST.forEach(function (w) { p.res[w] = 0; }); p.res.pistola = 36;
-    p.model = soldierModel(false, p.color);
+    p.model = soldierModel(false, p.color); if (src === 'dev') setAv(p, loadAv());
     if (src !== 'net' && src !== 'other') {
       p.cam = new THREE.PerspectiveCamera(72, 16 / 9, 0.15, 200); p.cam.rotation.order = 'YXZ'; scene.add(p.cam); // perto maior = profundidade mais precisa longe (a arma tem passada própria)
       p.gun = new THREE.Group(); p.cam.add(p.gun); p.gunBase = new THREE.Group(); p.gunBase.scale.set(0.5, 0.5, 0.5); p.gunBase.position.set(0.075, -0.03, 0); p.gun.add(p.gunBase);
@@ -1029,7 +1063,9 @@
     addPing(p.slot, hx, hy, hz, label, 15); A.ui();
     if (G.role === 'client') myPing = [++pingSeq, q10(hx), q10(hy), q10(hz), label];
   }
-  function updatePings(dt) { pings.forEach(function (q) { q.t -= dt; }); pings = pings.filter(function (q) { return q.t > 0; }); }
+  var shotMarks = []; // inimigo que atira aparece uns segundos no mapa (marca vermelha onde atirou)
+  function markShot(x, z) { for (var i = 0; i < shotMarks.length; i++) if (Math.abs(shotMarks[i].x - x) + Math.abs(shotMarks[i].z - z) < 3) { shotMarks[i].t = 3; return; } if (shotMarks.length < 80) shotMarks.push({ x: x, z: z, t: 3 }); }
+  function updatePings(dt) { pings.forEach(function (q) { q.t -= dt; }); pings = pings.filter(function (q) { return q.t > 0; }); shotMarks.forEach(function (q) { q.t -= dt; }); shotMarks = shotMarks.filter(function (q) { return q.t > 0; }); }
   var pingV = null;
   function drawPings(p, vx, vy, vw, vh, u) {
     if (!pings.length || !p.cam) return;
@@ -1125,7 +1161,7 @@
   }
   function resetPlayer(p) {
     var rp = routePos(0);
-    p.x = rp.x; p.z = rp.z; p.y = rp.y; p.vy = 0; p.hp = 100; p.ar = 0; p.arL = 0; p.segs = []; p.state = 'plane';
+    p.x = rp.x; p.z = rp.z; p.y = rp.y; p.vy = 0; p.hp = 100; p.ar = 0; p.arL = 0; p.segs = []; p.state = 'plane'; p.deathCam = null; p.nemesis = null; p.qeOff = null;
     p.w = ['pistola', null]; p.cur = 0; p.mag = [12, 0]; WLIST.forEach(function (w) { p.res[w] = 0; }); p.res.pistola = 36;
     p.veh = null; p.seat = -1; p.rar = [0, 0]; p.card = null; p.att = [buildAtt(p, 'pistola'), {}]; p.ads = false; p.hsK = 0; p.killMark = 0; p.chalPop = null; p.gren = skill(p, 'gren'); p.smk = 1; p.gtype = gtypeMem[p.id || p.slot] || 'frag'; p.blade = false; p.noAuto = 0; p.xpMatch = 0; p.shake = 0; p.melee = 'faca'; p.shield = 0; p.swing = 0;
     if (p.meleeMesh) { p.meleeMesh.geometry = fpMeleeGeo('faca'); p.shieldMesh.visible = false; }
@@ -1546,11 +1582,10 @@
     // Q / E: inclinar para espiar da cobertura (o corpo sai meio metro para o lado; andar cancela)
     var qe = p.state === 'alive' && !p.veh && !down && I.lean ? (I.lean > 0 ? 1 : -1) : 0;
     if (qe && Math.hypot(I.mx, I.my) > 0.3) qe = 0;
-    if (qe !== (p.qe || 0)) {
-      if (p.qeOff) { var bx0 = -p.qeOff.x, bz0 = -p.qeOff.z; W.move(p, bx0, bz0, 0.001, down ? 0.7 : 1.75); p.qeOff = null; }
-      if (qe) { var rx0 = Math.cos(p.yaw) * 0.5 * qe, rz0 = -Math.sin(p.yaw) * 0.5 * qe, x0 = p.x, z0 = p.z; W.move(p, rx0, rz0, 0.001, 1.75); p.qeOff = { x: p.x - x0, z: p.z - z0 }; }
-      p.qe = qe;
-    }
+    p.qe = qe; // o corpo desliza meio metro para o lado aos poucos (entra e sai suave, sem salto)
+    var qo = p.qeOff || (p.qeOff = { x: 0, z: 0 }), qtx = qe ? Math.cos(p.yaw) * 0.5 * qe : 0, qtz = qe ? -Math.sin(p.yaw) * 0.5 * qe : 0, qk = Math.min(1, dt * 7);
+    var qsx = (qtx - qo.x) * qk, qsz = (qtz - qo.z) * qk;
+    if (Math.abs(qsx) + Math.abs(qsz) > 0.0004) { var qx0 = p.x, qz0 = p.z; W.move(p, qsx, qsz, 0.001, down ? 0.7 : 1.75); qo.x += p.x - qx0; qo.z += p.z - qz0; if (!qe && Math.abs(qo.x) + Math.abs(qo.z) < 0.01) { qo.x = 0; qo.z = 0; } }
     p.sprint = !!I.sprint && I.my > 0.3 && !p.ads && !down && !p.crouch && p.reload <= 0 && !I.fire && !(p.sprintBlk > 0);
     if (p.slide > 0) p.slide -= dt;
     var spd = down ? 0.9 : p.slide > 0 ? 6 + p.slide * 8 : (p.wet ? 3 : p.sprint ? 7.6 : p.crouch ? 2.6 : 5) * skill(p, 'speed') * (p.ads ? 0.6 : 1);
@@ -1676,7 +1711,7 @@
     p.zoom = 1; p.runK = 0;
   }
   function placeModel(p, speed) {
-    var m = p.model, s = p.state;
+    var m = p.model, s = p.state; if (s === 'out' && p.deathCam && G.t < p.deathCam.end) s = 'down'; // na câmera de morte o corpo aparece caído
     m.root.visible = s !== 'plane' && s !== 'out';
     m.root.position.set(p.x, p.y - p.step, p.z); m.root.rotation.y = p.yaw;
     m.root.rotation.order = 'YXZ';
@@ -1711,6 +1746,11 @@
     if (!p.cam) return;
     var c = p.cam;
     if (window.__camOv && p === players[0]) { var co = window.__camOv; c.position.set(co.x, co.y, co.z); c.rotation.set(co.pitch, co.yaw, 0); p.gun.visible = false; return; } // só para fotos de teste
+    var dc = p.deathCam; if (dc && G.t < dc.end && (p.state === 'down' || p.state === 'out')) { // câmera de morte: por cima do ombro de quem atirou, olhando para você
+      var kk = dc.k, kdx = p.x - kk.x, kdz = p.z - kk.z, kdl = Math.hypot(kdx, kdz) || 1, kux = kdx / kdl, kuz = kdz / kdl;
+      c.position.set(kk.x - kux * 2.6 - kuz * 1.2, (kk.y || 0) + 2.5, kk.z - kuz * 2.6 + kux * 1.2); c.lookAt(p.x, p.y + 0.8, p.z);
+      p.gun.visible = false; p.zoom = 1; p.runK = 0; return;
+    }
     if (inPlane) { // vista de fora do avião, girando em volta dele com mouse, toque ou controle
       var rp = routePos(route.t), pt = clamp(p.pitch, -1.1, 0.5), dd = 16;
       c.position.set(rp.x + Math.sin(p.yaw) * Math.cos(pt) * dd, rp.y + 2 - Math.sin(pt) * dd, rp.z + Math.cos(p.yaw) * Math.cos(pt) * dd);
@@ -1759,12 +1799,12 @@
     if (p.state !== 'alive') return;
     if (!zoneHurt && p.segs && p.segs.length) { // o escudo de cima segura parte do tiro; quando acaba, quebra aquela parte
       var sg = p.segs[p.segs.length - 1], ab = Math.min(sg.hp, dmg * (0.7 + skill(p, 'armor'))); sg.hp -= ab; dmg -= ab;
-      if (sg.hp <= 0.5) { p.segs.pop(); p.armorBreak = 0.6; A.armor(); burst(p.x, p.y + 1.2, p.z, 'armor', 14); if (!p.segs.length) toast(p.name + ': escudo acabou!', 1.5); }
+      if (sg.hp <= 0.5) { p.segs.pop(); p.armorBreak = 0.8; p.armorAll = !p.segs.length; A.armor(); if (locals().length > 1) burst(p.x, p.y + 1.2, p.z, 'armor', 14); }
       syncAr(p);
     }
     if (!zoneHurt) { p.shake = Math.max(p.shake, 0.35); if (p.src === 'dev' && G.touch && touchCtl) touchCtl.vib(40); }
     p.hp -= dmg; p.hurt = Math.max(p.hurt, zoneHurt ? 0.15 : 0.4);
-    p.hurtDir = from ? angDiff(p.yaw, Math.atan2(-(from.x - p.x), -(from.z - p.z))) : null;
+    p.hurtDir = from ? angDiff(p.yaw, Math.atan2(-(from.x - p.x), -(from.z - p.z))) : null; p.hurtW = from ? Math.atan2(-(from.x - p.x), -(from.z - p.z)) : null; // seta acompanha quando você gira
     if (!zoneHurt) { A.hurt(); if (from && G.t - (p.calmT || -99) > 10) say(p, 'v-inimigo', 15); p.calmT = G.t; }
     else say(p, 'v-gas', 25);
     if (p.hp <= 0) {
@@ -1775,6 +1815,10 @@
       else if (G.mode === 'sq') { p.state = 'down'; p.downT = 30; p.revive = 0; toast(p.name + ' foi abatido! O squad pode levantar.', 3); setTimeout(function () { say(p, 'v-ajuda', 4); }, 600); }
       else if (others.length) { p.state = 'down'; p.downT = 35; p.revive = 0; toast(p.name + ' foi abatido! Fiquem perto para levantar.', 3); setTimeout(function () { say(p, 'v-ajuda', 4); }, 600); }
       else p.state = 'out';
+      if (from && !zoneHurt && from.x !== undefined) { // câmera de morte: alguns segundos pela visão de quem te abateu; e ele vira o alvo da vingança
+        var kw = from.weapon && WEAPONS[from.weapon] ? WEAPONS[from.weapon].name : from.w && WEAPONS[weapon(from)] ? WEAPONS[weapon(from)].name : '';
+        p.deathCam = { k: from, end: G.t + 3.5, nm: from.name || 'Inimigo', wn: kw }; p.nemesis = from.name || null;
+      }
     }
   }
 
@@ -2339,10 +2383,11 @@
   }
   function botShoot(b, p, d, sup) {
     if (smokeBlocks(b.x, b.y + 1.5, b.z, p.x, p.y + 1.3, p.z)) { b.cd = 0.4; return; }
+    markShot(b.x, b.z);
     var sg = b.weapon === 'escopeta';
     // bots sabem usar a bazuca: contra veículo, de vez em quando, um foguete (munição rara: um a cada 14 s, só alguns bots)
     var hT = p.veh && p.veh.t === 'heli';
-    if (p.veh && (hT ? b.i % 2 === 0 : b.i % 4 === 0) && !(b.rkT > 0) && d > 8 && d < (hT ? 95 : 70) && b.veh !== p.veh) { b.rkT = hT ? 11 : 14; var tv = p.veh, ld3 = Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) / 30, ldx = p.x - Math.sin(tv.yaw) * tv.speed * ld3 - b.x, ldy = p.y + (hT ? 0.9 : 0.8) + (tv.vy || 0) * ld3 - (b.y + 1.5), ldz = p.z - Math.cos(tv.yaw) * tv.speed * ld3 - b.z; spawnRocket(b.x, b.y + 1.5, b.z, ldx, ldy, ldz, b, false, G.role !== 'client'); b.cd = 1.6; return; }
+    if (p.veh && b.i % 4 === 0 && !(b.rkT > 0) && !(hT && G.t - (p.veh.boardT || -99) < 8) && d > 8 && d < (hT ? 95 : 70) && b.veh !== p.veh) { b.rkT = hT ? 16 : 14; p.veh.rkWarn = G.t + 2.5; var tv = p.veh, ld3 = Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) / 30, ldx = p.x - Math.sin(tv.yaw) * tv.speed * ld3 - b.x, ldy = p.y + (hT ? 0.9 : 0.8) + (tv.vy || 0) * ld3 - (b.y + 1.5), ldz = p.z - Math.cos(tv.yaw) * tv.speed * ld3 - b.z; spawnRocket(b.x, b.y + 1.5, b.z, ldx, ldy, ldz, b, false, G.role !== 'client'); b.cd = 1.6; return; }
     b.burst++;
     b.cd = sg ? 1.3 + rnd() * 0.6 : b.weapon === 'pistola' ? 0.6 + rnd() * 0.5 : (b.burst % 3 ? 0.14 : 1.1 + rnd() * 0.9);
     b.flash = 0.06; b.f = (b.f + 1) % 100; b.t = p.slot;
@@ -2404,7 +2449,7 @@
     if (!p) return;
     if (k === 'fire' && !key.fire) p.in.tap = true;
     if (k === 'jump' && !e.repeat) p.in.jump = true;
-    if (k === 'grab') { if (p.cover && !G.tv && !p.prompt) key.leanR = 1; else p.in.grab = true; }
+    if (k === 'grab') { if (!G.tv && !p.prompt) key.leanR = 1; else p.in.grab = true; } // E inclina para a direita quando não há nada para pegar (igual ao Q para a esquerda)
     if (k === 'swap' && !e.repeat) p.in.swap = true;
     if (k === 'gren') p.in.gaim = true;
     if (k === 'crouch' && !e.repeat) p.in.crouch = true;
@@ -2539,6 +2584,7 @@
     });
   }
   function readPad(p, pr, k) {
+    if (typeof pr.av === 'string') setAv(p, pr.av);
     var I = p.in;
     I.mx = P.num(pr.mx, -1, 1, 0); I.my = P.num(pr.my, -1, 1, 0); I.fire = !!pr.f; p.autoFire = pr.af !== 0; p.kbm = !!pr.km; // notebook com teclado e mouse
     p.arsOpen = !!pr.ao; // Arsenal aberto no celular/notebook: manda os dados dele
@@ -2549,8 +2595,8 @@
     var s = +pr.s || 0; if (s > k.s) I.tap = true; k.s = s;
     var j = +pr.j || 0; if (j > k.j) I.jump = true; k.j = j;
     var r = +pr.r || 0; if (r > k.r && G.st === 'play') startReload(p); k.r = r;
-    var ii = +pr.i || 0; if (ii > k.i && !(p.kbm && p.cover && !p.prompt)) I.grab = true; k.i = ii; // no notebook, abrigado, o E inclina em vez de pegar
-    I.lean = p.kbm ? (pr.lq ? -1 : 0) + (pr.ih && p.cover && !p.prompt ? 1 : 0) : 0;
+    var ii = +pr.i || 0; if (ii > k.i && !(p.kbm && !p.prompt)) I.grab = true; k.i = ii; // no notebook, abrigado, o E inclina em vez de pegar
+    I.lean = p.kbm ? (pr.lq ? -1 : 0) + (pr.ih && !p.prompt ? 1 : 0) : 0;
     var w = +pr.w || 0; if (w > k.w) I.swap = true; k.w = w;
     var wb = +pr.wb || 0; if (k.wb !== undefined && wb > k.wb) I.wheel = -1; k.wb = wb;
     I.ads = !!pr.a; I.sprint = !!pr.sp;
@@ -2565,6 +2611,7 @@
     var pg = +pr.pg || 0; if (pg > (k.pg || 0)) I.ping = true; k.pg = pg;
   }
   function readClient(p, pr, k) {
+    if (typeof pr.av === 'string') setAv(p, pr.av);
     // posição e estado vêm do próprio aparelho do jogador
     p.net = p.net || {};
     var nx = P.num(pr.x, 0, 2560, 1280) / 10, ny = P.num(pr.y, -100, 1000, 0) / 10, nz = P.num(pr.z, 0, 2560, 1280) / 10, nyaw = P.num(pr.yw, -1e5, 1e5, 0) / 100;
@@ -2617,6 +2664,7 @@
     });
   }
   function remoteShot(p, wk) {
+    if (players.some(function (q) { return q && q !== p && foe(q, p); })) markShot(p.x, p.z);
     p.flash = 0.06;
     var cp = Math.cos(p.pitch), dx = -Math.sin(p.yaw) * cp, dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * cp;
     var o = { x: p.x + dx * 0.8, y: p.y + 1.45, z: p.z + dz * 0.8 }, t = W.ray(o.x, o.y, o.z, dx, dy, dz, 60).t;
@@ -2634,6 +2682,7 @@
       ap.push([p.slot, p.id, p.name.slice(0, 12), q10(p.x), q10(p.y), q10(p.z), Math.round(p.yaw * 100), Math.round(p.pitch * 100), STATES.indexOf(p.state), WLIST.indexOf(weapon(p)), p.fs || 0, Math.round(p.hp), p.kills, Math.hypot(p.in.mx, p.in.my) > 0.2 ? 1 : 0, p.lv || 1, p.pose !== undefined && p.src === 'net' ? p.pose : p.slide > 0 ? 3 : p.crouch ? 1 : p.sprint ? 2 : 0, p.hsK || 0, p.team || 0, p.title || '']);
     });
     var pres = { tv: G.code, h: 1, tvm: G.tv ? 1 : 0, st: G.st, win: G.win ? 1 : 0, md: G.mode || 'coop', gk: G.kind || 'br', ar: isArena() ? arenaPack() : null, wn: G.winner || '', wt: G.winTeam === 0 || G.winTeam === 1 ? G.winTeam : -1, tm: G.mode === 'sq' ? G.teams || null : null, mn: G.mn, sd: G.sd, ws: G.wseed, mp: G.map, pl: pl, ap: ap, wx: weather.rain ? 1 : 0, nb: G.nbots, df: G.diff, gt: hostGt };
+    var avs = null; players.forEach(function (q) { if (q && q.avS) { avs = avs || {}; avs[q.id] = q.avS; } }); if (avs) pres.avs = avs; // soldado escolhido de cada um, para todos verem
     if (G.st === 'play' || G.st === 'end') {
       pres.z = [q10(zone.cx), q10(zone.cz), q10(zone.r), q10(zone.toX), q10(zone.toZ), q10(zone.toR), zone.phase, zone.shrinking ? 1 : 0, Math.round(zone.t), zone.done ? 1 : 0];
       pres.b = bots.map(function (b) { return [q10(b.x), q10(b.y), q10(b.z), Math.round(b.yaw * 100) % 10000, b.dead ? 1 : b.chute ? 2 : b.crouch ? 3 : 0, b.f, b.t, b.flinch > 0 ? 1 : 0]; });
@@ -2664,6 +2713,7 @@
     if (h.ws && (h.ws !== builtSeed || G.map !== builtMap)) { buildWorld(h.ws); spawnBots(0, false); }
     if (!worldReady) return;
     var meRow = null;
+    if (h.avs && typeof h.avs === 'object') players.forEach(function (q) { if (q && q.src === 'other' && typeof h.avs[q.id] === 'string') setAv(q, h.avs[q.id]); });
     (Array.isArray(h.ap) ? h.ap : []).forEach(function (r) { if (Array.isArray(r) && r[1] === G.myId) meRow = r; });
     // outros jogadores
     var seen = {};
@@ -2789,7 +2839,7 @@
   var clientPubT = 0;
   function clientPublish() {
     var me = devPlayer(); if (!room) return;
-    var pr = { cl: G.code, id: G.myId, n: G.name, g: net.g || 0 };
+    var pr = { cl: G.code, id: G.myId, n: G.name, g: net.g || 0 }; var myAv = P.store.get('pdb-av'); if (myAv && myAv.length < 600) pr.av = myAv;
     if (me && G.st === 'play') {
       pr.x = q10(me.x); pr.y = q10(me.y); pr.z = q10(me.z); pr.yw = Math.round(me.yaw * 100); pr.pt = Math.round(me.pitch * 100);
       pr.sa = STATES.indexOf(me.state); pr.hp = Math.round(me.hp); pr.ar = Math.round(me.ar); pr.al = me.arL; pr.wp = WLIST.indexOf(weapon(me));
@@ -2880,7 +2930,8 @@
   // abate: HEADSHOT, XP, contagem para os desafios e aviso na tela
   function killFx(by, nm, head, how, dist) {
     var wk = how === 'gren' || how === 'veh' ? null : (by.lastWith || weapon(by)), xp = head ? 150 : 100;
-    by.killMark = 1.6; by.killInfo = { nm: nm, hs: !!head, xp: xp, how: how || '' }; if (head) A.head();
+    var rev = !!(by.nemesis && nm === by.nemesis); if (rev) { xp += 150; by.nemesis = null; } // vingança: abateu quem te abateu
+    by.killMark = rev ? 2.2 : 1.6; by.killInfo = { nm: nm, hs: !!head, xp: xp, how: how || '', rev: rev }; if (head) A.head();
     if (by.prog && by.src !== 'net' && by.src !== 'other') {
       var S = by.prog.s, inc = function (k) { S[k] = (+S[k] || 0) + 1; };
       inc('k'); if (head) { inc('hs'); if (wk && WEAPONS[wk]) inc('hs_' + wk); }
@@ -3042,7 +3093,7 @@
   }
   function rocketBoom(r) {
     explode({ x: r.x, y: r.y, z: r.z, live: r.live, owner: r.owner, type: 0, rocket: 1 });
-    if (G.role !== 'client') vehicles.forEach(function (v) { if (v.dead) return; var d = Math.hypot(v.x - r.x, v.y + (v.t === 'heli' ? 1.6 : 0.8) - r.y, v.z - r.z); if (d < 6) damageVehicle(v, 520 * (1 - d / 7) * (v.t === 'heli' ? 1.35 : 1)); }); // helicóptero: um acerto derruba
+    if (G.role !== 'client') vehicles.forEach(function (v) { if (v.dead) return; var d = Math.hypot(v.x - r.x, v.y + (v.t === 'heli' ? 1.6 : 0.8) - r.y, v.z - r.z); if (d < 6) damageVehicle(v, v.t === 'heli' ? 540 * (1 - d / 9) : 520 * (1 - d / 7)); }); // helicóptero: dois foguetes derrubam; tiro comum precisa de muitos acertos
     scene.remove(r.m);
   }
   function updateRockets(dt) {
@@ -3171,7 +3222,7 @@
     quadri: { name: 'Quadriciclo', seats: 2, speed: 22, acc: 13, turn: 2.2, hp: 170, w: 1.3, l: 2.0, col: '#d0731a' },
     trator: { name: 'Trator', seats: 1, speed: 12, acc: 5, turn: 1.3, hp: 480, w: 1.8, l: 3.0, col: '#3f7a2a' },
     golfe: { name: 'Carrinho de golfe blindado', seats: 2, speed: 17, acc: 9, turn: 2.0, hp: 420, w: 1.4, l: 2.4, col: '#6d6a55' },
-    heli: { name: 'Helicóptero', seats: 4, speed: 30, acc: 9, turn: 1.25, hp: 350, w: 2.0, l: 7.0, col: '#4a5a3c', air: 1 }
+    heli: { name: 'Helicóptero', seats: 4, speed: 30, acc: 9, turn: 1.25, hp: 1000, w: 2.0, l: 7.0, col: '#4a5a3c', air: 1 }
   };
   var VLIST = ['jipe', 'moto', 'carro', 'caminhao', 'quadri', 'trator', 'golfe'];
   var vehicles = [];
@@ -3374,7 +3425,7 @@
   function enterVehicle(p, v) {
     var s = v.seats.indexOf(-1); if (s < 0) return;
     if (G.role === 'client') { net.ve = [(net.ve ? net.ve[0] : 0) + 1, v.id, 1]; net.veT = performance.now(); }
-    v.seats[s] = p.slot; p.veh = v; p.seat = s; p.ads = false; p.crouch = false; p.sprint = false;
+    v.seats[s] = p.slot; p.veh = v; p.seat = s; v.boardT = G.t; // bots dão uns segundos antes de mirar a bazuca no helicóptero p.ads = false; p.crouch = false; p.sprint = false;
     toast(v.t === 'heli' ? (s === 0 ? (G.touch && !G.tv ? 'Pilotando: empurre o joystick para decolar. SUBIR e DESCER nos botões.' : 'Pilotando: acelere para decolar. Pular sobe, agachar desce.') : 'No helicóptero. Pode atirar pela porta!') : s === 0 ? 'Dirigindo ' + VT[v.t].name + '. ' + (G.tv ? 'Botão verde sai.' : G.touch ? 'Toque em Sair do veículo para sair.' : 'Aperte E para sair.') : 'De carona no ' + VT[v.t].name + '. Pode atirar!', 3); A.ui();
   }
   function exitVehicle(p) {
@@ -3686,6 +3737,7 @@
       }
       if (drop.on && !drop.open) { g.fillStyle = '#ffd04a'; g.strokeStyle = '#000'; var ds = Math.max(5, s / 22); g.fillRect(X(drop.x) - ds / 2, Z(drop.z) - ds / 2, ds, ds); g.strokeRect(X(drop.x) - ds / 2, Z(drop.z) - ds / 2, ds, ds); }
     }
+    shotMarks.forEach(function (q) { var a = clamp(q.t / 3, 0, 1); g.fillStyle = 'rgba(255,48,32,' + (0.35 + 0.6 * a).toFixed(2) + ')'; var mr = Math.max(3.5, s / (big ? 55 : 30)); g.beginPath(); g.arc(X(q.x), Z(q.z), mr, 0, 6.29); g.fill(); g.strokeStyle = 'rgba(255,90,60,' + (a * 0.9).toFixed(2) + ')'; g.lineWidth = Math.max(1.5, s / 110); g.beginPath(); g.arc(X(q.x), Z(q.z), mr * (1.4 + (1 - a) * 1.8), 0, 6.29); g.stroke(); });
     players.forEach(function (p) {
       if (!p || p.state === 'out' || p.state === 'plane') return;
       var px = X(p.x), pz = Z(p.z), r = Math.max(3, s / 30);
@@ -3842,7 +3894,7 @@
       var a = clamp(p.hurt, 0, 0.4) * 1.2, cx0 = vx + vw / 2, cy0 = vy + vh / 2;
       var gr = g.createRadialGradient(cx0, cy0, Math.min(vw, vh) * 0.3, cx0, cy0, Math.max(vw, vh) * 0.7);
       gr.addColorStop(0, 'rgba(200,0,0,0)'); gr.addColorStop(1, 'rgba(200,20,10,' + a.toFixed(2) + ')'); g.fillStyle = gr; g.fillRect(vx, vy, vw, vh);
-      if (p.hurtDir !== null && p.hurtDir !== undefined) { g.save(); g.translate(cx0, cy0); g.rotate(-p.hurtDir); g.fillStyle = 'rgba(255,60,40,' + Math.min(1, a * 1.6).toFixed(2) + ')'; g.beginPath(); g.moveTo(-26 * u, -95 * u); g.lineTo(26 * u, -95 * u); g.lineTo(0, -120 * u); g.closePath(); g.fill(); g.restore(); }
+      if (p.hurtDir !== null && p.hurtDir !== undefined) { g.save(); g.translate(cx0, cy0); g.rotate(-(p.hurtW != null ? angDiff(p.yaw, p.hurtW) : p.hurtDir)); g.fillStyle = 'rgba(255,60,40,' + Math.min(1, a * 1.6).toFixed(2) + ')'; g.beginPath(); g.moveTo(-26 * u, -95 * u); g.lineTo(26 * u, -95 * u); g.lineTo(0, -120 * u); g.closePath(); g.fill(); g.restore(); }
     }
     if (p.state === 'down') { g.fillStyle = 'rgba(120,0,0,.3)'; g.fillRect(vx, vy, vw, vh); }
     if (p.state === 'alive' && p.hp < 30) { // morrendo: borda vermelha pulsando no ritmo do coração
@@ -3903,7 +3955,13 @@
     PDB.drawRank(g, PDB.rankIdx(p.lv || 1), bx + 28 * u, by - 14 * u, 10 * u);
     txt(p.name + ' · ' + PDB.rankName(p.lv || 1) + ' · Nv ' + (p.lv || 1) + (p.afk ? ' (sem conexão)' : ''), bx + 42 * u, by - 14 * u, 14 * u, '#fff');
     drawPromo(g, p, vx, vy, vw, vh, u, hudDt);
-    if (p.armorBreak > 0) txt('Colete quebrou!', bx, by + 34 * u, 12 * u, '#9fd0ff');
+    if (p.armorBreak > 0 && p.state === 'alive') { // colete quebrando no meio da tela: o ícone racha e as metades se separam (rápido, acima da mira)
+      var ab0 = 1 - p.armorBreak / 0.8, abA = ab0 < 0.15 ? ab0 / 0.15 : 1 - (ab0 - 0.15) / 0.85, abX = vx + vw / 2, abY = vy + vh / 2 - 92 * u, abS = (p.armorAll ? 34 : 26) * u * (1 + ab0 * 0.35), abD = ab0 * 26 * u;
+      g.save(); g.globalAlpha = clamp(abA, 0, 1);
+      [-1, 1].forEach(function (sd) { g.save(); g.beginPath(); if (sd < 0) { g.moveTo(abX - abS * 2, abY - abS * 2); g.lineTo(abX + abS * 0.1, abY - abS * 2); g.lineTo(abX - abS * 0.25, abY - abS * 0.3); g.lineTo(abX + abS * 0.2, abY + abS * 0.25); g.lineTo(abX - abS * 0.1, abY + abS * 2); g.lineTo(abX - abS * 2, abY + abS * 2); } else { g.moveTo(abX + abS * 2, abY - abS * 2); g.lineTo(abX + abS * 0.1, abY - abS * 2); g.lineTo(abX - abS * 0.25, abY - abS * 0.3); g.lineTo(abX + abS * 0.2, abY + abS * 0.25); g.lineTo(abX - abS * 0.1, abY + abS * 2); g.lineTo(abX + abS * 2, abY + abS * 2); } g.clip(); g.translate(abX + sd * abD, abY + abD * 0.4); g.rotate(sd * ab0 * 0.35); var vk = abS / 30; g.beginPath(); ICONS.vest.forEach(function (pl) { g.moveTo(pl[0] * vk, pl[1] * vk); for (var q = 2; q < pl.length; q += 2) g.lineTo(pl[q] * vk, pl[q + 1] * vk); g.closePath(); }); g.fillStyle = '#7fb8e8'; g.fill(); g.lineWidth = 3 * u; g.strokeStyle = 'rgba(10,20,30,.9)'; g.stroke(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-12 * vk, -9 * vk, 24 * vk, 4 * vk); g.restore(); });
+      for (var abi = 0; abi < 7; abi++) { var aa = abi * 0.9 + 0.3, ar = abS * (0.6 + ab0 * 1.6); g.fillStyle = '#cfe8ff'; g.fillRect(abX + Math.cos(aa) * ar - 2 * u, abY + Math.sin(aa) * ar - 2 * u, 4 * u, 4 * u); }
+      txt(p.armorAll ? 'COLETE DESTRUÍDO' : 'COLETE QUEBROU', abX, abY + abS + 18 * u, 15 * u, '#9fd0ff', 'center', true); g.restore();
+    }
     bar(bx, by, bw, 11 * u, p.hp / 100, p.hp > 50 ? '#6ad25a' : p.hp > 25 ? '#ffb02e' : '#ff5a3a');
     // escudo: 3 partes (cada colete enche uma), com o ícone do colete
     var sgw = (bw - 4 * u) / 3, sgs = p.segs || [];
@@ -3911,6 +3969,16 @@
     if (!sgs.length && p.arL && p.ar > 0) bar(bx, by + 14 * u, bw, 8 * u, p.ar / 100, '#4aa8ff'); // jogador de outro aparelho
     txt(String(Math.ceil(p.hp)), bx + bw + 8 * u, by + 6 * u, 15 * u, '#fff', 'left', true);
     drawWeaponIcon(g, 'vest', bx + bw + 16 * u, by + 18 * u, 16 * u, '#9fd0ff', 'rgba(0,0,0,.7)');
+    if (p.state === 'alive' || p.state === 'down') { // postura: em pé, agachado ou caído (ícone de soldado em blocos)
+      var stK = p.state === 'down' ? 2 : p.crouch || (p.slide > 0) ? 1 : 0, sx0 = bx + 15 * u, sy0 = touch ? by + 56 * u : by - 50 * u, sk = 1.05 * u;
+      g.save(); g.translate(sx0, sy0); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(0, 0, 15 * u, 0, 6.29); g.fill();
+      var stC = stK === 2 ? '#ff8a5a' : stK === 1 ? '#ffd37a' : '#e9dfc4', R = function (x, y, w, h) { g.fillRect(x * sk, y * sk, w * sk, h * sk); };
+      g.fillStyle = stC;
+      if (stK === 0) { g.beginPath(); g.arc(0, -9.5 * sk, 2.6 * sk, 0, 6.29); g.fill(); R(-3, -6.5, 6, 8); R(-3, 1.5, 2.4, 9); R(0.6, 1.5, 2.4, 9); R(-5, -6, 2, 6); R(3, -6, 2, 6); }
+      else if (stK === 1) { g.beginPath(); g.arc(1.5, -5 * sk, 2.6 * sk, 0, 6.29); g.fill(); g.save(); g.rotate(0.35); R(-2.5, -2.5, 6, 7); g.restore(); R(-4.5, 4.5, 8, 2.6); R(1.5, 4.5, 2.6, 5.5); R(-5, 6.5, 2.6, 3.5); }
+      else { g.beginPath(); g.arc(-9 * sk, 3 * sk, 2.6 * sk, 0, 6.29); g.fill(); R(-6.5, 1, 9, 4.5); R(2.5, 1.5, 8, 2.2); R(2.5, 3.6, 8, 2.2); }
+      g.restore(); txt(stK === 2 ? 'CAÍDO' : stK === 1 ? 'AGACHADO' : 'EM PÉ', sx0 + 20 * u, sy0 + 1 * u, 12 * u, stC, 'left', true);
+    }
     if (!touch) txt((sgs.length || p.arL || 0) + '/3', bx + bw + 27 * u, by + 19 * u, 11 * u, '#9fd0ff');
     // arma e munição
     var wk = weapon(p), Wd = WEAPONS[wk], ax = vx + vw - 14 * u, ay = touch ? vy + 40 * u : vy + vh - 30 * u;
@@ -3918,11 +3986,19 @@
     if (p.killMark > 0) {
       var ki = p.killInfo || {}, kal = clamp(p.killMark / 0.4, 0, 1), kpop = 1 + Math.max(0, p.killMark - 1.3) * 1.2, ky = cy - 64 * u;
       g.globalAlpha = kal;
-      if (ki.hs) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ffd04a'); txt('HEADSHOT', cx, ky, 26 * u * kpop, '#ffd04a', 'center', true); }
+      if (ki.rev) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ff9a2e'); txt('VINGANÇA!', cx, ky, 28 * u * kpop, '#ff9a2e', 'center', true); }
+      else if (ki.hs) { helmetX(g, cx, ky - 30 * u, 15 * u * kpop, '#ffd04a'); txt('HEADSHOT', cx, ky, 26 * u * kpop, '#ffd04a', 'center', true); }
       else { helmetX(g, cx, ky - 26 * u, 12 * u * kpop, '#ff6a5a'); txt('ABATIDO', cx, ky, 20 * u * kpop, '#ff5a3a', 'center', true); }
       txt((ki.nm || 'Inimigo') + '   +' + (ki.xp || 100) + ' XP', cx, ky + 21 * u, 13 * u, '#fff', 'center', true);
       g.globalAlpha = 1;
     }
+    var dcm = p.deathCam; if (dcm && G.t < dcm.end && (p.state === 'down' || p.state === 'out')) { // câmera de morte: quem te abateu e com qual arma
+      var da = clamp((dcm.end - G.t) / 0.4, 0, 1); g.globalAlpha = da; var dy0 = vy + vh * 0.2;
+      g.fillStyle = 'rgba(40,6,4,.72)'; g.fillRect(cx - 190 * u, dy0 - 26 * u, 380 * u, 74 * u);
+      txt('ABATIDO POR', cx, dy0 - 8 * u, 11 * u, '#ffb0a0', 'center'); txt(dcm.nm, cx, dy0 + 14 * u, 22 * u, '#ff5a3a', 'center', true);
+      txt((dcm.wn ? dcm.wn + ' · ' : '') + 'Abata ' + dcm.nm + ' para a VINGANÇA: +150 XP', cx, dy0 + 36 * u, 10 * u, '#ffe0b0', 'center');
+      g.globalAlpha = 1;
+    } else if (p.nemesis && p.state === 'alive' && G.st === 'play') txt('Vingança: ' + p.nemesis, vx + vw - 12 * u, vy + vh * 0.42, 10 * u, '#ff9a2e', 'right', true);
     if (G.st === 'play' && p.state !== 'plane') { // contador de abates da partida, sempre à vista
       var qbB = 0; if (!touch && vy < 4) { var qbe = document.getElementById('qbar'); if (qbe && !qbe.hidden) qbB = (qbe.getBoundingClientRect().bottom + 6) * (hud.width / Math.max(1, innerWidth)); } // no PC o contador fica abaixo dos botões do canto
       var kcx = touch ? bx : vx + 12 * u, kcy = touch ? by + 46 * u : Math.max(vy + 10 * u, qbB), kw = 74 * u, khh = 34 * u;
@@ -3942,6 +4018,8 @@
     if (p.veh) {
       var V = VT[p.veh.t]; txt(V.name + '  ' + Math.round(Math.abs(p.veh.speed) * 3.6) + ' km/h', cx, vy + vh - 30 * u, 15 * u, '#fff', 'center', true);
       bar(cx - 70 * u, vy + vh - 18 * u, 140 * u, 7 * u, p.veh.hp / V.hp, p.veh.hp / V.hp > 0.35 ? '#e9dfc4' : '#ff5a3a');
+      var vwarn = p.veh.rkWarn > G.t ? 'BAZUCA MIRANDO EM VOCÊ!' : p.veh.hp / V.hp < 0.35 ? (p.veh.t === 'heli' ? 'HELICÓPTERO EM PERIGO: POUSE!' : 'VEÍCULO EM PERIGO!') : '';
+      if (vwarn && (G.t * 3 | 0) % 2 === 0) txt(vwarn, cx, vy + vh - 52 * u, 16 * u, '#ff5a3a', 'center', true);
     }
     if (isGroundState(p.state) && p.in && p.in.gaim && (p.gren || p.smk)) {
       // preparando a granada: mostra qual tipo vai sair (deslize o dedo para cima ou para baixo para trocar)
@@ -4304,7 +4382,9 @@
     U.eff.value.set(gfx.bloom ? 1 : 0, dz && gfx.ao ? 1 : 0, sunOk ? 1 : 0, dz && gfx.dof && one ? 1 : 0);
     if (cam1) { U.nf.value.set(cam1.near, cam1.far); curVP.multiplyMatrices(cam1.projectionMatrix, cam1.matrixWorldInverse); U.iVP.value.copy(curVP).invert(); U.pVP.value.copy(hadVP ? prevVP : curVP); }
     var me1 = G.st === 'play' && ls.length === 1 ? ls[0] : null;
-    U.eff2.value.set(dz && gfx.mblur && one && hadVP && me1 && isGroundState(me1.state) ? 1 : 0, 0.6, 0, 0);
+    var ultra = gfx.preset === 'ultra' && dz && one; fxp.rays.uniforms.k.value = ultra ? 2.1 : 1.1;
+    U.eff2.value.set(dz && gfx.mblur && one && hadVP && me1 && isGroundState(me1.state) ? 1 : 0, 0.6, ultra ? 1 : 0, 1);
+    if (ultra && cam1 && sunSprite) { U.camP.value.copy(cam1.position); U.sunD.value.copy(sunSprite.position).normalize(); U.sunC.value.copy(sun.color).multiplyScalar(0.9); U.hazeC.value.copy(scene.fog.color); }
     U.focus.value.set(me1 && me1.ads ? 8 : 0, me1 && me1.ads && (me1.zoom || 1) > 1.05 ? 1 : 0);
     if (me1 && me1.ads && dz) { var hit = W.ray(me1.cam.position.x, me1.cam.position.y, me1.cam.position.z, -Math.sin(me1.yaw) * Math.cos(me1.pitch), Math.sin(me1.pitch), -Math.cos(me1.yaw) * Math.cos(me1.pitch), 120); U.focus.value.x = hit.hit ? hit.t : 60; }
     if (cam1) { prevVP.copy(curVP); hadVP = true; }
@@ -4335,7 +4415,7 @@
   }
   var qroomMini = null;
   function render(dt) {
-    gasFx(dt);
+    gasFx(dt); updateSkyCube();
     var qm = G.st === 'play'; if (qm !== qroomMini) { qroomMini = qm; var qr = $('qroom'); if (qr) qr.classList.toggle('mini', qm); } // na partida o botão fica só com o código, sem cobrir o contador de abates
     renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, RW, RH); renderer.setClearColor(0x0b0f08); renderer.clear();
     bindTarget(0, 0, RW, RH, false); renderer.clear();
@@ -4352,7 +4432,7 @@
         var r = L[i], x = Math.round(r[0] * RW), y = Math.round((1 - r[1] - r[3]) * RH), w = Math.round(r[2] * RW), h = Math.round(r[3] * RH);
         bindTarget(x, y, w, h, true);
         p.cam.aspect = w / h; p.cam.fov = w / h < 1.1 ? 80 : 72; p.cam.updateProjectionMatrix();
-        list.forEach(function (q) { q.gun.visible = !window.__camOv && q === p && isGroundState(q.state) && !(q.veh && q.seat === 0) ? true : false; q.model.root.visible = (q !== p || !!(q.veh && q.seat === 0) || q.state === 'fall' || q.state === 'chute') && q.state !== 'plane' && q.state !== 'out'; });
+        list.forEach(function (q) { q.gun.visible = !window.__camOv && !(q.deathCam && G.t < q.deathCam.end) && q === p && isGroundState(q.state) && !(q.veh && q.seat === 0) ? true : false; q.model.root.visible = (q !== p || !!(q.veh && q.seat === 0) || q.state === 'fall' || q.state === 'chute' || !!(q.deathCam && G.t < q.deathCam.end)) && q.state !== 'plane' && (q.state !== 'out' || !!(q.deathCam && G.t < q.deathCam.end)); });
         sky.position.copy(p.cam.position); sky.updateMatrixWorld(true);
         if (weather.rain) {
           if (!(p.covT > 0)) { p.covT = 0.3; p.covered = isGroundState(p.state) && W.ray(p.x, p.y + 1.9, p.z, 0, 1, 0, 14).hit; } p.covT -= dt / Math.max(1, list.length);
@@ -4364,7 +4444,7 @@
         gasMat.uniforms.k.value = 1 - gk * 0.6;
         // itens no chão longe desta câmera não são desenhados (cada item são 2 desenhos; na TV dividida isso pesava muito)
         var ivd = (many ? 40 : 60) * Math.max(1, p.zoom || 1), ivd2 = ivd * ivd, icx = p.cam.position.x, icz = p.cam.position.z;
-        for (var iid in items) { var itv = items[iid], idx = itv.x - icx, idz = itv.z - icz, iv = idx * idx + idz * idz < ivd2; itv.m.visible = iv; itv.ring.visible = iv; }
+        for (var iid in items) { var itv = items[iid], idx = itv.x - icx, idz = itv.z - icz, iv = idx * idx + idz * idz < ivd2; itv.m.visible = iv; itv.ring.visible = iv; } fillRings();
         // soldados além da névoa ficam invisíveis de qualquer jeito: não desenha (só nesta câmera)
         var bfd = scene.fog.far + 4, bfd2 = bfd * bfd;
         for (var vi2 = 0; vi2 < vehicles.length; vi2++) { var vv = vehicles[vi2], vdx = vv.x - icx, vdz = vv.z - icz; vv.g.visible = vehVis[vi2] && vdx * vdx + vdz * vdz < bfd2; }
@@ -4399,7 +4479,7 @@
       attract.lookAt(W.CX, 8, W.CZ);
       attract.aspect = RW / RH; attract.fov = RW / RH < 1 ? 75 : 58; attract.updateProjectionMatrix();
       players.forEach(function (q) { if (q) { if (q.gun) q.gun.visible = false; if (q.src !== 'other') q.model.root.visible = false; } });
-      for (var aid in items) { items[aid].m.visible = true; items[aid].ring.visible = true; }
+      for (var aid in items) { items[aid].m.visible = true; items[aid].ring.visible = true; } fillRings();
       smokes.forEach(function (sm) { sm.s.visible = true; });
       sky.position.copy(attract.position);
       renderer.render(scene, attract);
@@ -4637,7 +4717,7 @@
     });
   }
   // ---------------- tela "Seu soldado" (prévia para aprovar: só aparece com localStorage pdb-avprev = 1) ----------------
-  var AV_ON = P.store.get('pdb-avprev') === '1';
+  var AV_ON = true; // aprovado pelo Marcus em 31/12
   function loadAv() { try { return avClean(JSON.parse(P.store.get('pdb-av') || '{}')); } catch (e) { return avClean({}); } }
   var avt = null;
   function openAvatar() {
@@ -4695,7 +4775,7 @@
     }
     function save() { P.store.set('pdb-av', JSON.stringify(av)); }
     avt.querySelector('.rnd').addEventListener('click', function () { var pk = function (o) { var k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; av = avClean({ uni: pk(AV_UNI), cab: pk(AV_CAB), cc: pk(AV_HAIR), bl: pk(AV_BLUSA), sp: pk(AV_SAP), spc: ['#2b241c', '#1b1d1f', '#f4f1e8', '#6b4a2e'][Math.floor(Math.random() * 4)], cor: AV_COR[Math.floor(Math.random() * AV_COR.length)] }); save(); draw(); });
-    avt.querySelector('.ok').addEventListener('click', function () { alive = false; try { rr.dispose(); } catch (e) { } avt.hidden = true; focusFirst(); });
+    avt.querySelector('.ok').addEventListener('click', function () { alive = false; try { rr.dispose(); } catch (e) { } avt.hidden = true; players.forEach(function (q) { if (q && q.src === 'dev') setAv(q, av); }); focusFirst(); });
     draw(); size(); setTimeout(size, 50); loop();
     window.addEventListener('resize', size);
   }
@@ -4916,7 +4996,7 @@
 
   // para testes automáticos
   applyGfx();
-  window.__PDB = { openAvatar: function () { openAvatar(); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
+  window.__PDB = { openAvatar: function () { openAvatar(); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
     damageBot: damageBot, AR: AR, arenaText: function () { return arenaText(); },
     setQuality: function (q, sh) { autoQ = false; quality = q; setShadows(sh); resize(); }, setPreset: setPreset, setWeather: setWeather, sky: sky, hemi: hemi, sun: sun, fogc: function () { return scene.fog.color; }, gfx: function () { return gfx; }, tod: tod, setTod: function (t) { TOD_START[0] = TOD_START[1] = TOD_START[2] = TOD_START[3] = TOD_START[4] = t; } };
   Object.defineProperty(window.__PDB, 'bots', { get: function () { return bots; } });
