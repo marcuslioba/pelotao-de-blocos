@@ -97,6 +97,19 @@
       leave: function () { closed = true; try { ws.close(); } catch (e) { } return Promise.resolve(); }
     };
   }
+  // versão de casa: salas abertas na mesma Wi-Fi (quem criou anuncia; quem abre o jogo vê a lista e entra com 2 toques)
+  var salasRoom = null;
+  function salas() { if (!PDB.LOCAL) return null; if (!salasRoom) salasRoom = localRoom('pdb-salas'); return salasRoom; }
+  PDB.announceSala = function (info) { var r = salas(); if (r) r.presence({ s: info || null }); };
+  PDB.watchSalas = function (cb) {
+    if (!PDB.LOCAL) return function () { };
+    var last = '', iv = setInterval(function () {
+      var r = salas(); if (!r) return; var me = PDB.myId(), list = [];
+      r.peers().forEach(function (q) { var s = q.presence && q.presence.s; if (s && typeof s.c === 'string' && /^[A-Z0-9]{4}$/.test(s.c) && !q.isMe && s.h !== me) list.push({ c: s.c, k: String(s.k || ''), tv: !!s.tv, n: String(s.n || '').slice(0, 14), np: +s.np || 0, st: String(s.st || '') }); });
+      var key = JSON.stringify(list); if (key !== last) { last = key; cb(list); }
+    }, 1000);
+    return function () { clearInterval(iv); };
+  };
   PDB.connectRoom = function (code, onState) {
     if (PDB.LOCAL) {
       return new Promise(function (resolve) {

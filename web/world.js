@@ -224,8 +224,8 @@
         var col;
         if (World.cityKind) {
           var ck = World.cityKind[clamp(Math.round(mx / STEP), 0, N - 1) + clamp(Math.round(mz / STEP), 0, N - 1) * N];
-          col = my < WATER + 0.5 ? PAL.sand : ck === 2 ? PAL.grass[Math.floor(rng() * 3)] : ck === 1 || ck === 3 ? '#6a665c' : ck === 4 ? '#bdb5a0' : my > 4 ? (rng() < 0.6 ? '#e2d3a6' : '#d6c697') : (rng() < 0.55 ? '#cdbb8a' : rng() < 0.5 ? '#b9b07a' : '#a9ab6a');
-          var rcC = hexRgb(col), vC = 0.95 + rng() * 0.07; bld.tri(T[0], T[1], T[2], [rcC[0] * vC, rcC[1] * vC, rcC[2] * vC]); return;
+          col = my < WATER + 0.5 ? PAL.sand : ck === 2 ? PAL.grass[Math.floor(rng() * 3)] : ck === 1 || ck === 3 ? '#6a665c' : ck === 4 ? '#a9a291' : my > 4 ? (rng() < 0.6 ? '#d9cba0' : '#cfc195') : (rng() < 0.5 ? '#ada276' : rng() < 0.6 ? '#a39b72' : '#949766');
+          var rcC = hexRgb(col), vC = (ck === 2 ? 0.95 : 0.78) + rng() * 0.06; // chão da cidade um pouco mais escuro (o sol forte estourava) bld.tri(T[0], T[1], T[2], [rcC[0] * vC, rcC[1] * vC, rcC[2] * vC]); return;
         }
         var inCrater = World.craters.some(function (cr) { return Math.hypot(mx - cr.x, mz - cr.z) < cr.r * 1.1; });
         if (my < WATER + 0.5) col = PAL.sand;
@@ -820,7 +820,7 @@
     props = new ChunkBuilder(); trees = new ChunkBuilder(); detail = new ChunkBuilder(); flatB = new NoAoChunks();
     var G = World.ground;
     function gy(x, z) { return G(x, z); }
-    var ASF = '#4b4b4a', ASF2 = '#555553', CALC = '#cfc8b6', FAIXA = '#f2efe2', GUIA = '#e8e2d0';
+    var ASF = '#4b4b4a', ASF2 = '#555553', CALC = '#9d998d', FAIXA = '#f2efe2', GUIA = '#d9d3c3';
     // ---------------- ruas: calçada, asfalto, faixa do meio ----------------
     function strip(B, ax, az, bx, bz, w, top, th, col) {
       var len = Math.hypot(bx - ax, bz - az); if (len < 0.05) return;
@@ -838,7 +838,18 @@
       var sg = new THREE.ShapeGeometry(sh); sg.rotateX(-Math.PI / 2);
       var cx = 0, cz = 0, n = P0.length / 2; for (var k = 0; k < P0.length; k += 2) { cx += P0[k]; cz += P0[k + 1]; } cx /= n; cz /= n;
       flatB.addGeo(sg, mat(0, gy(cx, cz) + 0.13, 0), ASF2);
-      for (var s = 0; s < P0.length - 2; s += 2) { var ax = P0[s], az = P0[s + 1], bx = P0[s + 2], bz = P0[s + 3], L = Math.hypot(bx - ax, bz - az); for (var t = 2.6; t < L - 1; t += 2.6) { var mx = ax + (bx - ax) * t / L, mz = az + (bz - az) * t / L; } }
+      // vagas pintadas: fileiras ao longo dos dois lados mais compridos
+      var eg = []; for (var s = 0; s < P0.length - 2; s += 2) eg.push([P0[s], P0[s + 1], P0[s + 2], P0[s + 3]]); if (P0.length > 4) eg.push([P0[P0.length - 2], P0[P0.length - 1], P0[0], P0[1]]);
+      eg.sort(function (a, b2) { return Math.hypot(b2[2] - b2[0], b2[3] - b2[1]) - Math.hypot(a[2] - a[0], a[3] - a[1]); });
+      eg.slice(0, 2).forEach(function (e) {
+        var L = Math.hypot(e[2] - e[0], e[3] - e[1]); if (L < 6) return; var ux = (e[2] - e[0]) / L, uz = (e[3] - e[1]) / L, nx = -uz, nz = ux;
+        if (!pip((e[0] + e[2]) / 2 + nx * 2.5, (e[1] + e[3]) / 2 + nz * 2.5, P0)) { nx = -nx; nz = -nz; }
+        for (var t = 1.4; t < L - 1.2; t += 2.6) {
+          var ax = e[0] + ux * t + nx * 0.6, az = e[1] + uz * t + nz * 0.6, bx2 = ax + nx * 4.4, bz2 = az + nz * 4.4;
+          if (!pip(ax, az, P0) || !pip(bx2, bz2, P0) || World.cityKind[clamp(Math.round(bx2 / STEP), 0, N - 1) + clamp(Math.round(bz2 / STEP), 0, N - 1) * N] === 1) continue;
+          strip(flatB, ax, az, bx2, bz2, 0.13, 0.145, 0.02, FAIXA);
+        }
+      });
     });
     D.roads.forEach(function (r) {
       var p = r.p, col = r.k === 'T' ? '#b39a6a' : r.k === 'P' ? '#bdb6a3' : ASF;
@@ -856,7 +867,7 @@
       var ri = Math.max(3, rc[2] - 5.2);
       disc(props, rc[0], rc[1], ri + 0.25, 0.42, 0.3, '#e3dccb', 20); disc(props, rc[0], rc[1], ri, 0.48, 0.3, '#6fa83f', 20);
       for (var a = 0; a < 5; a++) { var an = a * 1.256 + 0.3; palm(rc[0] + Math.cos(an) * ri * 0.7, rc[1] + Math.sin(an) * ri * 0.7, 0.48); }
-      World.signs.push({ x: rc[0], y: gy(rc[0], rc[1]) + 0.5, z: rc[1], ry: 0.6, w: Math.min(ri * 1.6, 9), h: 1.5, t: 'AQUIRAZ', st: 'letreiro', both: true });
+      World.signs.push({ x: rc[0], y: gy(rc[0], rc[1]) + 0.5, z: rc[1], ry: 0.6, w: Math.min(ri * 1.8, 12), h: 2.1, t: 'AQUIRAZ', st: 'letreiro', both: true });
       addCollCyl(rc[0], rc[1], 0.8, gy(rc[0], rc[1]), gy(rc[0], rc[1]) + 2.2);
     });
     // ---------------- árvores ----------------
@@ -879,6 +890,9 @@
     var GRADE = ['#2b2b2b', '#f4f1e8', '#3a4a5a'], PORTA = ['#7a3a1e', '#2f5a7a', '#3f6b4a', '#8a3a2e', '#e2dcc8', '#4a3a2a', '#b8902c'], TELHA = ['#b5553a', '#a3462f', '#bf6a45', '#9c4a34'];
     function house(b) {
       var c = Math.cos(b.yaw), s = Math.sin(b.yaw), ry = -b.yaw, w = b.w, d = b.d, f = b.f || -1;
+      if (b.k === 'mall' || b.k === 'super') { // fachada virada para a avenida mais próxima
+        var best = [1e9, f]; [-1, 1].forEach(function (sg) { var fx0 = b.x - s * sg * d / 2, fz0 = b.z + c * sg * d / 2; D.roads.forEach(function (r) { if (r.k !== 'A' && r.k !== 'R') return; for (var i = 0; i < r.p.length; i += 2) { var dd = Math.hypot(r.p[i] - fx0, r.p[i + 1] - fz0) + (r.k === 'A' ? 0 : 25); if (dd < best[0]) best = [dd, sg]; } }); }); f = best[1];
+      }
       var fy = gy(b.x, b.z) + 0.14, H0 = b.h * (b.fl === 2 ? 1.85 : 1), col = b.col, big = b.k === 'mall' || b.k === 'super' || b.k === 'galpao' || b.k === 'gov' || b.k === 'escola' || b.k === 'igreja';
       function P(lx, lz) { return [b.x + c * lx - s * lz, b.z + s * lx + c * lz]; }
       function bx(lx, y, lz, sx, sy, sz, cl, B) { var q = P(lx, lz); (B || props).addGeo(BOX, mat(q[0], y + sy / 2, q[1], ry, sx, sy, sz), cl); }
@@ -965,8 +979,76 @@
       // comércio: toldo e letreiro
       if (b.k !== 'casa' || b.n) {
         var sgb = SIGN[b.k] || SIGN.loja; if (/Padaria|Panificadora/.test(b.n || '')) sgb = SIGN.padaria;
-        if (!big) bx(0, fy + 2.5, f * (d / 2 + 0.55), Math.min(w - 0.4, fwide + 1.6), 0.1, 1.1, sgb[0]);
-        if (b.n) World.signs.push({ x: P(0, f * (d / 2 + 0.16))[0], z: P(0, f * (d / 2 + 0.16))[1], y: fy + H0 - (big ? 0.2 : 0.05), ry: ry + (f > 0 ? 0 : Math.PI), w: Math.min(w - 0.6, big ? 14 : 5.6), h: big ? 1.6 : 0.8, t: b.n, bg: sgb[0], fg: sgb[1] });
+        if (!big) { // toldo listrado inclinado
+          var aw = Math.min(w - 0.4, fwide + 1.6), ns = Math.max(2, Math.round(aw / 0.9)), sw0 = aw / ns, c2 = b.k === 'loja' ? [['#c8272d', '#2f7d3a', '#1d6fb8', '#e07a1f', '#7a3fa0', '#d4a017'][Math.floor(rng() * 6)], '#f4efe2'] : [sgb[0], '#f4efe2'];
+          for (var si = 0; si < ns; si++) { var q0 = P(-aw / 2 + sw0 * (si + 0.5), f * (d / 2 + 0.55)); props.addGeo(BOX, matYXZ(q0[0], fy + 2.62, q0[1], ry + (f > 0 ? 0 : Math.PI), -0.32, sw0 + 0.01, 0.08, 1.2), c2[si % 2]); }
+          bx(0, fy + 2.22, f * (d / 2 + 1.12), aw, 0.24, 0.04, c2[1], detail);
+        }
+        if (b.n && b.k !== 'mall') World.signs.push({ x: P(0, f * (d / 2 + 0.16))[0], z: P(0, f * (d / 2 + 0.16))[1], y: fy + H0 - (big ? 0.2 : 0.05), ry: ry + (f > 0 ? 0 : Math.PI), w: Math.min(w - 0.6, big ? 14 : 5.6), h: big ? 1.6 : 0.8, t: b.n, bg: sgb[0], fg: sgb[1] });
+      }
+      cityDetails(b, { P: P, bx: bx, coll: coll, fy: fy, H0: H0, f: f, w: w, d: d, col: col, open: open, fwide: fwide, big: big, ry: ry, sgb: sgb || SIGN.loja });
+    }
+    function cityDetails(b, o) {
+      var P = o.P, bx = o.bx, coll = o.coll, fy = o.fy, H0 = o.H0, f = o.f, w = o.w, d = o.d, col = o.col, ff = f * (d / 2 + 0.06), GL = '#5f8fae', GLD = '#3d6582', MET = '#3a3f44';
+      if (b.k === 'mall') {
+        // fachada: faixa de vidro no térreo, revestimento azul em cima com friso laranja, entrada com marquise, letreiro grande
+        var gw = w - 1.2, fw2 = o.fwide;
+        [[-gw / 2, -fw2 / 2 - 0.3], [fw2 / 2 + 0.3, gw / 2]].forEach(function (seg) { var a = seg[0], e = seg[1]; if (e - a < 1) return;
+          bx((a + e) / 2, fy + 0.5, ff, e - a, 2.6, 0.08, GL);
+          for (var mx = a; mx <= e + 0.01; mx += 2) bx(mx, fy + 0.5, f * (d / 2 + 0.11), 0.1, 2.6, 0.06, MET, detail);
+          bx((a + e) / 2, fy + 1.75, f * (d / 2 + 0.11), e - a, 0.08, 0.06, MET, detail); });
+        bx(0, fy + 0.4, ff, gw, 0.12, 0.1, '#d6d0c2');
+        bx(0, fy + H0 - 2.4, f * (d / 2 + 0.09), w + 0.1, 2.4, 0.1, '#1d6fb8');
+        bx(0, fy + H0 - 2.7, f * (d / 2 + 0.12), w + 0.1, 0.3, 0.1, '#f28c28');
+        bx(0, fy + H0 + 0.95, f * (d / 2 - 0.1), w * 0.55, 1.7, 0.25, '#1d6fb8'); // frontão acima da platibanda (letreiro)
+        // marquise da entrada com colunas e portas de vidro
+        var mw = fw2 + 4, md = 4;
+        bx(0, fy - 0.1, f * (d / 2 + 4.5), w * 0.9, 0.14, 9, '#bdb6a6', flatB); // calçadão em frente
+        for (var pl = -1; pl <= 1; pl += 2) { var pq = mw / 2 + 3.5; bx(pl * pq, fy, f * (d / 2 + 6.5), 2.2, 0.55, 1.1, '#9a8f7a'); coll(pl * pq - 1.1, f * (d / 2 + 6.5) - 0.55, pl * pq + 1.1, f * (d / 2 + 6.5) + 0.55, fy, fy + 0.55, 6); var tq2 = P(pl * pq, f * (d / 2 + 6.5)); trees.addGeo(new THREE.IcosahedronGeometry(0.75, 0), mat(tq2[0], fy + 1.0, tq2[1], 0, 1.4, 0.7, 0.7), '#5f9a35'); }
+        bx(0, fy + 3.5, f * (d / 2 + md / 2), mw, 0.35, md, '#e9e3d4'); bx(0, fy + 3.85, f * (d / 2 + md - 0.1), mw, 0.45, 0.2, '#f28c28');
+        coll(-mw / 2, f > 0 ? d / 2 : -d / 2 - md, mw / 2, f > 0 ? d / 2 + md : -d / 2, fy + 3.45, fy + 3.9, 3);
+        [-1, 1].forEach(function (sg) { var q = P(sg * (mw / 2 - 0.4), f * (d / 2 + md - 0.5)); props.addGeo(new THREE.CylinderGeometry(0.28, 0.28, 3.5, 8), mat(q[0], fy + 1.75, q[1]), '#d9d3c4'); addCollCyl(q[0], q[1], 0.3, fy, fy + 3.5); });
+        for (var dx = -fw2 / 2; dx <= fw2 / 2 + 0.01; dx += fw2 / 4) bx(dx, fy, f * (d / 2 + 0.1), 0.08, 3.1, 0.06, MET, detail);
+        bx(0, fy + 3.05, f * (d / 2 + 0.1), fw2, 0.12, 0.06, MET, detail);
+        World.signs.push({ x: P(0, f * (d / 2 + 0.22))[0], z: P(0, f * (d / 2 + 0.22))[1], y: fy + H0 - 2.25, ry: o.ry + (f > 0 ? 0 : Math.PI), w: Math.min(w * 0.55, 20), h: 2.0, t: b.n || 'Xópin', bg: '#1d6fb8', fg: '#ffffff' });
+        World.signs.push({ x: P(0, f * (d / 2 + 0.16))[0], z: P(0, f * (d / 2 + 0.16))[1], y: fy + H0 + 1.0, ry: o.ry + (f > 0 ? 0 : Math.PI), w: w * 0.5, h: 1.5, t: (b.n || 'Xópin').toUpperCase(), bg: '#1d6fb8', fg: '#ffd34a' });
+        // vidros nas laterais e máquinas de ar no telhado
+        [-1, 1].forEach(function (sg) { for (var lz = -d / 2 + 3; lz < d / 2 - 3; lz += 4.5) { var q = P(sg * (w / 2 + 0.06), lz); props.addGeo(BOX, mat(q[0], fy + 2.6, q[1], o.ry, 0.06, 1.3, 2.8), GLD); } });
+        for (var ac = 0; ac < 6; ac++) { var ax = (rng() - 0.5) * (w - 8), az = (rng() - 0.5) * (d - 8); bx(ax, fy + H0 + 0.1, az, 1.8, 1.1, 1.3, '#c9c6bd'); bx(ax, fy + H0 + 1.2, az, 1.0, 0.06, 1.0, '#6f6f6a', detail); }
+        return;
+      }
+      if (b.k === 'super' || b.k === 'galpao') {
+        bx(0, fy + H0 - 1.2, f * (d / 2 + 0.09), w + 0.1, 1.2, 0.1, o.sgb[0]);
+        for (var vx = -w / 2 + 2; vx < w / 2 - 2; vx += 3) if (Math.abs(vx) > o.fwide / 2 + 0.8) bx(vx, fy + 0.6, ff, 2.2, 1.9, 0.06, GL);
+        bx(0, fy + 3.4, f * (d / 2 + 1.2), o.fwide + 2, 0.22, 2.4, '#e9e3d4');
+        return;
+      }
+      if (b.k !== 'casa') { // lojas: porta de enrolar recolhida, vitrine, placa de rua
+        if (o.open) { bx(0, fy + 2.3, f * (d / 2 + 0.12), Math.min(o.fwide + 0.3, w - 0.4), 0.42, 0.22, '#9aa0a2'); for (var rl = 0; rl < 3; rl++) bx(0, fy + 2.36 + rl * 0.12, f * (d / 2 + 0.24), Math.min(o.fwide + 0.3, w - 0.4), 0.03, 0.02, '#6f7476', detail); }
+        if (w > o.fwide + 2.2) [-1, 1].forEach(function (sg) { var vw = (w - o.fwide) / 2 - 0.8; if (vw > 0.6) bx(sg * (o.fwide / 2 + 0.4 + vw / 2), fy + 0.7, ff, vw, 1.4, 0.06, GL); });
+        if (b.fl === 2) for (var wx = -w / 2 + 1.2; wx < w / 2 - 0.8; wx += 2.2) bx(wx, fy + b.h + 0.7, ff, 1.1, 1.1, 0.06, '#33414a');
+        return;
+      }
+      // muro baixo com portão quando há recuo até a calçada (comum nas casas de Aquiraz)
+      var mq = P(0, f * (d / 2 + 1.5));
+      if (!onRoad(mq[0], mq[1], 1.9) && !onRoad(P(-w / 2, f * (d / 2 + 1.5))[0], P(-w / 2, f * (d / 2 + 1.5))[1], 1.9) && !onRoad(P(w / 2, f * (d / 2 + 1.5))[0], P(w / 2, f * (d / 2 + 1.5))[1], 1.9)) {
+        var mz = f * (d / 2 + 1.3), mh = 1.25, mc = tint(col, 0.92), gx0 = o.open ? -0.8 : -w / 2 + 0.55, gx1 = o.open ? 0.8 : -w / 2 + 1.95;
+        [[-w / 2, gx0], [gx1, w / 2]].forEach(function (sg2) { if (sg2[1] - sg2[0] < 0.2) return; bx((sg2[0] + sg2[1]) / 2, fy, mz, sg2[1] - sg2[0], mh, 0.16, mc); bx((sg2[0] + sg2[1]) / 2, fy + mh, mz, sg2[1] - sg2[0] + 0.04, 0.08, 0.24, '#e8e2d0', detail); coll(sg2[0], mz - 0.08, sg2[1], mz + 0.08, fy, fy + mh); });
+        [-1, 1].forEach(function (sg3) { var lzm = f * (d / 2 + 0.65); bx(sg3 * (w / 2 - 0.08), fy, lzm, 0.16, mh, 1.3, mc); coll(sg3 * (w / 2 - 0.08) - 0.08, lzm - 0.65, sg3 * (w / 2 - 0.08) + 0.08, lzm + 0.65, fy, fy + mh); });
+        [gx0, gx1].forEach(function (px2) { bx(px2, fy, mz, 0.3, mh + 0.25, 0.3, tint(col, 0.8)); }); // pilares do portão
+        bx(gx0 + 0.45, fy + 0.05, mz + f * 0.35, 0.05, 1.15, 0.7, '#2b2b2b', detail); // folha do portão aberta
+        bx(0, fy - 0.02, f * (d / 2 + 0.65), w - 0.2, 0.06, 1.25, '#b9b2a2'); // piso do recuo
+      }
+      // casas: barrado pintado, moldura nas janelas, número, ar-condicionado, caixa d'água e antena
+      var bar2 = ['#7a5634', '#4f6a7a', '#8a3a2e', '#3f6b4a', '#b0a58a', '#5a4a6a'][Math.floor(rng() * 6)];
+      bx(0, fy + 0.45, f * (d / 2 + 0.035), w + 0.02, 0.6, 0.05, bar2);
+      if (!o.open && w > 4.8) bx(w / 2 - 1.8, fy + 2.15, f * (d / 2 + 0.09), 1.8, 0.14, 0.12, tint(col, 0.8));
+      bx(-w / 2 + 1.95, fy + 1.9, f * (d / 2 + 0.07), 0.28, 0.2, 0.03, '#2a3a5a', detail);
+      if (rng() < 0.55) { var acx = (rng() < 0.5 ? -1 : 1) * (w / 2 - 0.9); bx(acx, fy + 2.3, f * (d / 2 + 0.25), 0.8, 0.5, 0.4, '#ecebe6', detail); }
+      if (b.roof !== 'telha') {
+        var tq = P((rng() - 0.5) * (w - 2), -f * (d / 2 - 1.4));
+        props.addGeo(new THREE.CylinderGeometry(0.55, 0.5, 0.9, 8), mat(tq[0], fy + H0 + 0.55, tq[1]), rng() < 0.6 ? '#2f6db0' : '#e8e4da');
+        if (rng() < 0.5) { var aq = P(w / 2 - 0.8, 0); detail.addGeo(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 3), mat(aq[0], fy + H0 + 0.9, aq[1]), '#888'); detail.addGeo(BOX, mat(aq[0], fy + H0 + 1.6, aq[1], o.ry, 0.9, 0.03, 0.03), '#888'); }
       }
     }
     var SIGN = { super: ['#c8272d', '#ffffff'], mall: ['#1d6fb8', '#ffffff'], farmacia: ['#d81e2a', '#ffffff'], banco: ['#1c3f94', '#ffe14a'], loja: ['#2b2b2b', '#ffd34a'], gov: ['#2f6b3a', '#ffffff'], padaria: ['#7a4a22', '#ffe7b0'], galpao: ['#5a4a3a', '#ffffff'], escola: ['#2f5a9a', '#ffffff'], igreja: ['#6b4a2c', '#fff2cf'] };
@@ -992,7 +1074,52 @@
       if (r.k !== 'A') return; var p = r.p, acc = 0;
       for (var i = 0; i < p.length - 2; i += 2) {
         var ax = p[i], az = p[i + 1], bxx = p[i + 2], bzz = p[i + 3], L = Math.hypot(bxx - ax, bzz - az); if (L < 0.5) continue; var ux = (bxx - ax) / L, uz = (bzz - az) / L;
-        for (var t = (22 - acc) % 22; t < L; t += 22) { var sg = (Math.floor((acc + t) / 22) % 2) ? 1 : -1, px = ax + ux * t - uz * sg * (r.w / 2 + 0.9), pz = az + uz * t + ux * sg * (r.w / 2 + 0.9); if (boxesAtSlow(px, pz, 0.5)) continue; var yp = gy(px, pz); props.addGeo(new THREE.CylinderGeometry(0.08, 0.11, 6, 5), mat(px, yp + 3, pz), '#6f706a'); props.addGeo(BOX, mat(px + uz * sg * 0.7, yp + 6, pz - ux * sg * 0.7, Math.atan2(ux, uz), 0.16, 0.1, 1.5), '#6f706a'); props.addGeo(BOX, mat(px + uz * sg * 1.35, yp + 5.92, pz - ux * sg * 1.35, Math.atan2(ux, uz), 0.3, 0.1, 0.5), '#f4f0da'); addCollCyl(px, pz, 0.13, yp, yp + 6); }
+        for (var t = (22 - acc) % 22; t < L; t += 22) { var sg = (Math.floor((acc + t) / 22) % 2) ? 1 : -1, px = ax + ux * t - uz * sg * (r.w / 2 + 0.9), pz = az + uz * t + ux * sg * (r.w / 2 + 0.9); if (boxesAtSlow(px, pz, 0.5) || onRoad(px, pz, 0.3)) continue; var yp = gy(px, pz); props.addGeo(new THREE.CylinderGeometry(0.08, 0.11, 6, 5), mat(px, yp + 3, pz), '#6f706a'); props.addGeo(BOX, mat(px + uz * sg * 0.7, yp + 6, pz - ux * sg * 0.7, Math.atan2(ux, uz), 0.16, 0.1, 1.5), '#6f706a'); props.addGeo(BOX, mat(px + uz * sg * 1.35, yp + 5.92, pz - ux * sg * 1.35, Math.atan2(ux, uz), 0.3, 0.1, 0.5), '#f4f0da'); addCollCyl(px, pz, 0.13, yp, yp + 6); }
+        acc += L;
+      }
+    });
+    function onRoad(x, z, m) { // dentro do asfalto de alguma rua (com margem)
+      for (var ri = 0; ri < D.roads.length; ri++) { var r = D.roads[ri], p = r.p; for (var i = 0; i < p.length - 2; i += 2) { var ax = p[i], az = p[i + 1], vx = p[i + 2] - ax, vz = p[i + 3] - az, L2 = vx * vx + vz * vz || 1, t = clamp(((x - ax) * vx + (z - az) * vz) / L2, 0, 1); if (Math.hypot(x - ax - vx * t, z - az - vz * t) < r.w / 2 + m) return true; } }
+      return false;
+    }
+    // árvores de calçada (oitizeiros), postes de luz nas ruas e pontos de ônibus na avenida
+    var stops = 0, stopPts = [];
+    function stopNear(x, z) { for (var i = 0; i < stopPts.length; i++) if (Math.hypot(stopPts[i][0] - x, stopPts[i][1] - z) < 55) return true; return false; }
+    D.roads.forEach(function (r, ri) {
+      if (r.k !== 'A' && r.k !== 'R') return; var p = r.p, acc = 0, step2 = r.k === 'A' ? 15 : 19;
+      for (var i = 0; i < p.length - 2; i += 2) {
+        var ax = p[i], az = p[i + 1], bxx = p[i + 2], bzz = p[i + 3], L = Math.hypot(bxx - ax, bzz - az); if (L < 0.5) continue; var ux = (bxx - ax) / L, uz = (bzz - az) / L;
+        for (var t = (step2 - acc % step2) % step2 + 4; t < L - 2; t += step2) {
+          var sg = ((Math.floor((acc + t) / step2) + ri) % 2) ? 1 : -1, off = r.w / 2 + 1.25, px = ax + ux * t - uz * sg * off, pz = az + uz * t + ux * sg * off;
+          if (px < 6 || pz < 6 || px > SIZE - 6 || pz > SIZE - 6 || boxesAtSlow(px, pz, 0.35) || onRoad(px, pz, 0.5)) continue;
+          var yp = gy(px, pz), sc = 0.8 + rng() * 0.35;
+          if (r.k === 'A' && stops < 4 && (acc + t) > 20 && !stopNear(px, pz) && !boxesAtSlow(px - uz * sg * 0.7, pz + ux * sg * 0.7, 0.9)) { // ponto de ônibus
+            stopPts.push([px, pz]);
+            var ang2 = Math.atan2(ux, uz), bq = function (lx, ly, lz, sx, sy, sz, cl, B) { (B || props).addGeo(BOX, mat(px + uz * lx * -sg + ux * lz, yp + ly, pz + ux * lx * sg + uz * lz, ang2, sx, sy, sz), cl); };
+            bq(0.55, 2.45, 0, 1.6, 0.1, 3.2, '#2f6b3a'); bq(0.95, 1.3, 0, 0.06, 1.9, 3.0, '#8fb7c9'); bq(0.5, 0.45, 0, 0.45, 0.08, 2.6, '#8a6640');
+            [-1.45, 1.45].forEach(function (lz) { bq(0.95, 1.2, lz, 0.1, 2.5, 0.1, '#3a3f44', detail); });
+            World.signs.push({ x: px + ux * 1.7, y: yp + 2.35, z: pz + uz * 1.7, ry: ang2 + Math.PI / 2, w: 1.4, h: 0.5, t: 'ÔNIBUS', bg: '#2f6b3a', fg: '#ffffff', both: true });
+            addCollBox(Math.min(px - 0.6, px + 0.6), yp, Math.min(pz - 0.6, pz + 0.6), Math.max(px - 0.6, px + 0.6), yp + 2.5, Math.max(pz - 0.6, pz + 0.6), 2); stops++; continue;
+          }
+          trees.addGeo(new THREE.CylinderGeometry(0.14 * sc, 0.2 * sc, 2.2 * sc, 6), mat(px, yp + 1.1 * sc, pz), '#6b4a2e');
+          trees.addGeo(new THREE.IcosahedronGeometry(1.55 * sc, 1), mat(px, yp + 3.0 * sc, pz, rng() * 6, 1.1, 0.85, 1.1), PAL.leaf[Math.floor(rng() * 4)], 0.25, rng);
+          detail.addGeo(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 8), mat(px, yp + 0.18, pz), '#d8d2c2');
+          addCollCyl(px, pz, 0.22 * sc, yp - 1, yp + 3.5 * sc);
+        }
+        acc += L;
+      }
+    });
+    // postes de concreto com fiação nas ruas (lado alternado por rua)
+    D.roads.forEach(function (r, ri) {
+      if (r.k !== 'R') return; var p = r.p, sg = ri % 2 ? 1 : -1, off = r.w / 2 + 0.55, prev = null, acc = 0;
+      for (var i = 0; i < p.length - 2; i += 2) {
+        var ax = p[i], az = p[i + 1], L = Math.hypot(p[i + 2] - ax, p[i + 3] - az); if (L < 0.5) continue; var ux = (p[i + 2] - ax) / L, uz = (p[i + 3] - az) / L;
+        for (var t = (24 - acc % 24) % 24; t < L; t += 24) {
+          var px = ax + ux * t - uz * sg * off, pz = az + uz * t + ux * sg * off; if (px < 4 || pz < 4 || px > SIZE - 4 || pz > SIZE - 4 || boxesAtSlow(px, pz, 0.2) || onRoad(px, pz, 0.15)) { prev = null; continue; }
+          var yp = gy(px, pz); props.addGeo(BOX, mat(px, yp + 3.6, pz, Math.atan2(ux, uz), 0.22, 7.2, 0.22), '#a7a49b'); props.addGeo(BOX, mat(px, yp + 6.8, pz, Math.atan2(ux, uz), 1.4, 0.12, 0.12), '#8f8c84'); addCollCyl(px, pz, 0.16, yp, yp + 7.2);
+          if (prev) [-0.6, 0, 0.6].forEach(function (k) { var x0 = prev[0] + -uz * sg * k, z0 = prev[1] + ux * sg * k, x1 = px + -uz * sg * k, z1 = pz + ux * sg * k, ll = Math.hypot(x1 - x0, z1 - z0); if (ll > 1 && ll < 30) detail.addGeo(BOX, mat((x0 + x1) / 2, (prev[2] + yp) / 2 + 6.75 - 0.25, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), 0.03, 0.03, ll), '#2a2a2a'); });
+          prev = [px, pz, yp];
+        }
         acc += L;
       }
     });

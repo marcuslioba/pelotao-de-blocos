@@ -196,7 +196,7 @@
   var terrainMesh, waterMesh, chunkMeshes = [];
   var worldReady = false, builtSeed = -1, builtMap = '';
   // mapa de Aquiraz: só aparece para escolher depois que o Marcus aprovar os prints (prévia: localStorage pdb-aqprev = 1)
-  var AQ_ON = P.store.get('pdb-aqprev') === '1';
+  var AQ_ON = true; // aprovado pelo Marcus em 31/12
   G.map = AQ_ON && /^(vale|aquiraz)$/.test(P.store.get('pdb-map') || '') ? P.store.get('pdb-map') : 'vale';
 
   function buildWorld(seed) {
@@ -3506,7 +3506,7 @@
         if (flip) { pos.push.apply(pos, A0.concat(C0, B0, A0, D0, C0)); uv.push(ua, v0, ub, v1, ub, v0, ua, v0, ua, v1, ub, v1); }
         else { pos.push.apply(pos, A0.concat(B0, C0, A0, C0, D0)); uv.push(ua, v0, ub, v0, ub, v1, ua, v0, ub, v1, ua, v1); }
       }
-      quad(false, 0.02); if (sg.both) quad(true, -0.02);
+      if (sg.both) { quad(false, -0.03); quad(true, 0.03); } else quad(false, 0.02); // dos dois lados: cada face fica na frente do seu lado (nada espelhado)
     });
     var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeBoundingSphere();
     var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
@@ -3674,12 +3674,17 @@
       if (D0.mate) txt('levante!', sx, sy + 15 * u * k, 10 * u * k + 2, '#8be37f', 'center', true);
       g.globalAlpha = 1;
     });
+    var placed = []; // nomes que se cruzam sobem um em cima do outro (o mais perto fica embaixo)
+    list.forEach(function (L) { L.d = Math.hypot(L.a.x - p.x, L.a.z - p.z); }); list.sort(function (A, B) { return A.d - B.d; });
     list.forEach(function (L) {
       var a = L.a, d = Math.hypot(a.x - p.x, a.z - p.z), max = L.en ? 30 : 60; if (d > max || d < 1.2) return;
       if (L.en) { var key = p.slot + ':' + (L.bot !== undefined ? 'b' + L.bot : 'p' + a.slot), c = losCache[key]; if (!c || tnow - c.t > 300) { c = losCache[key] = { t: tnow, v: W.los(p.x, p.y + 1.6, p.z, a.x, a.y + 1.7, a.z) && !smokeBlocks(p.x, p.y + 1.6, p.z, a.x, a.y + 1.7, a.z) }; } if (!c.v) return; }
       nameV.set(a.x, a.y + 2.15, a.z).project(p.cam); if (nameV.z > 1 || Math.abs(nameV.x) > 1.05 || Math.abs(nameV.y) > 1.05) return;
       var sx = vx + (nameV.x + 1) / 2 * vw, sy = vy + (1 - nameV.y) / 2 * vh, k = clamp(1.25 - d / max, 0.45, 1), al = clamp((max - d) / (max * 0.25), 0, 1);
-      g.globalAlpha = al; txt(L.nm, sx, sy, 12 * u * k + 2, L.en ? '#ff6a5a' : '#6ab8ff', 'center', true); g.globalAlpha = 1;
+      var fs = 12 * u * k + 2; g.font = font(fs); var tw = g.measureText(L.nm).width + 6;
+      for (var tries = 0; tries < 6; tries++) { var hit = placed.some(function (R) { return Math.abs(R.x - sx) < (R.w + tw) / 2 && Math.abs(R.y - sy) < (R.h + fs) / 2; }); if (!hit) break; sy -= fs * 1.05; }
+      placed.push({ x: sx, y: sy, w: tw, h: fs });
+      g.globalAlpha = al; txt(L.nm, sx, sy, fs, L.en ? '#ff6a5a' : '#6ab8ff', 'center', true); g.globalAlpha = 1;
     });
   }
   function drawHud(p, vx, vy, vw, vh, n, touch) {
@@ -3832,7 +3837,7 @@
     drawPings(p, vx, vy, vw, vh, u);
     if (air) { var rp2 = p.state === 'plane' ? routePos(route.t) : p; txt('Embaixo: ' + W.regionAt(rp2.x, rp2.z), cx, vy + (touch ? 110 : 64) * u, 18 * u, '#ffe08a', 'center', true); }
     // avisos
-    var msg = '', mcol = '#fff';
+    var msg = '', mcol = '#fff', msgLow = false;
     if (p.state === 'plane') { msg = (p.src === 'key' ? 'Setas: olhar em volta · OK/espaço: saltar' : p.src === 'dev' && !G.touch ? 'Mexa o mouse para olhar em volta · ESPAÇO para saltar' : 'Arraste para olhar em volta · toque PULAR para saltar'); mcol = '#ffe08a'; }
     else if (p.state === 'fall') msg = 'Caindo! Mire o lugar e use o movimento para planar';
     else if (p.state === 'chute') msg = 'Paraquedas aberto: escolha onde pousar';
@@ -3840,9 +3845,9 @@
     else if (p.state === 'out') msg = 'Você está fora. Assistindo o time.';
     else if (p.oz && G.st === 'play') { msg = 'NO GÁS! Siga a seta até a área segura'; mcol = '#d9f27a'; }
     else if (p.prompt && (!touch || p.prompt.indexOf(': ') < 0)) msg = p.prompt;
-    if (!msg && p.src === 'dev' && !G.touch && !mouse.locked && !mouse.drag && G.st === 'play') msg = 'Clique na tela para girar a câmera com o mouse';
+    if (!msg && p.src === 'dev' && !G.touch && !mouse.locked && !mouse.drag && G.st === 'play') msg = 'Clique na tela para girar a câmera com o mouse'; msgLow = true;
     if (cardTarget(p)) { drawCard(p, vx, vy, vw, vh, u, touch); if (msg === p.prompt) msg = ''; }
-    if (msg) txt(msg, cx, vy + vh * (touch ? 0.62 : 0.7) - (p.hintT > 0 && p.hintTxt ? 34 * u : 0), 15 * u, mcol, 'center'); // com dica na tela, o aviso sobe para não ficar um texto em cima do outro
+    if (msg) txt(msg, cx, msgLow ? vy + vh * 0.9 : vy + vh * (touch ? 0.62 : 0.7) - (p.hintT > 0 && p.hintTxt ? 34 * u : 0), msgLow ? 11 * u : 15 * u, mcol, 'center'); // aviso do mouse: pequeno, lá embaixo // com dica na tela, o aviso sobe para não ficar um texto em cima do outro
     if (p.state === 'down' && p.revive > 0) { bar(cx - 60 * u, vy + vh * 0.76, 120 * u, 8 * u, p.revive / 3.5, '#8be37f'); }
     g.restore();
     if (n > 1) { g.strokeStyle = p.color; g.lineWidth = 3; g.strokeRect(vx + 1.5, vy + 1.5, vw - 3, vh - 3); }
@@ -4429,6 +4434,28 @@
     lh.appendChild(lq); lh.appendChild(lt);
     var mm = $('menuMain'); mm.parentNode.insertBefore(lh, mm);
     paintQR(lq, P.BASE_URL);
+  }
+  // salas abertas na mesma Wi-Fi (versão de casa): anunciar a minha e listar as dos outros no menu
+  if (P.LOCAL) {
+    var annOn = false;
+    setInterval(function () {
+      if (G.role === 'host' && G.code) { annOn = true; P.announceSala({ c: G.code, k: G.kind || 'br', tv: G.tv ? 1 : 0, n: G.name || '', np: playerCount(), st: G.st, h: G.myId }); }
+      else if (annOn) { annOn = false; P.announceSala(null); }
+    }, 2000);
+    var sbox = document.createElement('div'); sbox.id = 'salas'; sbox.hidden = true;
+    sbox.style.cssText = 'margin:10px 0 6px;padding:10px 12px;border-radius:10px;background:rgba(47,107,58,.35);border:2px solid #8be37f;max-width:560px';
+    var mm2 = $('menuMain'); mm2.parentNode.insertBefore(sbox, mm2);
+    P.watchSalas(function (list) {
+      list = list.filter(function (s) { return !s.tv || G.touch; }); // sala de TV: só celular entra (vira controle)
+      sbox.textContent = ''; sbox.hidden = !list.length; if (!list.length) return;
+      var h = document.createElement('div'); h.textContent = 'Partidas abertas na sua Wi-Fi'; h.style.cssText = 'font-weight:700;color:#c8f5b8;margin-bottom:6px'; sbox.appendChild(h);
+      list.forEach(function (s) {
+        var b = document.createElement('button'); b.className = 'big'; b.style.cssText = 'margin:4px 8px 4px 0';
+        b.textContent = (s.tv ? 'Controle da TV' : 'Entrar') + ': ' + (KINDS_M[s.k] || 'Partida') + (s.n ? ' de ' + s.n : '') + ' · ' + s.c;
+        b.addEventListener('click', function () { try { history.replaceState(null, '', location.pathname + location.search + (s.tv ? '#controle-' : '#sala-') + s.c.toLowerCase()); } catch (e) { location.hash = (s.tv ? '#controle-' : '#sala-') + s.c.toLowerCase(); } if (s.tv) P.store.set('pdb-padmode', '1'); location.reload(); });
+        sbox.appendChild(b);
+      });
+    });
   }
   $('mtv').addEventListener('click', function () { startHost(true); });
   $('mprog').addEventListener('click', showProgress);

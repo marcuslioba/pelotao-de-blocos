@@ -21,6 +21,25 @@
     $('pgo').className = 'big alt';
   }
   $('pmenu').addEventListener('click', function () { P.store.set('pdb-padmode', '0'); try { history.replaceState(null, '', location.pathname + location.search + '#menu'); } catch (e) { location.hash = '#menu'; } location.reload(); });
+  // partidas abertas na mesma Wi-Fi: um toque para entrar
+  if (P.LOCAL && P.watchSalas) {
+    var pb0 = document.createElement('div'); pb0.hidden = true; pb0.style.cssText = 'margin:6px auto 10px;padding:8px 10px;border-radius:10px;background:rgba(47,107,58,.35);border:2px solid #8be37f;max-width:560px';
+    var pj = $('pjoin'); pj.insertBefore(pb0, $('pjmsg').nextSibling);
+    P.watchSalas(function (list) {
+      pb0.textContent = ''; pb0.hidden = !list.length || !$('pjoin') || $('pjoin').hidden; if (!list.length) return;
+      var h = document.createElement('div'); h.textContent = 'Partidas abertas na sua Wi-Fi'; h.style.cssText = 'font-weight:700;color:#c8f5b8;margin-bottom:6px'; pb0.appendChild(h);
+      var KN = { br: 'Battle Royale', dm: 'Mata-mata', ctf: 'Bandeira', bomb: 'Bomba' };
+      list.forEach(function (s) {
+        var b = document.createElement('button'); b.className = 'big'; b.style.cssText = 'margin:4px 6px';
+        b.textContent = (s.tv ? 'Entrar como controle da TV' : 'Jogar neste celular') + ': ' + (KN[s.k] || 'Partida') + (s.n ? ' de ' + s.n : '') + ' · ' + s.c;
+        b.addEventListener('click', function () {
+          if (s.tv) { $('pcode').value = s.c; if (!P.cleanName($('pname').value)) $('pname').value = P.cleanName(P.store.get('pdb-name') || '') || 'Jogador'; $('pgo').click(); return; }
+          P.store.set('pdb-padmode', '0'); try { history.replaceState(null, '', location.pathname + location.search + '#sala-' + s.c.toLowerCase()); } catch (e) { location.hash = '#sala-' + s.c.toLowerCase(); } location.reload();
+        });
+        pb0.appendChild(b);
+      });
+    });
+  }
   // ler o QR da TV com a câmera (foto), funciona também sem https e no app da Tela de Início
   function loadJsQR(cb) { if (window.jsQR) return cb(); var sc = document.createElement('script'); sc.src = 'jsqr.js'; sc.onload = cb; sc.onerror = function () { $('pjmsg').textContent = 'Não consegui abrir o leitor de QR. Digite o código da TV.'; }; document.head.appendChild(sc); }
   $('pscan').addEventListener('click', function () { $('pjmsg').textContent = ''; $('pqrfile').value = ''; $('pqrfile').click(); });
