@@ -270,6 +270,36 @@ select option{background:#1b2213;color:var(--sand)}
 #ars .card{border-radius:0!important;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);background:linear-gradient(#262e1bcc,#15190ecc)!important}
 #set{gap:9px}
 .stabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.stab{min-width:140px;font-size:clamp(16px,1.4vw,22px)}.spage{display:flex;flex-direction:column;gap:9px;align-items:center;min-height:min(220px,34vh)}.spage[hidden]{display:none}
+
+/* 31/12: sala reorganizada (opções num painel, jogadores e QR juntos à direita) */
+#lobby .panel{grid-template-columns:minmax(0,1.7fr) minmax(250px,.62fr);gap:clamp(14px,2vw,36px);padding-top:clamp(52px,6vh,74px)}
+#lobby .brand h1{font-size:clamp(30px,4.1vw,70px);margin:0 0 .08em}
+#lobby #lmode{margin:0 0 .5em;font-size:clamp(15px,1.25vw,22px)}
+#lobby #kindrow{margin:.2em 0 .7em;align-items:stretch!important}#lobby #kindrow button.kcard{height:100%;justify-content:flex-start;align-self:stretch}
+#lobby #kindrow button.kcard b{font-size:clamp(16px,1.45vw,27px)!important}
+#lobby #kindrow button.kcard small{font-size:clamp(13px,1.05vw,19px)!important;padding:.2em .7em .6em}
+#lobby .opts{background:rgba(0,0,0,.32);border:1px solid rgba(200,185,138,.28);padding:clamp(8px,.9vw,16px) clamp(10px,1.1vw,20px);display:grid;gap:clamp(6px,.6vw,10px);margin:0 0 clamp(10px,1.2vw,20px)}
+#lobby .opts .diff,#lobby .opts #sqrow{display:grid!important;grid-template-columns:clamp(84px,7.5vw,130px) 1fr;align-items:center;gap:8px;margin:0}
+#lobby .opts .diff[style*="none"],#lobby .opts #sqrow[style*="none"]{display:none!important}
+#lobby .opts .diff>span.hint,#lobby .opts #sqrow>span.hint{font-family:"Black Ops One",Impact,sans-serif;color:var(--sand);opacity:.85;font-size:clamp(13px,1vw,18px);text-transform:uppercase;letter-spacing:.04em}
+#lobby .opts .diff>button,#lobby .opts #sqrow>button{margin:0 6px 0 0;white-space:nowrap}
+#lobby .opts .diff{grid-auto-flow:row}
+#lobby .opts .diff>button:first-of-type{grid-column:2}
+#lobby .opts .diff,#lobby .opts #sqrow{grid-template-columns:clamp(92px,9vw,165px) repeat(auto-fit,minmax(0,max-content))}
+#lobby .opts .diff>button:first-of-type{grid-column:auto}
+#lobby .row:has(#lstart){margin-top:.2em}
+#lobby #lstart{font-size:clamp(20px,1.8vw,32px);padding:.5em 2.4em;box-shadow:0 0 0 3px rgba(255,179,74,.35),.3vw .3vw 0 #000}
+#lobby .join{justify-self:stretch;background:rgba(0,0,0,.35);color:var(--sand);border:1px solid rgba(200,185,138,.3);box-shadow:none;padding:clamp(10px,1.1vw,20px);text-align:left}
+#lobby .join .qttl{font-family:"Black Ops One",Impact,sans-serif;font-size:clamp(15px,1.15vw,21px);margin:0 0 .4em;text-transform:uppercase;letter-spacing:.05em}
+#lobby .join .slots{grid-template-columns:1fr 1fr;gap:6px;margin:0 0 clamp(10px,1vw,18px)}
+#lobby .join .slot{min-height:0;padding:6px 8px}
+#lobby .join canvas{width:min(13vw,24vh);height:min(13vw,24vh);background:#fff;padding:6px;box-sizing:content-box;margin:0 auto}
+#lobby .join .lbl{text-align:center;margin:.6em 0 0}
+#lobby .join .code{text-align:center;color:#fff}
+#lobby .join .url{text-align:center;max-width:none}
+#lobby .join #lhint1{font-size:clamp(13px,.95vw,16px);margin:.7em 0 0;text-align:center;opacity:.85;max-width:none}
+@media (max-width:560px){#lobby .panel{grid-template-columns:1fr!important}}
+@media (max-width:760px),(max-height:600px){#lobby .panel{grid-template-columns:minmax(0,1fr) 172px;gap:10px;padding-top:52px}#lobby .join{padding:8px}#lobby .join .slots{grid-template-columns:1fr 1fr;gap:4px}#lobby .join .slot{padding:3px 5px}#lobby .join .slot *{font-size:11px!important}#lobby .join .code{font-size:24px}#lobby .join .lbl{font-size:12px}#lobby .join #lhint1{font-size:11px}#lobby .join .qttl{font-size:12px}#lobby .opts{padding:6px 8px;gap:4px}#lobby #kindrow button.kcard b{font-size:15px!important}#lobby #kindrow button.kcard small{font-size:12px!important;line-height:1.2}#lobby #kindrow button.kcard img{aspect-ratio:21/9}#lobby .opts .diff>span.hint,#lobby .opts #sqrow>span.hint{font-size:12px}#lobby .opts .diff>button,#lobby .opts #sqrow>button{font-size:14px;min-height:36px;padding:0 10px}#lobby .brand h1{font-size:26px}#lobby #lmode{font-size:14px}#lobby .join canvas{width:96px;height:96px;padding:4px}#lobby .opts .diff,#lobby .opts #sqrow{grid-template-columns:76px repeat(auto-fit,minmax(0,max-content))}}
 </style>
 </head>
 <body>
@@ -278,7 +308,7 @@ select option{background:#1b2213;color:var(--sand)}
   <canvas id="gl"></canvas>
   <canvas id="hud"></canvas>
   <div id="touch" hidden data-x="1"></div>
-  <div id="qbar" hidden data-ui="1"><button class="qi" id="qset" title="Ajustes" aria-label="Ajustes" data-ui="1">⚙</button><button class="qi" id="qsnd" title="Som" aria-label="Som" data-ui="1">🔊</button><button class="qi qfull" id="qfull" title="Tela cheia (F)" aria-label="Tela cheia" data-ui="1">⛶</button><button class="qi qroom" id="qroom" title="Convidar para a sala" aria-label="Convidar" data-ui="1">👥 <b id="qcode">----</b></button></div>
+  <div id="qbar" hidden data-ui="1"><button class="qi" id="qset" title="Ajustes" aria-label="Ajustes" data-ui="1">⚙</button><button class="qi" id="qsnd" title="Som" aria-label="Som" data-ui="1">🔊</button><button class="qi" id="qcam" title="Câmera 1ª/3ª pessoa (V)" aria-label="Trocar câmera" data-ui="1">👁</button><button class="qi qfull" id="qfull" title="Tela cheia (F)" aria-label="Tela cheia" data-ui="1">⛶</button><button class="qi qroom" id="qroom" title="Convidar para a sala" aria-label="Convidar" data-ui="1">👥 <b id="qcode">----</b></button></div>
   <div id="invite" hidden data-ui="1"><div class="ibox"><h2>Chame mais gente</h2><p id="ihint">Aponte a câmera do celular para o código ou digite o código da sala.</p><canvas id="iqr" width="33" height="33"></canvas><p class="icode" id="icode">----</p><p class="iurl" id="iurl"></p><div class="row" style="justify-content:center"><button class="big alt" id="icopy">Copiar link</button><button class="big" id="iclose">Voltar ao jogo</button></div><p class="hint">Quem entrar agora cai junto do time na próxima chance.</p></div></div><button id="sndon" hidden data-ui="1">🔇 Toque aqui para ligar o som</button>
 
   <div id="menu" class="screen">
@@ -371,9 +401,9 @@ select option{background:#1b2213;color:var(--sand)}
         <section><h3>Notebook (teclado e mouse)</h3><ul>
           <li>Abra o Controle da TV no notebook e clique na tela.</li>
           <li><b>W A S D</b>: andar · <b>Mouse</b>: mirar · <b>Clique</b>: atirar · <b>Clique direito</b>: mira.</li>
-          <li><b>Espaço</b>: pular · <b>Shift</b>: correr · <b>C</b>: agachar · <b>Z</b>: deitar · <b>R</b>: recarregar · <b>E</b>: pegar, abrir, dirigir · Atrás da parede: <b>Q</b> e <b>E</b> inclinam para espiar.</li>
+          <li><b>Espaço</b>: pular · <b>Shift</b>: correr · <b>C</b>: agachar · <b>Z</b>: deitar · <b>V</b>: câmera 1ª/3ª pessoa (a pé e dirigindo) · <b>M</b>: golpe da arma branca · <b>Espaço</b> no ar: paraquedas (queda alta sem ele machuca) · <b>R</b>: recarregar · <b>E</b>: pegar, abrir, dirigir · Atrás da parede: <b>Q</b> e <b>E</b> inclinam para espiar.</li>
           <li><b>1 e 2</b>: armas · <b>3</b>: arma branca · <b>4</b> ou <b>G</b>: granada · <b>H</b> ou rodinha com <b>G</b> segurado: tipo da granada · <b>Tab</b>: Arsenal · <b>Esc</b>: solta o mouse.</li>
-          <li><b>Helicóptero</b>: <b>W</b> acelera e decola · <b>A/D</b> vira · <b>Espaço</b> sobe · <b>C</b> desce · <b>E</b> sai (no alto, abre o paraquedas). No celular: analógico pilota, Pular sobe, Agachar desce.</li>
+          <li><b>Helicóptero</b>: <b>W</b> acelera e decola · <b>A/D</b> vira · <b>Espaço</b> sobe · <b>C</b> desce · <b>E</b> sai (no alto, aperte <b>Espaço</b> para abrir o paraquedas, senão a queda machuca). No celular: analógico pilota, Pular sobe, Agachar desce.</li>
         </ul></section>
         <section><h3>Vida e escudo</h3><ul>
           <li>Barra verde: vida. Embaixo, o <b>escudo em 3 partes</b>: cada colete enche uma parte. Leve aguenta pouco, médio mais, pesado é o mais forte.</li>

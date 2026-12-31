@@ -186,7 +186,12 @@
     s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(vox || sfx); s.start(now() + 0.05);
     osc('square', 1600, 1600, 0.05, 0.05, vox || sfx, now()); osc('square', 1300, 1300, 0.05, 0.05, vox || sfx, now() + 0.07 + b.duration / (rate || 1)); // bipe de rádio
   };
-  A.dry = function () { if (!A.ready()) return; if (buf['ui-vazio']) play('ui-vazio', 0.5, 1, 0); else osc('square', 1800, 1400, 0.03, 0.08); };
+  var dryLast = 0;
+  A.dry = function () { // gatilho sem bala: um clique seco e baixo de metal, uma vez por aperto (no máximo 3 por segundo)
+    if (!A.ready()) return; var t = now(); if (t - dryLast < 0.32) return; dryLast = t;
+    if (buf['engatilha']) { play('engatilha', 0.22, 1.9, 0); return; }
+    nz(0.012, 0.09, 'highpass', 3500, 0.7, null, t, 0.012); nz(0.02, 0.05, 'bandpass', 1300, 3, null, t + 0.018, 0.02);
+  };
   A.reload = function (kind) {
     if (!A.ready()) return;
     if (buf['recarga-pente']) {
@@ -234,6 +239,8 @@
       nz(0.15, 0.32 * v, 'bandpass', f, 1.3, null, ti, 0.15); osc('sawtooth', 190 - i * 15, 120, 0.12, 0.035 * v, null, ti); }
   };
   A.gasBreath = function (vol) { if (A.ready()) nz(0.7, 0.07 * (vol || 1), 'bandpass', 1700, 2.5, null, now(), 0.7); };
+  A.breathIn = function () { if (A.ready()) { nz(0.55, 0.06, 'bandpass', 900, 0.9, null, now(), 0.45); } }; // sniper: puxa o ar e segura
+  A.breathOut = function () { if (A.ready()) { nz(0.9, 0.09, 'bandpass', 600, 0.8, null, now(), 0.85); } }; // solta o ar, ofegante
   A.tick = function (hi) { if (A.ready()) osc('square', hi ? 1320 : 990, hi ? 1320 : 990, 0.07, 0.07); };
   A.alarm = function () { if (!A.ready()) return; for (var i = 0; i < 3; i++) osc('square', 520, 380, 0.22, 0.07, null, now() + i * 0.3); };
   A.jump = function () { if (A.ready()) { nz(1.2, 0.25, 'lowpass', 900, 0.6, null, 0, 1.2); osc('sine', 300, 120, 0.5, 0.05); } };

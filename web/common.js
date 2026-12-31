@@ -612,9 +612,9 @@
   var ARS = PDB.ARS = {};
   ARS.WL = ['pistola', 'rajada', 'fuzil', 'escopeta', 'precisao'];
   ARS.W = { // espelho dos números da arma em game.js (só para mostrar)
-    pistola: { name: 'Pistola P9', dmg: 19, rate: 0.2, mag: 12, reload: 1.2, spread: 0.018, range: 45, pellets: 1 },
-    rajada: { name: 'Submetralhadora Vespa', dmg: 13, rate: 0.07, mag: 32, reload: 1.7, spread: 0.03, range: 38, pellets: 1 },
-    fuzil: { name: 'Fuzil Garra', dmg: 22, rate: 0.11, mag: 30, reload: 1.8, spread: 0.013, range: 75, pellets: 1 },
+    pistola: { name: 'Pistola P9', dmg: 22, rate: 0.2, mag: 12, reload: 1.2, spread: 0.018, range: 45, pellets: 1 },
+    rajada: { name: 'Submetralhadora Vespa', dmg: 18, rate: 0.07, mag: 32, reload: 1.7, spread: 0.03, range: 38, pellets: 1 },
+    fuzil: { name: 'Fuzil Garra', dmg: 26, rate: 0.11, mag: 30, reload: 1.8, spread: 0.013, range: 75, pellets: 1 },
     escopeta: { name: 'Escopeta Trovão', dmg: 13, rate: 0.75, mag: 6, reload: 2.1, spread: 0.075, range: 22, pellets: 8 },
     precisao: { name: 'Precisão Falcão', dmg: 96, rate: 1.05, mag: 5, reload: 2.4, spread: 0.0012, range: 110, pellets: 1 }
   };
