@@ -907,7 +907,7 @@
       // base
       bx(0, fy - 0.5, 0, w + 0.3, 0.5, d + 0.3, PAL.base);
       var TH2 = 0.28, fz = f * d / 2;
-      var open = b.open, fwide = big ? Math.min(w * 0.45, 6) : b.k === 'loja' ? Math.min(w - 1.6, 3.6) : 1.1;
+      var open = true, fwide = big ? Math.min(w * 0.45, 6) : b.k === 'loja' ? Math.min(w - 1.6, 3.6) : 1.1;
       var winC = big ? '#6f8fa0' : GRADE[Math.floor(rng() * GRADE.length)], doorC = PORTA[Math.floor(rng() * PORTA.length)];
       // paredes: frente (com porta/vitrine), fundos, lados
       function wallX(lz, lx0, lx1, openings, hh) { // parede ao longo de x local, na linha lz
