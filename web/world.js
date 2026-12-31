@@ -72,7 +72,7 @@
     if (!this.parts[k]) { this.parts[k] = new Builder(); this.parts[k].ao = true; }
     this.parts[k].addGeo(geo, m, color, jitter, rng);
   };
-  ChunkBuilder.prototype.geometries = function () { var o = []; for (var k in this.parts) o.push(this.parts[k].geometry()); return o; };
+  ChunkBuilder.prototype.geometries = function () { var o = []; for (var k in this.parts) { var pt = this.parts[k]; if (!pt.g) { pt.g = pt.geometry(); pt.pos = []; pt.col = []; } o.push(pt.g); } return o; }; // depois de virar malha, solta as listas (economiza memória)
   var M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S3 = new THREE.Vector3(), T3 = new THREE.Vector3();
   function tint(col, k) { var c = parseInt(col.slice(1), 16), r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 255) * k))), g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 255) * k))), b = Math.min(255, Math.max(0, Math.round((c & 255) * k))); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
   function hsh(x, z) { var v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); }
@@ -284,6 +284,18 @@
         var h0 = sm[1] === 'x' ? H[(c - band) + a * GN2] : H[a + (c - band) * GN2], h1 = sm[1] === 'x' ? H[(c + band) + a * GN2] : H[a + (c + band) * GN2];
         for (var b = -band + 1; b < band; b++) { var t2 = (b + band) / (2 * band), k2 = sm[1] === 'x' ? (c + b) + a * GN2 : a + (c + b) * GN2, w = 1 - Math.abs(b) / band; H[k2] = lerp(H[k2], lerp(h0, h1, t2), w * w * (3 - 2 * w) * 0.85 + 0.15); }
       }
+    });
+    // estradas ligando os blocos (atravessam as emendas)
+    var LINKS = [[128, 232, 128, 280], [232, 128, 266, 134], [232, 384, 280, 384], [384, 232, 384, 280]];
+    LINKS.forEach(function (L0) {
+      var len = Math.hypot(L0[2] - L0[0], L0[3] - L0[1]), n = Math.ceil(len / STEP);
+      var ha = World.ground(L0[0], L0[1]), hb = World.ground(L0[2], L0[3]);
+      for (var jj = 0; jj < GN2; jj++) for (var ii = 0; ii < GN2; ii++) {
+        var px = ii * STEP, pz = jj * STEP, d = segDist(px, pz, L0); if (d > 6) continue;
+        var tt = clamp(((px - L0[0]) * (L0[2] - L0[0]) + (pz - L0[1]) * (L0[3] - L0[1])) / (len * len), 0, 1), k = ii + jj * GN2, w = clamp(1 - (d - 2.6) / 3.4, 0, 1);
+        H[k] = lerp(H[k], Math.max(WATER + 0.6, lerp(ha, hb, tt)), w); if (d < 2.6) World.road[k] = 1;
+      }
+      acc.roads.push(L0.slice());
     });
     function put(key) { World[key].length = 0; acc[key].forEach(function (o) { World[key].push(o); }); }
     ['boxes', 'cyls', 'houses', 'smokes', 'lootSpots', 'stairs', 'cables'].forEach(put);

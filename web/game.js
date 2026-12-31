@@ -71,7 +71,7 @@
     role: 'menu',     // menu | host | client
     tv: false,        // host em modo TV (tela dividida + celulares)
     code: '', st: 'lobby', mn: 0, sd: 1, t: 0, win: false, endT: 0, kills: 0,
-    myId: P.myId(), name: P.cleanName(P.store.get('pdb-name') || ''), diff: P.num(P.store.get('pdb-diff') || 0, 0, 3, 1), nbots: [16, 30, 50, 70].indexOf(+P.store.get('pdb-nbots')) >= 0 ? +P.store.get('pdb-nbots') : 50, showFps: P.store.get('pdb-fps') !== '0',
+    myId: P.myId(), name: P.cleanName(P.store.get('pdb-name') || ''), diff: P.num(P.store.get('pdb-diff') || 0, 0, 3, 1), nbots: [16, 30, 50, 70, 100].indexOf(+P.store.get('pdb-nbots')) >= 0 ? +P.store.get('pdb-nbots') : 50, showFps: P.store.get('pdb-fps') !== '0',
     touch: P.isTouch()
   };
 
@@ -414,6 +414,7 @@
     waterMesh = new THREE.Mesh(W.waterGeometry(), waterMatFor());
     if (W.cityData && !W.cityData.water.length) waterMesh.visible = false; // cidade sem açude no recorte: sem água
     [terrainMesh, waterMesh].concat(chunkMeshes).forEach(function (m) { m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); });
+    if (W.SIZE > 300) chunkMeshes.forEach(function (m) { var at = m.geometry.attributes; ['position', 'color', 'normal'].forEach(function (k) { if (at[k] && at[k].onUpload) at[k].onUpload(function () { this.array = null; }); }); }); // mapa grande: depois de ir para a placa de vídeo, a cópia na memória sai
     smokes.forEach(function (s) { scene.remove(s.s); }); smokes.length = 0;
     W.smokes.forEach(function (s) { addSmoke(s[0], s[1], s[2]); });
     renderer.shadowMap.needsUpdate = true;
@@ -475,7 +476,7 @@
     var fogC = new THREE.Color(o.fog[0], o.fog[1], o.fog[2]); if (wet) fogC.lerp(FOG_WET, 0.6 * (1 - o.night));
     scene.fog.color.copy(fogC);
     scene.fog.far = (wet ? 95 : gfx.dist || 125) * (1 - o.night * 0.25); scene.fog.near = (wet ? 24 : 38) * (1 - o.night * 0.3);
-    var farC = Math.max(175, scene.fog.far + 15); players.forEach(function (pp) { if (pp && pp.cam && Math.abs(pp.cam.far - farC) > 1) { pp.cam.far = farC; pp.cam.updateProjectionMatrix(); } });
+    var farC = W.SIZE > 300 && (gfx.dist || 125) <= 95 ? scene.fog.far + 12 : Math.max(175, scene.fog.far + 15); // mapa grande no gráfico Baixo (TV): só desenha até a neblina players.forEach(function (pp) { if (pp && pp.cam && Math.abs(pp.cam.far - farC) > 1) { pp.cam.far = farC; pp.cam.updateProjectionMatrix(); } });
     sun.color.setRGB(o.sun[0], o.sun[1], o.sun[2]); sun.intensity = o.sunI * (wet ? 0.45 : 1);
     hemi.color.setRGB(o.sky[0], o.sky[1], o.sky[2]); hemi.groundColor.setRGB(o.gnd[0], o.gnd[1], o.gnd[2]); hemi.intensity = o.hemiI * (wet ? 0.9 : 1);
     var az = tod.t * Math.PI * 2 + 0.6, el = 25 + o.elev * 85;
@@ -2538,6 +2539,20 @@
   // ======================================================================
   // Bots (só o anfitrião decide)
   // ======================================================================
+  // muitos bots (mais de 50): os que estão longe de todo mundo pensam 1 vez a cada 3 quadros; os de perto, sempre
+  var lodFrame = 0;
+  function botsTick(dt) {
+    lodFrame++;
+    if (bots.length <= 50) { bots.forEach(function (b) { updateBot(b, dt); }); return; }
+    var hs = players.filter(function (p) { return p && p.state !== 'out'; });
+    bots.forEach(function (b, i) {
+      if (b.dead || b.inPlane || b.chute || b.veh || b.state === 'fight' || b.state === 'hunt') { b.lodT = 0; updateBot(b, dt); return; }
+      var near = 1e9; for (var k = 0; k < hs.length; k++) { var d = Math.abs(hs[k].x - b.x) + Math.abs(hs[k].z - b.z); if (d < near) near = d; }
+      if (near < 110) { b.lodT = 0; updateBot(b, dt); return; }
+      b.lodT = (b.lodT || 0) + dt;
+      if ((i + lodFrame) % 3 === 0) { updateBot(b, Math.min(0.2, b.lodT)); b.lodT = 0; }
+    });
+  }
   function updateBot(b, dt) {
     if (b.rkT > 0) b.rkT -= dt;
     var playing = G.st === 'play';
@@ -3195,7 +3210,7 @@
     if (Array.isArray(h.tm)) { G.teams = h.tm.map(function (t) { return t ? 1 : 0; }); players.forEach(function (q, k) { if (q) q.team = teamOf(k); }); }
     if (G.st === 'lobby') { updateLobby(); return; }
     if (G.st !== 'play') return;
-    G.t = +h.t || G.t; G.diff = P.num(h.df, 0, 3, 1); if ([16, 30, 50, 70].indexOf(+h.nb) >= 0 && +h.nb !== G.nbots) { G.nbots = +h.nb; markNb(); }
+    G.t = +h.t || G.t; G.diff = P.num(h.df, 0, 3, 1); if ([16, 30, 50, 70, 100].indexOf(+h.nb) >= 0 && +h.nb !== G.nbots) { G.nbots = +h.nb; markNb(); }
     if (!!h.wx !== weather.rain) setWeather(!!h.wx);
     if (Array.isArray(h.vh)) h.vh.forEach(function (r) {
       if (!Array.isArray(r)) return; var v = vehicles[P.num(r[0], 0, 99, -1)]; if (!v) return;
@@ -4711,7 +4726,7 @@
       if (G.st === 'end') { G.endT += dt; endCountdown(); }
       players.forEach(function (p) { if (p && p.src !== 'net' && G.st === 'play') updatePlayer(p, dt); });
       smoothNet(dt);
-      bots.forEach(function (b) { updateBot(b, dt); });
+      var bt0 = performance.now(); botsTick(dt); G.botMs = lerp(G.botMs || 0, performance.now() - bt0, 0.1); // tempo gasto com os bots por quadro
       if (G.st === 'play' && route.t > 2) {
         var alive = bots.filter(function (b) { return !b.dead; }).length;
         var humans = players.filter(function (p) { return p && p.state !== 'out' && p.state !== 'down'; });
@@ -4984,6 +4999,7 @@
   }
   function startHost(tvMode) {
     if ((tvMode || TV_UA) && !P.store.get('pdb-nbots')) { G.nbots = 30; markNb(); } // TV dividida pesa mais: começa com 30 bots
+    var b100 = document.querySelector('[data-nb="100"]'); if (b100) b100.style.display = tvMode || TV_UA ? 'none' : ''; if ((tvMode || TV_UA) && G.nbots > 70) { G.nbots = 70; markNb(); } // 100 bots só no PC: a TV não aguenta
     audio();
     G.role = 'host'; G.tv = tvMode; G.st = 'lobby';
     if (tvMode && gfx.preset === 'auto') { var bx = GFX_PRESETS.baixo; for (var gk in bx) gfx[gk] = bx[gk]; gfx.res = 0.5; applyGfx(); } // TV: começa leve para não travar
