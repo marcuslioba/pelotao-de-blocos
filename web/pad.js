@@ -291,7 +291,7 @@
       var s = me.s;
       $('pst').textContent = s === 'plane' ? 'no avião: aperte PULAR' : s === 'fall' || s === 'chute' ? 'caindo: use o joystick' : s === 'down' ? 'abatido: fique perto de um colega' : s === 'out' ? 'fora: assistindo o time' : me.oz ? 'no gás! volte para a área segura' : '';
       if (me.oz && Date.now() - (window.__gasVib || 0) > 2200) { window.__gasVib = Date.now(); try { navigator.vibrate && navigator.vibrate([60, 80, 60]); } catch (e) {} }
-      ctl.mode(s === 'plane' || s === 'fall' || s === 'chute' ? 'air' : +me.dv === 1 ? 'drive' : +me.dv === 2 ? 'ride' : '');
+      ctl.mode(s === 'plane' || s === 'fall' || s === 'chute' ? 'air' : +me.dv === 1 ? 'drive' : +me.dv === 2 ? 'ride' : +me.dv === 3 ? 'heli' : ''); /* helicóptero: SUBIR e DESCER */
       ctl.setAction(typeof me.pr === 'string' ? me.pr : '');
       ctl.setWeapon(+me.re ? 'recarregando…' : (typeof me.w === 'string' ? me.w.slice(0, 20) : 'arma'), P.num(me.am, 0, 999, 0) + ' / ' + P.num(me.rs, 0, 999, 0), !!+me.lo);
       ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); if (Array.isArray(me.ws) && ctl.setSlots) ctl.setSlots(me.ws.map(function (x, i) { return i < 3 ? (typeof x === 'string' && /^[a-z]{0,12}$/.test(x) ? x : '') : P.num(x, 0, 2, 0); })); ctl.tick();

@@ -1525,7 +1525,7 @@
   }
   // escolha da arma inicial no começo da partida (Mata-mata, Bandeira, Bomba). BR é só pistola.
   // luneta: balança com a respiração; Shift (ou PRENDER no celular) segura o ar uns 4 s, depois fica ofegante
-  function scopedNow(p) { var at = p.att && p.att[p.cur]; return !!(p.ads && at && at.optic === 'scope' && p.state === 'alive' && !p.veh); }
+  function scopedNow(p) { return !!(p.ads && p.state === 'alive' && !p.veh && p.att && (weapon(p) === 'precisao' || (p.att[p.cur] && p.att[p.cur].optic === 'scope'))); } /* a Precisão Falcão já vem com luneta */
   function breathStep(p, dt) {
     var I = p.in, sc = scopedNow(p);
     if (p.brAir === undefined) { p.brAir = 4; p.brTired = 0; p.swOx = 0; p.swOy = 0; p.brT = 0; }
@@ -2144,7 +2144,7 @@
     var lean = (p.in ? p.in.mx || 0 : 0) * (p.state === 'alive' ? 1 : 0);
     p.leanK = lerp(p.leanK || 0, lean, 0.1); p.qeK = lerp(p.qeK || 0, p.qe || 0, 0.18);
     c.rotation.set(p.pitch + (p.land || 0) * -0.06, p.yaw, -p.leanK * 0.018 - shx * 0.15 - p.qeK * 0.2);
-    if (p.view === 'tp' && !p.veh && isGroundState(p.state) && !(p.ads && p.att[p.cur] && p.att[p.cur].optic === 'scope')) { // 3ª pessoa: câmera atrás do ombro direito, sem atravessar parede
+    if (p.view === 'tp' && !p.veh && isGroundState(p.state) && !scopedNow(p)) { // 3ª pessoa: câmera atrás do ombro direito, sem atravessar parede
       var ex = c.position.x, ey = c.position.y + 0.6, ez = c.position.z, bk = p.ads ? 1.8 : 3.4, sd = p.ads ? 0.75 : 1.2, cp = Math.cos(p.pitch);
       var bx0 = Math.sin(p.yaw) * cp * bk + rgx * sd, by0 = -Math.sin(p.pitch) * bk, bz0 = Math.cos(p.yaw) * cp * bk + rgz * sd, bl = Math.hypot(bx0, by0, bz0);
       var hit = W.ray(ex, ey, ez, bx0 / bl, by0 / bl, bz0 / bl, bl + 0.3), kk = hit && hit.hit ? clamp((hit.t - 0.3) / bl, 0.12, 1) : 1;
@@ -3037,11 +3037,11 @@
     var s = +pr.s || 0; if (s > k.s) I.tap = true; k.s = s;
     var j = +pr.j || 0; if (j > k.j) I.jump = true; k.j = j;
     var r = +pr.r || 0; if (r > k.r && G.st === 'play') startReload(p); k.r = r;
-    var ii = +pr.i || 0; if (ii > k.i && !(p.kbm && !p.prompt)) I.grab = true; k.i = ii; // no notebook, abrigado, o E inclina em vez de pegar
+    var ii = +pr.i || 0; if (ii > k.i && !(p.kbm && !p.prompt) && !(scopedNow(p) && !p.kbm)) I.grab = true; k.i = ii; /* na luneta o botão verde é PRENDER, não pega item */ // no notebook, abrigado, o E inclina em vez de pegar
     I.lean = p.kbm ? (pr.lq ? -1 : 0) + (pr.ih && !p.prompt ? 1 : 0) : 0;
     var w = +pr.w || 0; if (w > k.w) I.swap = true; k.w = w;
     var wb = +pr.wb || 0; if (k.wb !== undefined && wb > k.wb) I.wheel = -1; k.wb = wb;
-    I.ads = !!pr.a; I.sprint = !!pr.sp; I.hold = !!pr.ih && scopedNow(p) && !p.prompt;
+    I.ads = !!pr.a; I.sprint = !!pr.sp; I.hold = !!pr.ih && scopedNow(p) && (!p.prompt || !p.kbm);
     var n = +pr.gr || 0; if (n > (k.n || 0)) I.gren = true; k.n = n; if (pr.ga && !I.gaim) p.gpow = 0.5; I.gaim = !!pr.ga; if (pr.gp !== undefined) p.gpow = P.num(pr.gp, 0, 1, 0.5);
     p.micOn = !!pr.mic; p.kbm = !!pr.kb;
     if (pr.vc && typeof pr.vc.d === 'string' && +pr.vc.s > (k.vcs || 0)) { k.vcs = +pr.vc.s; if (G.st === 'play' && pr.vc.d.length < 60000) { var cb = A.decodeClip(pr.vc.d); if (cb) { liveClips.push({ b: cb, slot: p.slot }); if (liveClips.length > 16) liveClips.shift(); } } }
@@ -3123,7 +3123,7 @@
     var pl = [], ap = [];
     players.forEach(function (p) {
       if (!p) return;
-      if (p.src === 'pad') pl.push(padArs(p, { id: p.id, sl: p.slot, hp: Math.round(p.hp), ar: Math.round(p.ar), am: p.mag[p.cur], rs: p.res[weapon(p)], w: WEAPONS[weapon(p)].name, s: p.state, k: p.kills, oz: p.oz ? 1 : 0, dv: p.veh ? (p.seat === 0 ? (p.veh.t === 'heli' ? 3 : 1) : 2) : 0, pr: isGroundState(p.state) || p.veh ? (shortPrompt(p) || (scopedNow(p) ? (p.brTired > 0 ? 'OFEGANTE' : 'PRENDER') : '')) : '', gn: p.gren || 0, gs: p.smk || 0, gy: p.gtype === 'smoke' ? 1 : 0, bl: p.blade ? 1 : 0, lo: ammoInfo(p).low ? 1 : 0, re: p.reload > 0 ? 1 : 0, sh: p.shotN || 0, hs: p.hsN || 0, cv: p.covN || 0 }));
+      if (p.src === 'pad') pl.push(padArs(p, { id: p.id, sl: p.slot, hp: Math.round(p.hp), ar: Math.round(p.ar), am: p.mag[p.cur], rs: p.res[weapon(p)], w: WEAPONS[weapon(p)].name, s: p.state, k: p.kills, oz: p.oz ? 1 : 0, dv: p.veh ? (p.seat === 0 ? (p.veh.t === 'heli' ? 3 : 1) : 2) : 0, pr: isGroundState(p.state) || p.veh ? (scopedNow(p) ? (p.brTired > 0 ? 'OFEGANTE' : 'PRENDER') : shortPrompt(p) || '') : '', gn: p.gren || 0, gs: p.smk || 0, gy: p.gtype === 'smoke' ? 1 : 0, bl: p.blade ? 1 : 0, lo: ammoInfo(p).low ? 1 : 0, re: p.reload > 0 ? 1 : 0, sh: p.shotN || 0, hs: p.hsN || 0, cv: p.covN || 0 }));
       ap.push([p.slot, p.id, p.name.slice(0, 12), q10(p.x), q10(p.y), q10(p.z), Math.round(p.yaw * 100), Math.round(p.pitch * 100), STATES.indexOf(p.state), WLIST.indexOf(weapon(p)), p.fs || 0, Math.round(p.hp), p.kills, Math.hypot(p.in.mx, p.in.my) > 0.2 ? 1 : 0, p.lv || 1, p.pose !== undefined && p.src === 'net' ? p.pose : p.prone ? 5 : p.slide > 0 ? 3 : p.crouch ? 1 : p.sprint ? 2 : 0, p.hsK || 0, p.team || 0, p.title || '']);
     });
     var pres = { tv: G.code, h: 1, tvm: G.tv ? 1 : 0, st: G.st, win: G.win ? 1 : 0, md: G.mode || 'coop', gk: G.kind || 'br', ar: isArena() ? arenaPack() : null, wn: G.winner || '', wt: G.winTeam === 0 || G.winTeam === 1 ? G.winTeam : -1, tm: G.mode === 'sq' ? G.teams || null : null, mn: G.mn, sd: G.sd, ws: G.wseed, mp: G.map, pl: pl, ap: ap, wx: weather.rain ? 1 : 0, nb: G.nbots, df: G.diff, gt: hostGt };
@@ -3812,8 +3812,10 @@
     if (v.dead) return;
     var below = W.floorAt(v.x, v.z, v.y + 1.2), h = v.y - below;
     if (I.jump) { v.alt = v.alt < 3 ? 12 : Math.min(42, v.alt + 6); if (p && isLocalP(p)) toast('Subindo: ' + Math.round(v.alt) + ' m', 1.2); }
-    if (I.crouch) { v.alt = v.alt <= 8 ? 0 : v.alt - 6; if (p && isLocalP(p)) toast(v.alt ? 'Descendo: ' + Math.round(v.alt) + ' m' : 'Pousando', 1.2); }
-    if (v.alt < 1 && thr > 0.3) { v.alt = 14; if (p && isLocalP(p)) toast('Decolando', 1.2); }
+    if (I.crouch) { v.alt = v.alt <= 8 ? 0 : v.alt - 6; if (!v.alt) v.noTO = true; if (p && isLocalP(p)) toast(v.alt ? 'Descendo: ' + Math.round(v.alt) + ' m' : 'Pousando', 1.2); }
+    if (thr < 0.2) v.noTO = false; /* depois de mandar pousar, só decola de novo se soltar o joystick e empurrar outra vez (antes, com o joystick para frente, DESCER fazia subir) */
+    if (I.jump) v.noTO = false;
+    if (v.alt < 1 && thr > 0.3 && !v.noTO && h < 2) { v.alt = 14; if (p && isLocalP(p)) toast('Decolando', 1.2); }
     var fly = h > 1.2 || v.alt > 0;
     if (fly) {
       if (thr > 0.1) v.speed += V.acc * thr * dt * (v.speed < 0 ? 2 : 1);
@@ -4315,7 +4317,7 @@
   function hintsFor(p, dt) {
     p.hintT = (p.hintT || 0) - dt; p.hintCk = (p.hintCk || 0) - dt; if (p.hintCk > 0 || p.state !== 'alive' || p.veh) return; p.hintCk = 0.5;
     if (G.t < 30 && !p.used_pulo) hint(p, 'pulo', 'Botão PULAR no canto direito: pula', 'Espaço: pula · Shift: corre', '');
-    if ((p.gren || 0) + (p.smk || 0) > 0 && G.t > 20) hint(p, 'granada', 'Segure o dedo 2 s no lado direito para a granada; deslize para trocar o tipo', 'G ou 4: granada (segure para ver a linha) · H troca o tipo', 'Botão GRAN.: joga a granada · ícone dela embaixo troca o tipo');
+    if ((p.gren || 0) + (p.smk || 0) > 0 && G.t > 20) hint(p, 'granada', 'Toque no ícone da granada no alto para jogar; segure o ícone para trocar o tipo. Segurar o dedo no lado direito atira seguido', 'G ou 4: granada (segure para ver a linha) · H troca o tipo', 'Botão GRAN.: joga a granada · ícone dela embaixo troca o tipo');
     if (p.w[0] && p.w[1]) hint(p, 'troca', 'Toque no ícone da arma lá em cima para trocar', '1 e 2: armas · 3: arma branca · rodinha troca', 'Toque no ícone da arma embaixo para trocar');
     if (weapon(p) === 'precisao' || (p.att[p.cur] && p.att[p.cur].optic)) hint(p, 'mira', 'Dois toques no lado direito: entra e sai da mira', 'Clique direito: mira', 'Botão MIRA: entra e sai da mira');
     if (p.aimItem) hint(p, 'pegar', 'Mirando num item: toque para pegar', 'Mirando num item: clique para pegar');

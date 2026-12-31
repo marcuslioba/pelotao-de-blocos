@@ -178,12 +178,12 @@
       '<button class="pb bc"><span>AGA&shy;CHAR</span></button><button class="pb bm"><span>MIRAR</span></button>' +
       '<button class="pb bf2 oo"><span>FOGO</span></button><button class="pb brl oo"><span>RECAR&shy;REGAR</span></button><button class="pb bgr oo"><span>GRA&shy;NADA</span><small></small></button>' +
       '</div><div class="cbot oo"></div>' +
-      '<button class="pb bi" hidden><span>PEGAR</span></button>' +
+      '<button class="pb bi" hidden><span>PEGAR</span></button><button class="pb bv" aria-label="Trocar câmera"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="#fff"/></svg><span>CÂMERA</span></button>' +
       '<div class="ctop"><button class="pb bx" aria-label="Mais ações">+</button><button class="pb bw"><small>arma</small><b>--</b></button>' +
       '<div class="tray" hidden><button class="pb bg">Granada</button><button class="pb bgt">Trocar granada</button><button class="pb bk">Golpe</button><button class="pb br">Recarregar</button><button class="pb bd">Soltar arma</button><button class="pb bp">Marcar</button></div></div>');
     var q = function (c) { return root.querySelector(c); };
     var stick = q('.stick'), knob = q('.knob'), tray = q('.tray'), hints = root.querySelectorAll('.chint');
-    var btn = { fire2: q('.bf2'), reload2: q('.brl'), gren2: q('.bgr'), fire: q('.bf'), jump: q('.bj'), reload: q('.br'), grab: q('.bi'), swap: q('.bw'), aim: q('.bm'), gren: q('.bg'), crouch: q('.bc'), melee: q('.bk'), more: q('.bx'), gtype: q('.bgt'), drop: q('.bd'), ping: q('.bp') };
+    var btn = { fire2: q('.bf2'), reload2: q('.brl'), gren2: q('.bgr'), fire: q('.bf'), jump: q('.bj'), reload: q('.br'), grab: q('.bi'), swap: q('.bw'), aim: q('.bm'), gren: q('.bg'), crouch: q('.bc'), melee: q('.bk'), more: q('.bx'), gtype: q('.bgt'), drop: q('.bd'), ping: q('.bp'), view: q('.bv') };
     this.buttons = btn;
     var ICO = {
       fire: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="#fff" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="#fff"/></svg>',
@@ -229,7 +229,7 @@
     function px(v) { return parseFloat(v) || 0; }
     var idle = { x: 0, y: 0 };
     function place(el, cx, cy, w, h, W, H) { el.style.right = Math.round(W - cx - w / 2) + 'px'; el.style.bottom = Math.round(H - cy - h / 2) + 'px'; el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px'; el.style.left = 'auto'; el.style.top = 'auto'; }
-    var EDITABLE = own ? ['fire', 'fire2', 'jump', 'crouch', 'aim', 'reload2', 'gren2', 'grab', 'top', 'stick', 'bot'] : ['fire', 'jump', 'crouch', 'aim', 'grab', 'top', 'stick'];
+    var EDITABLE = own ? ['fire', 'fire2', 'jump', 'crouch', 'aim', 'reload2', 'gren2', 'grab', 'top', 'stick', 'bot'] : ['fire', 'jump', 'crouch', 'aim', 'grab', 'top', 'stick', 'view'];
     function editable() { return EDITABLE.filter(function (n) { return !((n === 'fire' || n === 'aim' || n === 'fire2') && self.tapFire); }); }
     function layKey() { return (own ? 'pdb-lay2-' : 'pdb-lay-') + (root.clientWidth >= root.clientHeight ? 'l' : 'p'); }
     var TAPK = own ? 'pdb-tapfire-own' : 'pdb-tapfire';
@@ -291,6 +291,7 @@
       L.top = { x: W - sr - tw / 2, y: topY + topH / 2, w: tw, h: topH };
       var st0 = cl(avail * 0.36, 92, 150) * k;
       L.stick = { x: sl + st0 / 2 + 8, y: H - sb - st0 / 2 - 4, w: st0, h: st0 };
+      if (!own) { var vu = cl(u * 1.1, 50, 78); L.view = { x: sl + vu / 2 + 4, y: ctopB + 10 + vu * 0.42, w: vu, h: vu * 0.84 }; } /* CÂMERA: canto de cima, à esquerda */
       if (own) {
         // FOGO da esquerda: em cima e à direita do joystick (longe do contador de abates)
         var f2 = u * 1.05; L.fire2 = { x: L.stick.x + st0 * 0.5 + f2 * 0.1, y: L.stick.y - st0 * 0.5 - f2 * 0.15, w: f2, h: f2 };
@@ -315,6 +316,7 @@
         cb.style.setProperty('--sw', Math.round(sw) + 'px'); cb.style.setProperty('--sh', Math.round(bb.h) + 'px');
       }
       btn.fire.style.fontSize = cl(L.fire.w * (own ? 0.13 : 0.2), 10, 24) + 'px'; btn.crouch.style.fontSize = cl(L.crouch.w * (own ? 0.15 : 0.18), 8, 15) + 'px';
+      if (L.view) { place(btn.view, L.view.x, L.view.y, L.view.w, L.view.h, W, H); btn.view.style.fontSize = cl(L.view.h * 0.2, 9, 13) + 'px'; }
       var gb = L.grab; place(btn.grab, gb.x, gb.y, gb.w, gb.h, W, H); btn.grab.style.width = 'auto'; btn.grab.style.minWidth = Math.round(gb.w) + 'px'; btn.grab.style.fontSize = cl(gb.h * 0.3, 11, 17) + 'px';
       var ct = q('.ctop'), tb = L.top; ct.style.top = Math.round(tb.y - tb.h / 2) + 'px'; ct.style.right = Math.round(W - tb.x - tb.w / 2) + 'px'; ct.style.left = 'auto';
       var sk = L.stick; st0 = sk.w;
@@ -398,9 +400,8 @@
       else if (p.role === 'fire') { st.f = 1; st.s++; (p.el || btn.fire).classList.add('on'); if (opts.vibrate !== false) vib(12); }
       else if (p.role === 'rfire') {
         p.t0 = Date.now(); p.dist = 0; p.firing = false; p.look = false; p.gren = false; p.sx = e.clientX; p.sy = e.clientY; p.yaw0 = st.yaw; p.pit0 = st.pit;
-        // segurar parado 2 segundos: joga granada (vibra ao começar a contar e ao lançar)
-        p.tm = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { vib(15); st.ga = 1; onChange(st); } }, 600);
-        p.tg = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { p.gren = true; st.n++; st.ga = 0; vib([30, 40, 60]); onChange(st); } }, 2000);
+        // segurar o dedo: rajada (atira seguido enquanto segura; arrastar continua mirando). Granada só pelo botão dela.
+        p.tm = setTimeout(function () { if (ptr[e.pointerId] === p && !p.look && !p.two) { p.firing = true; st.f = 1; vib(10); onChange(st); } }, 230);
         twoCheck(e.pointerId);
       }
       else if (p.role === 'jump') { st.j++; btn.jump.classList.add('on'); }
@@ -415,6 +416,8 @@
       else if (p.role === 'drop') { st.dr++; btn.drop.classList.add('on'); vib(12); showTray(false); }
       else if (p.role === 'ping') { st.pg++; btn.ping.classList.add('on'); vib(10); showTray(false); }
       else if (p.role === 'more') { showTray(tray.hidden); }
+      else if (p.role === 'view') { st.vw = (st.vw || 0) + 1; btn.view.classList.add('on'); vib(12); } /* 1ª e 3ª pessoa, a pé e dirigindo */
+      else if (p.role === 'slot' && +p.slot === 3 && !own) { p.tl = setTimeout(function () { if (ptr[e.pointerId] === p) { p.long = true; st.gt = (st.gt || 0) + 1; vib(20); onChange(st); } }, 500); } /* granada: toque joga, segurar troca o tipo */
       onChange(st);
     }, { passive: false });
     root.addEventListener('pointermove', function (e) {
@@ -471,7 +474,8 @@
       else if (p.role === 'fire') { if (p.el) p.el.classList.remove('on'); var still = false; for (var k in ptr) if (ptr[k].role === 'fire') still = true; if (!still) { st.f = 0; btn.fire.classList.remove('on'); btn.fire2.classList.remove('on'); } }
       else if (p.role === 'grab') { st.ih = 0; btn.grab.classList.remove('on'); }
       else if (p.role === 'swap') { clearTimeout(p.tl); btn.swap.classList.remove('on'); if (!p.long) { showTray(tray.hidden); vib(8); } }
-      else if (p.role === 'slot') { var sl0 = +p.slot; if (sl0 === 3) { st.gt = (st.gt || 0) + 1; vib(10); } else if (slots[sl0] !== '') { st.sl = sl0; st.sls = (st.sls || 0) + 1; vib(10); } }
+      else if (p.role === 'view') { btn.view.classList.remove('on'); }
+      else if (p.role === 'slot') { var sl0 = +p.slot; clearTimeout(p.tl); if (sl0 === 3 && !own) { if (!p.long) { st.n++; vib(20); } } else if (sl0 === 3) { st.gt = (st.gt || 0) + 1; vib(10); } else if (slots[sl0] !== '') { st.sl = sl0; st.sls = (st.sls || 0) + 1; vib(10); } }
       else if (p.role === 'aim2' || p.role === 'more') { }
       else if (p.el) p.el.classList.remove('on');
       else if (btn[p.role]) btn[p.role].classList.remove('on');
@@ -493,7 +497,7 @@
       if (m === lastMode) return; lastMode = m;
       ['air', 'drive', 'ride', 'heli'].forEach(function (c) { root.classList.toggle(c, m === c); });
       var hl = m === 'heli', sj = btn.jump.querySelector('span'), sc = btn.crouch.querySelector('span');
-      if (sj) sj.textContent = hl ? 'SUBIR' : 'PULAR'; if (sc) sc.innerHTML = hl ? 'DES&shy;CER' : own ? 'AGACHAR' : 'AGA&shy;CHAR';
+      if (sj) sj.innerHTML = hl ? '<b style="display:block;font-size:1.5em;line-height:1">▲</b>SUBIR' : 'PULAR'; if (sc) sc.innerHTML = hl ? '<b style="display:block;font-size:1.5em;line-height:1">▼</b>DES&shy;CER' : own ? 'AGACHAR' : 'AGA&shy;CHAR';
       if (own) self.layout(); // avião: PULAR vai para o canto
       if (m === 'air' || m === 'drive' || m === 'heli') { if (st.a) { st.a = 0; btn.aim.classList.remove('on'); } showTray(false); }
     };
