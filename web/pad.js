@@ -289,7 +289,7 @@
       $('par').style.width = ar + '%';
       $('pammo').textContent = P.num(me.am, 0, 999, 0) + ' / ' + P.num(me.rs, 0, 999, 0);
       var s = me.s;
-      $('pst').textContent = s === 'plane' ? 'no avião: aperte PULAR' : s === 'fall' || s === 'chute' ? 'caindo: use o joystick' : s === 'down' ? 'abatido: fique perto de um colega' : s === 'out' ? 'fora: assistindo o time' : me.oz ? 'no gás! volte para a área segura' : '';
+      $('pst').textContent = s === 'plane' ? 'no avião: aperte PULAR' : s === 'fall' || s === 'chute' ? 'caindo: use o joystick' : s === 'down' ? 'abatido: fique perto de um colega' : s === 'rv' ? 'Arena da Revanche: espere o duelo' : s === 'out' ? 'fora: assistindo o time' : me.oz ? 'no gás! volte para a área segura' : '';
       if (me.oz && Date.now() - (window.__gasVib || 0) > 2200) { window.__gasVib = Date.now(); try { navigator.vibrate && navigator.vibrate([60, 80, 60]); } catch (e) {} }
       ctl.mode(s === 'plane' || s === 'fall' || s === 'chute' ? 'air' : +me.dv === 1 ? 'drive' : +me.dv === 2 ? 'ride' : +me.dv === 3 ? 'heli' : ''); /* helicóptero: SUBIR e DESCER */
       ctl.setAction(typeof me.pr === 'string' ? me.pr : '');

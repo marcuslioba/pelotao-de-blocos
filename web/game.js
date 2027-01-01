@@ -35,8 +35,8 @@
   };
   var MLIST = ['faca', 'machadinha', 'facao', 'katana', 'taco', 'foice', 'espada'];
   var VEST = [{ name: 'Sem colete', abs: 0 }, { name: 'Colete leve', abs: 0.3 }, { name: 'Colete médio', abs: 0.45 }, { name: 'Colete pesado', abs: 0.6 }];
-  var KINDS = ['band', 'med', 'ammo', 'vest1', 'vest2', 'vest3', 'w_pistola', 'w_rajada', 'w_fuzil', 'w_escopeta', 'w_precisao', 'gren', 'a_laser', 'a_holo', 'a_scope', 'm_machadinha', 'm_facao', 'm_katana', 'm_taco', 'm_foice', 'm_espada', 'smoke', 'w_bazuca', 'w_teleguiada'];
-  var KNAME = { band: 'Bandagem', med: 'Kit médico', ammo: 'Munição', vest1: 'Colete leve: +1 escudo', vest2: 'Colete médio: +1 escudo forte', vest3: 'Colete pesado: +1 escudo muito forte', gren: 'Granada de explosão', smoke: 'Granada de fumaça', a_laser: 'Mira laser', a_holo: 'Mira holográfica', a_scope: 'Luneta 4x' };
+  var KINDS = ['band', 'med', 'ammo', 'vest1', 'vest2', 'vest3', 'w_pistola', 'w_rajada', 'w_fuzil', 'w_escopeta', 'w_precisao', 'gren', 'a_laser', 'a_holo', 'a_scope', 'm_machadinha', 'm_facao', 'm_katana', 'm_taco', 'm_foice', 'm_espada', 'smoke', 'w_bazuca', 'w_teleguiada', 'cash'];
+  var KNAME = { band: 'Bandagem', med: 'Kit médico', ammo: 'Munição', vest1: 'Colete leve: +1 escudo', vest2: 'Colete médio: +1 escudo forte', vest3: 'Colete pesado: +1 escudo muito forte', gren: 'Granada de explosão', smoke: 'Granada de fumaça', a_laser: 'Mira laser', a_holo: 'Mira holográfica', a_scope: 'Luneta 4x', cash: 'Dinheiro' };
   // escudo em até 3 partes: cada colete enche uma parte; a qualidade diz quanto a parte aguenta
   // 31/12: perda de dano com a distância. [até aqui dano cheio, daqui em diante o mínimo, fração mínima]
   var FALLOFF = { pistola: [12, 40, 0.55], rajada: [10, 34, 0.55], fuzil: [25, 70, 0.75], precisao: [60, 110, 0.9] };
@@ -55,6 +55,7 @@
   ['machadinha', 'facao', 'katana', 'taco', 'foice', 'espada'].forEach(function (m) { KNAME['m_' + m] = MELEE[m].name; });
   WLIST.forEach(function (w) { KNAME['w_' + w] = WEAPONS[w].name; });
   var RARITY = { band: '#ffffff', med: '#7fe07a', ammo: '#ffffff', vest1: '#ffffff', vest2: '#5fb2ff', vest3: '#c57dff', w_pistola: '#ffffff', w_rajada: '#7fe07a', w_fuzil: '#5fb2ff', w_escopeta: '#5fb2ff', w_precisao: '#ffc34a', gren: '#7fe07a', a_laser: '#7fe07a', a_holo: '#5fb2ff', a_scope: '#c57dff', m_machadinha: '#ffffff', m_facao: '#ffffff', m_katana: '#c57dff', m_taco: '#7fe07a', m_foice: '#5fb2ff', m_espada: '#ffc34a', w_bazuca: '#ffc34a', w_teleguiada: '#ff6ad5' };
+  RARITY.cash = '#ffd45a';
   var STATES = ['plane', 'fall', 'chute', 'alive', 'down', 'out'];
   var DIFF = [
     // 31/12: o Marcus achou o Difícil fácil. Fácil = o Normal antigo, Normal = o Difícil antigo, e mais dois níveis acima
@@ -419,7 +420,7 @@
     W.smokes.forEach(function (s) { addSmoke(s[0], s[1], s[2]); });
     renderer.shadowMap.needsUpdate = true;
     minimap = makeMinimap();
-    makeChests(seed); makeVehicles(seed); placeLamps(); makeSigns();
+    makeChests(seed); makeVehicles(seed); placeLamps(); makeSigns(); buildRevanche(); buildResgate();
     worldReady = true;
   }
 
@@ -1011,6 +1012,7 @@
     function bx(x, y, z, w, h, d, c, ry) { b.addGeo(B, mat(x, y, z, ry || 0, w, h, d), c); }
     if (kind === 'band') { var r = cyl(0.12, 0.12, 0.14, 8); r.rotateZ(Math.PI / 2); b.addGeo(r, mat(0, 0.12, 0), '#f1ece0'); bx(0, 0.12, 0, 0.15, 0.08, 0.26, '#e6ddc8'); }
     else if (kind === 'med') { bx(0, 0.17, 0, 0.5, 0.32, 0.36, '#eeeae0'); bx(0, 0.18, -0.185, 0.1, 0.22, 0.01, '#3fae4a'); bx(0, 0.18, -0.185, 0.24, 0.08, 0.01, '#3fae4a'); bx(0, 0.36, 0, 0.14, 0.05, 0.08, '#8a8a80'); }
+    else if (kind === 'cash') { for (var ci = 0; ci < 3; ci++) { bx((ci - 1) * 0.08, 0.05 + ci * 0.07, (ci % 2) * 0.05, 0.56, 0.07, 0.28, ci % 2 ? '#4f8f48' : '#5ea656', ci * 0.35); bx((ci - 1) * 0.08, 0.05 + ci * 0.07, (ci % 2) * 0.05, 0.1, 0.075, 0.29, '#e9dfa0', ci * 0.35); } }
     else if (kind === 'ammo') { bx(0, 0.15, 0, 0.6, 0.3, 0.38, '#5f6b3a'); bx(0, 0.15, 0, 0.62, 0.07, 0.4, '#d6b84a'); for (var i = 0; i < 4; i++) b.addGeo(cyl(0.03, 0.03, 0.14, 5), mat(-0.18 + i * 0.12, 0.36, 0), '#c99a3a'); }
     else if (kind.indexOf('vest') === 0) {
       var c = kind === 'vest1' ? '#6d6a55' : kind === 'vest2' ? '#35506e' : '#2c2c34';
@@ -1169,7 +1171,7 @@
   var initialLoot = []; // [kind,x,y,z]
   function genLoot(sd) {
     var r = P.mulberry(sd), L = [];
-    var weights = [['m_machadinha', 3], ['m_facao', 3], ['m_katana', 2], ['m_taco', 3], ['m_foice', 2], ['m_espada', 2], ['band', 18], ['med', 9], ['ammo', 22], ['vest1', 10], ['vest2', 5], ['w_pistola', 8], ['w_rajada', 9], ['w_fuzil', 7], ['w_escopeta', 7], ['w_precisao', 3], ['gren', 8], ['smoke', 6], ['a_laser', 4], ['a_holo', 4], ['a_scope', 3], ['w_bazuca', 1.3], ['w_teleguiada', 0.6]];
+    var weights = [['m_machadinha', 3], ['m_facao', 3], ['m_katana', 2], ['m_taco', 3], ['m_foice', 2], ['m_espada', 2], ['band', 18], ['med', 9], ['ammo', 22], ['vest1', 10], ['vest2', 5], ['w_pistola', 8], ['w_rajada', 9], ['w_fuzil', 7], ['w_escopeta', 7], ['w_precisao', 3], ['gren', 8], ['smoke', 6], ['a_laser', 4], ['a_holo', 4], ['a_scope', 3], ['w_bazuca', 1.3], ['w_teleguiada', 0.6]]; if (rvOn()) weights.push(['cash', 16]); // Battle Royale: dinheiro no chão para o Posto de Resgate
     var tot = weights.reduce(function (s, w) { return s + w[1]; }, 0);
     function pick() { var v = r() * tot; for (var i = 0; i < weights.length; i++) { v -= weights[i][1]; if (v <= 0) return weights[i][0]; } return 'ammo'; }
     var RICH = ['w_fuzil', 'w_precisao', 'w_escopeta', 'w_rajada', 'vest2', 'vest3', 'vest2', 'a_scope', 'a_holo', 'med', 'gren', 'smoke', 'ammo', 'm_katana', 'm_espada'];
@@ -1286,10 +1288,10 @@
   }
   var shotMarks = []; // inimigo que atira aparece uns segundos no mapa (marca vermelha onde atirou)
   function botsHear(x, z, who) { // tiro de jogador: os bots por perto ouvem e vão cercar o lugar, cada um por um lado
-    if (G.role === 'client' || G.st !== 'play') return;
+    if (G.role === 'client' || G.st !== 'play' || (who && who.rv)) return 0; // tiro na Arena da Revanche: ninguém do mapa ouve
     var br = !isArena(); /* Battle Royale: poucos ouvem e cada um vem uma vez (antes até 9 bots a 72 m vinham a cada tiro, como zumbis) */
     var r = br ? [24, 28, 34, 40][G.diff] : [40, 52, 62, 72][G.diff], n = 0, lim = br ? [1, 1, 2, 2][G.diff] : [3, 5, 7, 9][G.diff];
-    var near = bots.filter(function (b) { return !b.dead && !b.chute && !b.veh && b.state !== 'fight' && b !== who && !(br && G.t - (b.heardT || -99) < 25) && Math.abs(b.x - x) + Math.abs(b.z - z) < r * 1.4 && Math.hypot(b.x - x, b.z - z) < r && !(isArena() && carrying(b)); });
+    var near = bots.filter(function (b) { return !b.dead && !b.rv && !b.chute && !b.veh && b.state !== 'fight' && b !== who && !(br && G.t - (b.heardT || -99) < 25) && Math.abs(b.x - x) + Math.abs(b.z - z) < r * 1.4 && Math.hypot(b.x - x, b.z - z) < r && !(isArena() && carrying(b)); });
     near.sort(function (a, c) { return Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z); });
     near.slice(0, lim).forEach(function (b, k) { var ang = Math.atan2(b.x - x, b.z - z) + (k % 2 ? 0.9 : -0.9) * Math.ceil(k / 2) * 0.6, rr = 6 + rnd() * 5; b.state = 'hunt'; b.lastSeen = { x: clamp(x + Math.sin(ang) * rr, 6, W.SIZE - 6), z: clamp(z + Math.cos(ang) * rr, 6, W.SIZE - 6) }; b.yaw = Math.atan2(-(x - b.x), -(z - b.z)); b.look = 0; b.holdT = 0; b.camp = null; b.heardT = G.t; n++; });
     return n;
@@ -1352,7 +1354,7 @@
       if (i % 4 && bots[i - (i % 4)]) { var ld = bots[i - (i % 4)], aa = r() * 6.28, ss = { x: clamp(ld.hx + Math.cos(aa) * (4 + r() * 5), 8, W.SIZE - 8), z: clamp(ld.hz + Math.sin(aa) * (4 + r() * 5), 8, W.SIZE - 8) }; ss.y = W.floorAt(ss.x, ss.z, 80); if (ss.y > W.WATER) s = ss; }
       var b = { i: i, x: s.x, y: s.y + (airborne ? 30 + r() * 25 : 0), z: s.z, vy: 0, ground: false, yaw: r() * 6.28, step: 0, walk: 0,
         hp: DIFF[G.diff].hp, ar: 0, weapon: ['fuzil', 'rajada', 'escopeta', 'fuzil', 'pistola'][Math.floor(r() * 5)], cover: null, coverT: 0, crouch: false, flinch: 0, state: 'wander', cd: 1 + r() * 2, think: r() * 0.3,
-        target: null, seenT: 0, lastSeen: null, react: 0, wx: s.x, wz: s.z, hx: s.x, hz: s.z, stuck: 0, lastX: s.x, lastZ: s.z, strafe: r() < 0.5 ? 1 : -1,
+        target: null, seenT: 0, lastSeen: null, react: 0, rv: null, rvUsed: false, wx: s.x, wz: s.z, hx: s.x, hz: s.z, stuck: 0, lastX: s.x, lastZ: s.z, strafe: r() < 0.5 ? 1 : -1,
         dead: 0, flash: 0, burst: 0, f: 0, t: -1, chute: false, sq: sqd, m: soldierModel(true), lv: botLv(i), isBot: true };
       if (airborne) { b.inPlane = true; b.m.root.visible = false; } // vai no avião com todo mundo e salta com o squad ao longo da rota
       bots.push(b);
@@ -1387,7 +1389,7 @@
     G.sd = (Math.random() * 1e9) | 0;
     zone.cx = zone.fromX = zone.toX = W.CX; zone.cz = zone.fromZ = zone.toZ = W.CZ; zone.r = zone.fromR = 182 * W.SIZE / 256; zone.toR = zone.r * PHASES[0].f;
     var a0 = rnd() * 6.28, rr0 = 10 + rnd() * 40; zone.toX = clamp(W.CX + Math.cos(a0) * rr0, 60, W.SIZE - 60); zone.toZ = clamp(W.CZ + Math.sin(a0) * rr0, 60, W.SIZE - 60);
-    zone.phase = 0; zone.t = 0; zone.shrinking = false; zone.dps = 0; zone.done = false;
+    zone.phase = 0; zone.t = 0; zone.shrinking = false; zone.dps = 0; zone.done = false; rvReset();
     // rota do avião cruzando o mapa
     var a = rnd() * Math.PI * 2, rr = 150 * W.SIZE / 256, off = (rnd() - 0.5) * 70 * W.SIZE / 256; route.dur = W.SIZE > 300 ? 70 : 46; // mapa grande: rota maior, avião um pouco mais demorado
     route.x0 = W.CX + Math.cos(a) * rr - Math.sin(a) * off; route.z0 = W.CZ + Math.sin(a) * rr + Math.cos(a) * off; route.x1 = W.CX - Math.cos(a) * rr - Math.sin(a) * off; route.z1 = W.CZ - Math.sin(a) * rr + Math.cos(a) * off; route.t = 0;
@@ -1411,7 +1413,7 @@
     p.w = ['pistola', null]; p.cur = 0; p.mag = [12, 0]; WLIST.forEach(function (w) { p.res[w] = 0; }); p.res.pistola = 36;
     p.veh = null; p.seat = -1; p.rar = [0, 0]; p.card = null; p.att = [buildAtt(p, 'pistola'), {}]; p.ads = false; p.hsK = 0; p.killMark = 0; p.chalPop = null; p.gren = skill(p, 'gren'); p.smk = 1; p.gtype = gtypeMem[p.id || p.slot] || 'frag'; p.blade = false; p.noAuto = 0; p.xpMatch = 0; p.shake = 0; p.melee = 'faca'; p.shield = 0; p.swing = 0;
     if (p.meleeMesh) { p.meleeMesh.geometry = fpMeleeGeo('faca'); p.shieldMesh.visible = false; }
-    p.kills = 0; p.downT = 0; p.revive = 0; p.reload = 0; p.cd = 0; p.hurt = 0; p.lastDm = 0;
+    p.kills = 0; p.downT = 0; p.revive = 0; p.reload = 0; p.cd = 0; p.hurt = 0; p.lastDm = 0; p.cash = 0; p.cashPop = null; p.rv = null; p.rvUsed = false; p.rvSave = null;
     p.yaw = Math.atan2(-(route.x1 - route.x0), -(route.z1 - route.z0)); p.pitch = -0.25; setGun(p);
   }
   // ======================================================================
@@ -1814,7 +1816,7 @@
     if (!rvOn() || p.rv || G.role === 'client' || p.src === 'net') return;
     var st = resgNear(p); if (!st) return;
     var kbP = p.src === 'key' || (p.src === 'dev' && !G.touch), key = kbP ? 'E' : p.src === 'dev' ? 'PEGAR' : 'Botão verde', t = resgTarget(p), cash = p.cash || 0;
-    if (!t) { p.prompt = 'Posto de Resgate: traz de volta um colega eliminado por $' + RV_PRICE + ' (você tem $' + cash + ')'; if (p.in.grab) { p.in.grab = false; toast('Nenhum colega eliminado para trazer de volta agora', 2); } return; }
+    if (!t) { p.prompt = 'Posto de Resgate: traz de volta um colega eliminado por $' + RV_PRICE + ' (você tem $' + cash + ')'; return; }
     if (cash < RV_PRICE) { p.prompt = 'Posto de Resgate: trazer ' + t.name + ' custa $' + RV_PRICE + ' (você tem $' + cash + ')'; if (p.in.grab) { p.in.grab = false; toast('Falta $' + (RV_PRICE - cash) + ' para trazer ' + t.name, 2); } return; }
     p.prompt = key + ': trazer ' + t.name + ' de volta ($' + RV_PRICE + ')';
     if (p.in.grab) { p.in.grab = false; p.cash = cash - RV_PRICE; t.rvSave = null; basicKit(t); dropIn(t, st.x, st.z, 70); toast(p.name + ' trouxe ' + t.name + ' de volta! Abra o paraquedas', 3.5); A.heal(); stat(p, 'rev'); }
@@ -2062,6 +2064,8 @@
     if (p.pick) { if (G.st !== 'play' || !isArena() || p.state !== 'alive') p.pick = null; else { pickStep(p, dt); I.mx = I.my = 0; I.fire = I.tap = I.jump = I.swap = I.grab = I.gren = I.melee = false; I.wheel = 0; I.sprint = false; } }
     breathStep(p, dt); if (p.prot > 0) p.prot -= dt;
     var s = p.state;
+    if (s === 'rv') { rvCamWait(p); p.model.root.visible = false; placeCam(p, 0); I.tap = I.grab = I.swap = false; return; }
+    if (p.rv && p.rv.t < 3) { I.mx = I.my = 0; I.fire = I.tap = I.jump = I.gren = I.melee = false; } // contagem da Arena da Revanche
     if (s === 'out') {
       if (isArena() && p.respawnT > 0) { p.respawnT -= dt; if (p.respawnT <= 0 && G.st === 'play') { arenaSpawn(p, p.side || 'A'); return; } }
       var mate = players.filter(function (q) { return q && q !== p && isGroundState(q.state); })[0];
@@ -2176,7 +2180,7 @@
     p.step = Math.max(0, p.step - dt * 6);
     p.eye = lerp(p.eye, down ? 0.45 : p.prone ? 0.42 : p.slide > 0 ? 0.8 : p.crouch ? 1.05 : 1.6, Math.min(1, dt * 9));
     p.speedNow = moved / Math.max(dt, 0.001);
-    p.oz = Math.hypot(p.x - zone.cx, p.z - zone.cz) > zone.r;
+    p.oz = !p.rv && Math.hypot(p.x - zone.cx, p.z - zone.cz) > zone.r;
     if (G.st === 'play' && p.oz) {
       if (s === 'alive') { hurtMe(p, zone.dps * dt, null, true); }
       else if (down) p.downT -= dt * 2;
@@ -2186,7 +2190,7 @@
       var helper = players.filter(function (o) { return o && o !== p && o.state === 'alive' && !foe(p, o) && Math.hypot(o.x - p.x, o.z - p.z) < 2.4; })[0];
       if (helper) { p.revive += dt * skill(helper, 'revive'); if (rnd() < dt * 10) burst(p.x, p.y + 0.5, p.z, 'heal', 1); } else p.revive = Math.max(0, p.revive - dt);
       if (p.revive >= 3.5) { stat(helper, 'rev'); gainXP(helper, 150); p.state = 'alive'; p.hp = 35; p.revive = 0; toast(p.name + ' voltou para a luta!', 2); A.heal(); say(p, 'v-levantou', 10); }
-      else if (p.downT <= 0) { p.state = 'out'; toast(p.name + ' saiu da partida.', 2); }
+      else if (p.downT <= 0) { if (!rvOut(p)) toast(p.name + ' saiu da partida.', 2); }
     }
     // ajudar um colega abatido (mostra aviso)
     p.prompt = ''; p.card = null;
@@ -2198,7 +2202,7 @@
       if (I.gswap) switchGrenade(p);
       if (I.drop) dropCurrent(p);
       if (I.ping) makePing(p);
-      aimItemScan(p, dt); hintsFor(p, dt);
+      resgStep(p); aimItemScan(p, dt); hintsFor(p, dt);
       if (I.jump) p.used_pulo = 1; if (I.gren) p.used_granada = 1; if (I.swap || I.wheel || I.slot !== undefined && I.slot !== null) p.used_troca = 1; if (I.ads) p.used_mira = 1; if (p.cover || p.vault) p.used_abrigo = 1;
       if (p.aimItem && (I.tap || (I.fire && !p.aimHeld))) { equipAimed(p, p.aimItem); I.tap = false; p.aimHeld = true; p.aimItem = null; } // mirando num item: o toque de atirar pega
       if (!I.fire) p.aimHeld = false;
@@ -2249,7 +2253,7 @@
   }
   function placeModel(p, speed) {
     var m = p.model, s = p.state; if (s === 'out' && p.deathCam && G.t < p.deathCam.end) s = 'down'; // na câmera de morte o corpo aparece caído
-    m.root.visible = s !== 'plane' && s !== 'out';
+    m.root.visible = s !== 'plane' && s !== 'out' && s !== 'rv';
     m.root.position.set(p.x, p.y - p.step, p.z); m.root.rotation.y = p.yaw;
     m.root.rotation.order = 'YXZ';
     var tr = angDiff(p.lastYawM === undefined ? p.yaw : p.lastYawM, p.yaw); p.lastYawM = p.yaw; p.turnK = lerp(p.turnK || 0, clamp(tr * 30, -1, 1), 0.12);
@@ -2355,11 +2359,12 @@
     if (p.hp <= 0) {
       p.hp = 0; p.reload = 0;
       var others = players.filter(function (o) { return o && o !== p && isGroundState(o.state) && o.state === 'alive' || (o && o !== p && (o.state === 'plane' || o.state === 'fall' || o.state === 'chute')); });
-      if (isArena()) { p.state = 'out'; p.respawnT = respawnMode() ? 4 : 0; toast(p.name + (respawnMode() ? ' caiu! Volta em 4 s.' : ' caiu! Volta na próxima rodada.'), 2); A.kill(); }
-      else if (versus() && !(G.mode === 'sq' && others.some(function (o) { return o.team === p.team; }))) { p.state = 'out'; p.outT = G.t; toast(p.name + ' foi eliminado!', 2.5); A.kill(); }
+      if (p.rv) { p.state = 'out'; p.outT = G.t; A.kill(); } // perdeu o duelo da Arena da Revanche
+      else if (isArena()) { p.state = 'out'; p.respawnT = respawnMode() ? 4 : 0; toast(p.name + (respawnMode() ? ' caiu! Volta em 4 s.' : ' caiu! Volta na próxima rodada.'), 2); A.kill(); }
+      else if (versus() && !(G.mode === 'sq' && others.some(function (o) { return o.team === p.team; }))) { if (!rvOut(p)) toast(p.name + ' foi eliminado!', 2.5); A.kill(); }
       else if (G.mode === 'sq') { p.state = 'down'; p.downT = 30; p.revive = 0; toast(p.name + ' foi abatido! O squad pode levantar.', 3); setTimeout(function () { say(p, 'v-ajuda', 4); }, 600); }
       else if (others.length) { p.state = 'down'; p.downT = 35; p.revive = 0; toast(p.name + ' foi abatido! Fiquem perto para levantar.', 3); setTimeout(function () { say(p, 'v-ajuda', 4); }, 600); }
-      else p.state = 'out';
+      else rvOut(p);
       if (from && !zoneHurt && from.x !== undefined) { // câmera de morte: alguns segundos pela visão de quem te abateu; e ele vira o alvo da vingança
         var kw = from.weapon && WEAPONS[from.weapon] ? WEAPONS[from.weapon].name : from.w && WEAPONS[weapon(from)] ? WEAPONS[weapon(from)].name : '';
         p.deathCam = { k: from, end: G.t + 3.5, nm: from.name || 'Inimigo', wn: kw }; p.nemesis = from.name || null;
@@ -2415,6 +2420,7 @@
       var k = it.kind;
       if (k === 'band' && p.hp < 100) { p.hp = Math.min(100, p.hp + 20 * skill(p, 'heal')); pick(p, it); A.heal(); }
       else if (k === 'med' && p.hp < 100) { p.hp = Math.min(100, p.hp + 60 * skill(p, 'heal')); pick(p, it); A.heal(); }
+      else if (k === 'cash' && rvOn()) { var cv = 100 + (it.id % 5) * 50; addCash(p, cv); pick(p, it); A.pickup(); }
       else if (k === 'ammo') { var w = p.w[p.cur] || p.w[1 - p.cur] || 'pistola'; p.res[w] += WEAPONS[w].rocket ? 1 : WEAPONS[w].mag * 2; pick(p, it); A.pickup(); }
       else if (k === 'gren' && p.gren < 3) { p.gren++; pick(p, it); A.pickup(); toast('+1 granada de explosão', 1); }
       else if (k === 'smoke' && (p.smk || 0) < 3) { p.smk = (p.smk || 0) + 1; pick(p, it); A.pickup(); toast('+1 granada de fumaça', 1); }
@@ -2482,7 +2488,8 @@
     c.open = true; c.openT = 0; opened[c.id] = 1; chestBurst(c.x, c.y, c.z); A.chestOpen(local ? 0 : Math.hypot(c.x - (locals()[0] || c).x, c.z - (locals()[0] || c).z)); if (local && rnd() < 0.5) A.say('v-bau', { gap: 30 });
     if (G.role === 'client') { if (local) net.op.push(c.id); return; }
     var r = P.mulberry(G.sd + c.id * 7);
-    chestLoot(r).forEach(function (k, i) { var a = i / 5 * 6.28 + c.g.rotation.y; spawnDropItem(k, c.x + Math.cos(a) * 1.1, c.y, c.z + Math.sin(a) * 1.1); });
+    var cl = chestLoot(r); if (rvOn()) cl.push('cash');
+    cl.forEach(function (k, i) { var a = i / cl.length * 6.28 + c.g.rotation.y; spawnDropItem(k, c.x + Math.cos(a) * 1.1, c.y, c.z + Math.sin(a) * 1.1); });
   }
   function openDrop(local) {
     if (drop.open) return;
@@ -2568,7 +2575,7 @@
       var trace = function () {
         w = W.ray(ox, oy, oz, dx, dy, dz, RNG); hitB = null; ht = w.t; head = false; limb = false; hitP = null;
         bots.forEach(function (b) {
-          if (b.dead) return;
+          if (b.dead || !rvSame(b, p)) return;
           var h = hitActor(b, ox, oy, oz, dx, dy, dz);
           if (h && h.t < ht) { ht = h.t; hitB = b; head = h.head; limb = h.limb; }
         });
@@ -2679,6 +2686,7 @@
     if (b.hp <= 0) {
       b.dead = 0.001; G.kills++;
       if (by) { by.kills = (by.kills || 0) + 1; by.killMark = 0.6; }
+      if (by && players.indexOf(by) >= 0) addCash(by, RV_KILL); rvBotDied(b); // dinheiro por abate; a primeira morte do bot vai para a Arena da Revanche
       if (by && by.src !== 'net' && players.indexOf(by) >= 0) { setTimeout(function () { say(by, 'v-abati', 5); }, 350); A.kill(); killFx(by, b.name || 'Bot', head, how, Math.hypot(b.x - by.x, b.z - by.z)); }
       if (by && head && players.indexOf(by) >= 0) by.hsK = (by.hsK || 0) + 1;
       var r = rnd(), kind = r < 0.45 ? 'ammo' : r < 0.65 ? 'band' : r < 0.75 ? 'med' : r < 0.85 ? 'vest1' : 'w_' + b.weapon;
@@ -2750,7 +2758,7 @@
     if (b.veh) { botRide(b, dt); return;
     }
     b.think -= dt; b.cd -= dt; b.react -= dt; b.flash -= dt;
-    if (playing && Math.hypot(b.x - zone.cx, b.z - zone.cz) > zone.r) { b.hp -= zone.dps * dt; if (b.hp <= 0) damageBot(b, 1, null); }
+    if (playing && !b.rv && Math.hypot(b.x - zone.cx, b.z - zone.cz) > zone.r) { b.hp -= zone.dps * dt; if (b.hp <= 0) damageBot(b, 1, null); }
     if (b.think <= 0 && playing) {
       b.think = 0.25 + rnd() * 0.1;
       if (botBoard(b)) return;
@@ -2758,7 +2766,7 @@
       var best = null, bd = (G.t < 45 ? [20, 30, 38, 44][G.diff] : G.t < 90 ? [34, 44, 52, 58][G.diff] : [48, 56, 64, 72][G.diff]) * (1 - tod.night * 0.3);
       if (b.state !== 'fight') { b.lookT = (b.lookT || 0) - 0.3; if (b.lookT <= 0) { b.lookT = 1.5 + rnd() * 2.5; b.look = (rnd() - 0.5) * [1.6, 2.6, 3.2, 3.8][G.diff]; } } else b.look = 0; // olha em volta como numa guerra
       players.forEach(function (p) {
-        if (!p || p.state !== 'alive') return;
+        if (!p || p.state !== 'alive' || !rvSame(b, p)) return;
         var hT = p.veh && p.veh.t === 'heli', d = Math.hypot(p.x - b.x, p.z - b.z); if (d > (hT ? Math.max(bd, 75) : bd)) return; // o helicóptero se ouve de longe
         var face = Math.abs(angDiff(b.yaw + (b.look || 0), Math.atan2(-(p.x - b.x), -(p.z - b.z))));
         if (d > [10, 14, 18, 22][G.diff] && face > [1.6, 1.9, 2.2, 2.5][G.diff] && b.target !== p && !hT) return;
@@ -2769,7 +2777,7 @@
       });
       if (!isArena()) { /* Battle Royale é todos contra todos: o bot também briga com bots de outros squads, e escolhe o inimigo mais perto (não só você) */
         var ob = null, od = best ? bd : Math.min(bd, 60), oFace = [1.6, 1.9, 2.2, 2.5][G.diff];
-        for (var oi = 0; oi < bots.length; oi++) { var o = bots[oi]; if (o === b || o.dead || o.inPlane || o.chute || (b.sq !== undefined && o.sq === b.sq)) continue;
+        for (var oi = 0; oi < bots.length; oi++) { var o = bots[oi]; if (o === b || o.dead || o.inPlane || o.chute || !rvSame(b, o) || (b.sq !== undefined && o.sq === b.sq && !b.rv)) continue;
           var odd = Math.hypot(o.x - b.x, o.z - b.z); if (odd >= od) continue;
           if (odd > 12 && b.target !== o && Math.abs(angDiff(b.yaw + (b.look || 0), Math.atan2(-(o.x - b.x), -(o.z - b.z)))) > oFace) continue;
           ob = o; od = odd; }
@@ -2785,7 +2793,7 @@
         b.target = best; b.state = 'fight'; b.seenT = 0; b.lastSeen = { x: best.x, z: best.z };
       }
       else if (b.state !== 'fight' && (isArena() || b.sq !== undefined)) { // o squad avisa: quem está em combate chama os colegas (até 70 m; nos modos de arena, o time até 45 m)
-        for (var sk = 0; sk < bots.length; sk++) { var mt = bots[sk]; if (mt === b || mt.dead || (!isArena() && mt.sq !== b.sq) || mt.state !== 'fight' || !mt.target || (mt.target.isBot ? mt.target.dead : mt.target.state !== 'alive')) continue; if (Math.hypot(mt.x - b.x, mt.z - b.z) > (isArena() ? 45 : 70)) continue;
+        for (var sk = 0; sk < bots.length; sk++) { var mt = bots[sk]; if (b.rv || mt.rv || mt === b || mt.dead || (!isArena() && mt.sq !== b.sq) || mt.state !== 'fight' || !mt.target || (mt.target.isBot ? mt.target.dead : mt.target.state !== 'alive')) continue; if (Math.hypot(mt.x - b.x, mt.z - b.z) > (isArena() ? 45 : 70)) continue;
           var eng3 = 0; for (var bk = 0; bk < bots.length; bk++) { var o3 = bots[bk]; if (o3 !== b && !o3.dead && (isArena() || o3.sq === b.sq) && o3.state === 'fight' && o3.target === mt.target) eng3++; }
           if (engagedOn(mt.target, b) >= engCap()) { flankHold(b, mt.target); b.called = G.t; break; } // o time chamou, mas já tem gente atirando: vai pelo lado, sem atirar ainda
           b.target = mt.target; b.state = 'fight'; b.seenT = 1.2; b.lastSeen = { x: mt.target.x, z: mt.target.z }; b.react = 0.5 + rnd() * 0.5; b.coverT = 0;
@@ -2850,7 +2858,7 @@
       }
       b.prone = b.weapon === 'precisao' && d > 26 && !goTo && spd < 0.5 && b.state === 'fight' && b.hp / D.hp > 0.35; if (b.prone) { b.crouch = false; spd = 0; mx = mz = 0; } // atirador de precisão deita para atirar de longe
       spd *= D.speed;
-      if (!inZone && playing) { var zx = zone.cx - b.x, zz = zone.cz - b.z, zl = Math.hypot(zx, zz) || 1; mx = zx / zl; mz = zz / zl; spd = 3.4; }
+      if (!inZone && playing && !b.rv) { var zx = zone.cx - b.x, zz = zone.cz - b.z, zl = Math.hypot(zx, zz) || 1; mx = zx / zl; mz = zz / zl; spd = 3.4; }
       if (shootOk && b.react <= 0 && b.cd <= 0 && b.seenT < 0.3 && d < (b.weapon === 'escopeta' ? 14 : 50)) botShoot(b, p, d);
       else if (b.role === 'cobre' && shootOk && b.react <= 0 && b.cd <= 0 && b.seenT >= 0.3 && b.seenT < 2.5 && d < 40) botShoot(b, p, d, true); // fogo de supressão onde o alvo sumiu
       // alvo escondido: granada onde foi visto pela última vez
@@ -2984,7 +2992,7 @@
     if (b.seat !== 0 && G.st === 'play') { // quem vai atrás atira pela porta
       if (b.think <= 0) {
         b.think = 0.3; var best = null, bd = 70;
-        players.forEach(function (p) { if (!p || p.state !== 'alive' || p.veh === v) return; var d = Math.hypot(p.x - b.x, p.z - b.z); if (d < bd && W.los(b.x, b.y + 1.5, b.z, p.x, p.y + 1.4, p.z)) { best = p; bd = d; } });
+        players.forEach(function (p) { if (!p || p.state !== 'alive' || p.veh === v || p.rv) return; var d = Math.hypot(p.x - b.x, p.z - b.z); if (d < bd && W.los(b.x, b.y + 1.5, b.z, p.x, p.y + 1.4, p.z)) { best = p; bd = d; } });
         if (best && b.target !== best) b.react = 0.5 + rnd() * 0.6;
         b.target = best;
       }
@@ -3214,7 +3222,7 @@
     if (Array.isArray(pr.lo) && pr.lo[0] !== p.loSeq && p.prog && pr.lo[1] && typeof pr.lo[1] === 'object') { p.loSeq = pr.lo[0]; p.prog.lo = ARS.cleanLo(pr.lo[1], p.prog); saveProg(p); if (G.st === 'play') applyBuilds(p); }
     var yaw = P.num(pr.yaw, -1e6, 1e6, k.yaw), pit = P.num(pr.pit, -1e6, 1e6, k.pit);
     var dy = clamp(yaw - k.yaw, -1.2, 1.2), dp = clamp(pit - k.pit, -1, 1); k.yaw = yaw; k.pit = pit;
-    if (p.state !== 'out') { p.yaw -= dy; p.pitch = clamp(p.pitch + dp, -1.4, 1.4); }
+    if (p.state !== 'out' && p.state !== 'rv') { p.yaw -= dy; p.pitch = clamp(p.pitch + dp, -1.4, 1.4); }
     var s = +pr.s || 0; if (s > k.s) I.tap = true; k.s = s;
     var j = +pr.j || 0; if (j > k.j) I.jump = true; k.j = j;
     var r = +pr.r || 0; if (r > k.r && G.st === 'play') startReload(p); k.r = r;
@@ -3305,7 +3313,7 @@
     players.forEach(function (p) {
       if (!p) return;
       if (p.src === 'pad') pl.push(padArs(p, { id: p.id, sl: p.slot, hp: Math.round(p.hp), ar: Math.round(p.ar), am: p.mag[p.cur], rs: p.res[weapon(p)], w: WEAPONS[weapon(p)].name, s: p.state, k: p.kills, oz: p.oz ? 1 : 0, dv: p.veh ? (p.seat === 0 ? (p.veh.t === 'heli' ? 3 : 1) : 2) : 0, pr: isGroundState(p.state) || p.veh ? (scopedNow(p) ? (p.brTired > 0 ? 'OFEGANTE' : 'PRENDER') : shortPrompt(p) || '') : '', gn: p.gren || 0, gs: p.smk || 0, gy: p.gtype === 'smoke' ? 1 : 0, bl: p.blade ? 1 : 0, lo: ammoInfo(p).low ? 1 : 0, re: p.reload > 0 ? 1 : 0, sh: p.shotN || 0, hs: p.hsN || 0, cv: p.covN || 0 }));
-      ap.push([p.slot, p.id, p.name.slice(0, 12), q10(p.x), q10(p.y), q10(p.z), Math.round(p.yaw * 100), Math.round(p.pitch * 100), STATES.indexOf(p.state), WLIST.indexOf(weapon(p)), p.fs || 0, Math.round(p.hp), p.kills, Math.hypot(p.in.mx, p.in.my) > 0.2 ? 1 : 0, p.lv || 1, p.pose !== undefined && p.src === 'net' ? p.pose : p.prone ? 5 : p.slide > 0 ? 3 : p.crouch ? 1 : p.sprint ? 2 : 0, p.hsK || 0, p.team || 0, p.title || '']);
+      ap.push([p.slot, p.id, p.name.slice(0, 12), q10(p.x), q10(p.y), q10(p.z), Math.round(p.yaw * 100), Math.round(p.pitch * 100), STATES.indexOf(p.state === 'rv' ? 'out' : p.state), WLIST.indexOf(weapon(p)), p.fs || 0, Math.round(p.hp), p.kills, Math.hypot(p.in.mx, p.in.my) > 0.2 ? 1 : 0, p.lv || 1, p.pose !== undefined && p.src === 'net' ? p.pose : p.prone ? 5 : p.slide > 0 ? 3 : p.crouch ? 1 : p.sprint ? 2 : 0, p.hsK || 0, p.team || 0, p.title || '']);
     });
     var pres = { tv: G.code, h: 1, tvm: G.tv ? 1 : 0, st: G.st, win: G.win ? 1 : 0, md: G.mode || 'coop', gk: G.kind || 'br', ar: isArena() ? arenaPack() : null, wn: G.winner || '', wt: G.winTeam === 0 || G.winTeam === 1 ? G.winTeam : -1, tm: G.mode === 'sq' ? G.teams || null : null, mn: G.mn, sd: G.sd, ws: G.wseed, mp: G.map, pl: pl, ap: ap, wx: weather.rain ? 1 : 0, nb: G.nbots, df: G.diff, gt: hostGt };
     var avs = null; players.forEach(function (q) { if (q && q.avS) { avs = avs || {}; avs[q.id] = q.avS; } }); if (avs) pres.avs = avs; // soldado escolhido de cada um, para todos verem
@@ -4384,6 +4392,7 @@
         g.strokeStyle = 'rgba(255,255,255,.8)'; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(X(route.x0), Z(route.z0)); g.lineTo(X(route.x1), Z(route.z1)); g.stroke(); g.setLineDash([]);
         var rp = routePos(route.t); g.fillStyle = '#fff'; g.fillRect(X(rp.x) - 3, Z(rp.z) - 3, 6, 6);
       }
+      if (RESG.length && rvOn()) RESG.forEach(function (st) { var rs = Math.max(4, s / 30); g.fillStyle = '#4af0d8'; g.strokeStyle = '#0b2e2a'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(st.x), Z(st.z), rs / 2, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = '#0b2e2a'; g.fillRect(X(st.x) - rs * 0.08, Z(st.z) - rs * 0.3, rs * 0.16, rs * 0.6); g.fillRect(X(st.x) - rs * 0.3, Z(st.z) - rs * 0.08, rs * 0.6, rs * 0.16); }); // Postos de Resgate
       if (drop.on && !drop.open) { g.fillStyle = '#ffd04a'; g.strokeStyle = '#000'; var ds = Math.max(5, s / 22); g.fillRect(X(drop.x) - ds / 2, Z(drop.z) - ds / 2, ds, ds); g.strokeRect(X(drop.x) - ds / 2, Z(drop.z) - ds / 2, ds, ds); }
     }
     shotMarks.forEach(function (q) { var a = clamp(q.t / 3, 0, 1); g.fillStyle = 'rgba(255,48,32,' + (0.35 + 0.6 * a).toFixed(2) + ')'; var mr = Math.max(3.5, s / (big ? 55 : 30)); g.beginPath(); g.arc(X(q.x), Z(q.z), mr, 0, 6.29); g.fill(); g.strokeStyle = 'rgba(255,90,60,' + (a * 0.9).toFixed(2) + ')'; g.lineWidth = Math.max(1.5, s / 110); g.beginPath(); g.arc(X(q.x), Z(q.z), mr * (1.4 + (1 - a) * 1.8), 0, 6.29); g.stroke(); });
@@ -4522,7 +4531,7 @@
   function drawNames(p, vx, vy, vw, vh, u) {
     if (!p.cam || p.state === 'plane' || G.st !== 'play') return;
     var g = hx, list = [];
-    players.forEach(function (o) { if (o && o !== p && o.state !== 'out' && o.state !== 'plane' && o.state !== 'down') list.push({ a: o, en: foe(p, o) && !(isArena() && !dmFFA()), nm: o.name }); });
+    players.forEach(function (o) { if (o && o !== p && o.state !== 'out' && o.state !== 'rv' && o.state !== 'plane' && o.state !== 'down' && rvSame(o, p)) list.push({ a: o, en: foe(p, o) && !(isArena() && !dmFFA()), nm: o.name }); });
     bots.forEach(function (b, i) { if (!b.dead && !b.chute) list.push({ a: b, en: true, nm: b.name || botName(i), bot: i }); });
     var tnow = performance.now();
     // quem caiu: capacete com X em cima, some aos poucos
@@ -4681,6 +4690,11 @@
       g.strokeStyle = '#ffcf4a'; g.lineWidth = 2 * u; g.beginPath(); g.arc(kcx + 18 * u, kcy + khh / 2, 8 * u, 0, 6.29); g.moveTo(kcx + 6 * u, kcy + khh / 2); g.lineTo(kcx + 30 * u, kcy + khh / 2); g.moveTo(kcx + 18 * u, kcy + 5 * u); g.lineTo(kcx + 18 * u, kcy + khh - 5 * u); g.stroke();
       txt(String(p.kills || 0), kcx + 36 * u, kcy + 13 * u, 21 * u, p.killMark > 0 ? '#ffd04a' : '#fff', 'left', true);
       txt('ABATES', kcx + 36 * u, kcy + 28 * u, 8.5 * u, '#cfc7ad', 'left');
+      if (rvOn() && p.src !== 'net') { // dinheiro da partida (paga o Posto de Resgate)
+        var mcx = kcx + kw + 4 * u, mw = 78 * u; g.fillStyle = 'rgba(12,14,10,.72)'; g.fillRect(mcx, kcy, mw, khh); g.fillStyle = '#ffd45a'; g.fillRect(mcx, kcy, 3 * u, khh);
+        txt('$' + (p.cash || 0), mcx + 10 * u, kcy + 13 * u, 19 * u, p.cashPop && p.cashPop.t > 0 ? '#fff3b0' : '#ffd45a', 'left', true); txt('DINHEIRO', mcx + 10 * u, kcy + 28 * u, 8.5 * u, '#cfc7ad', 'left');
+        if (p.cashPop && p.cashPop.t > 0) { p.cashPop.t -= hudDt || 0.016; g.save(); g.globalAlpha = clamp(p.cashPop.t, 0, 1); txt('+$' + p.cashPop.v, mcx + mw + 6 * u, kcy + 13 * u - (1.6 - p.cashPop.t) * 10 * u, 13 * u, '#ffe98a', 'left', true); g.restore(); }
+      }
     }
     if (p.chalPop && p.chalPop.t > 0) {
       var cpw = Math.min(vw * 0.8, 360 * u), cpx = cx - cpw / 2, cpy = vy + (touch ? 120 : 44) * u, cal = clamp(p.chalPop.t, 0, 1);
@@ -4747,11 +4761,18 @@
     else if (p.state === 'fall') msg = 'Caindo! Mire o lugar e use o movimento para planar';
     else if (p.state === 'chute') msg = 'Paraquedas aberto: escolha onde pousar';
     else if (p.state === 'down') msg = 'ABATIDO: fique perto de um colega ' + fmtTime(p.downT);
+    else if (p.state === 'rv') { msg = rvDuel ? 'ARENA DA REVANCHE: duelo em andamento, você é o próximo' : 'ARENA DA REVANCHE: procurando um adversário…'; mcol = '#ffcf7a'; }
     else if (p.state === 'out') msg = isArena() && p.respawnT > 0 ? 'Você volta em ' + Math.ceil(p.respawnT) + ' s' : isArena() && G.st === 'play' ? 'Você volta na próxima rodada. Assistindo o time.' : 'Você está fora. Assistindo o time.';
     else if (p.oz && G.st === 'play') { msg = 'NO GÁS! Siga a seta até a área segura'; mcol = '#d9f27a'; }
     else if (p.prompt && (!touch || p.prompt.indexOf(': ') < 0)) msg = p.prompt;
     if (!msg && p.src === 'dev' && !G.touch && !mouse.locked && !mouse.drag && G.st === 'play') { msg = 'Clique na tela para girar a câmera com o mouse'; msgLow = true; }
     if (cardTarget(p)) { drawCard(p, vx, vy, vw, vh, u, touch); if (msg === p.prompt) msg = ''; }
+    if (p.rv && p.state === 'alive') { // duelo da Arena da Revanche: faixa no alto e contagem
+      var D0 = p.rv, op0 = D0.a === p ? D0.b : D0.a, left0 = Math.max(0, RV_TIME + 3 - D0.t);
+      txt('ARENA DA REVANCHE · vença para voltar ao mapa · ' + fmtTime(left0), cx, vy + (touch ? 150 : 128) * u, (touch ? 15 : 13) * u, '#ffcf7a', 'center', true);
+      txt('contra ' + rvNm(op0) + ' · ' + WEAPONS[D0.w].name + ' para os dois', cx, vy + (touch ? 168 : 146) * u, 11 * u, '#f0e6cc', 'center', true);
+      if (D0.t < 3.7) txt(D0.t < 3 ? String(3 - Math.floor(D0.t)) : 'LUTEM!', cx, vy + vh * 0.6, 54 * u, '#ffcf7a', 'center', true);
+    }
     if (msg && p.state === 'out' && p.killMark > 0 && p.deathCam && G.t < p.deathCam.end) msgLow = true; /* abate e morte juntos: o aviso de baixo não cobre o +XP */
     if (msg) txt(msg, cx, msgLow ? vy + vh * 0.94 : touch ? vy + vh * 0.62 - (p.hintT > 0 && p.hintTxt ? 34 * u : 0) : vy + vh * 0.64, msgLow ? 10 * u : touch ? 15 * u : 13 * u, mcol, 'center'); // aviso do mouse: pequeno, lá embaixo // com dica na tela, o aviso sobe para não ficar um texto em cima do outro
     if (p.state === 'down' && p.revive > 0) { bar(cx - 60 * u, vy + vh * 0.76, 120 * u, 8 * u, p.revive / 3.5, '#8be37f'); }
@@ -4952,13 +4973,16 @@
       if (G.st === 'end') { G.endT += dt; endCountdown(); }
       players.forEach(function (p) { if (p && p.src !== 'net' && G.st === 'play') updatePlayer(p, dt); });
       smoothNet(dt);
+      if (RESG.length) { var bph = performance.now() / 1000; RESG.forEach(function (st, i) { st.beacon.rotation.y = bph * 1.6 + i; st.beacon.position.y = st.y + 3.45 + Math.sin(bph * 2 + i) * 0.12; }); }
       var bt0 = performance.now(); botsTick(dt); G.botMs = lerp(G.botMs || 0, performance.now() - bt0, 0.1); // tempo gasto com os bots por quadro
       if (G.st === 'play' && route.t > 2) {
         var alive = bots.filter(function (b) { return !b.dead; }).length;
         var humans = players.filter(function (p) { return p && p.state !== 'out' && p.state !== 'down'; });
         if (isArena()) arenaTick(dt);
+        else rvTick(dt);
+        if (isArena()) { }
         else if (G.mode === 'sq' && playerCount() > 1) {
-          var tAlive = {}; players.forEach(function (q) { if (q && (q.state === 'alive' || q.state === 'down' || q.state === 'fall' || q.state === 'chute' || q.state === 'plane')) tAlive[q.team] = 1; });
+          var tAlive = {}; players.forEach(function (q) { if (q && (q.state === 'alive' || q.state === 'down' || q.state === 'fall' || q.state === 'chute' || q.state === 'plane' || q.state === 'rv')) tAlive[q.team] = 1; });
           var tl = Object.keys(tAlive);
           if (tl.length === 0) { players.forEach(function (q) { if (q && q.state === 'down') q.state = 'out'; }); endMatch(false); }
           else if (tl.length === 1 && alive === 0) { G.winTeam = +tl[0]; G.winner = 'Squad ' + (G.winTeam ? 'B' : 'A'); endMatch(true); }
@@ -5716,7 +5740,7 @@
 
   // para testes automáticos
   applyGfx();
-  window.__PDB = { get labels() { return labelCache.list; }, get scene() { return scene; }, openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
+  window.__PDB = { get labels() { return labelCache.list; }, get scene() { return scene; }, get rv() { return { duel: rvDuel, q: rvBotQ.length, bd: rvBotDuels.length, RESG: RESG, RVA: RVA }; }, rvOut: function (p) { return rvOut(p); }, resetPlayer: function (p) { resetPlayer(p); }, openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
     damageBot: damageBot, AR: AR, arenaText: function () { return arenaText(); },
     setQuality: function (q, sh) { autoQ = false; quality = q; setShadows(sh); resize(); }, setPreset: setPreset, setWeather: setWeather, sky: sky, hemi: hemi, sun: sun, fogc: function () { return scene.fog.color; }, gfx: function () { return gfx; }, tod: tod, setTod: function (t) { TOD_START[0] = TOD_START[1] = TOD_START[2] = TOD_START[3] = TOD_START[4] = t; } };
   Object.defineProperty(window.__PDB, 'bots', { get: function () { return bots; } });
