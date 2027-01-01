@@ -1287,10 +1287,11 @@
   var shotMarks = []; // inimigo que atira aparece uns segundos no mapa (marca vermelha onde atirou)
   function botsHear(x, z, who) { // tiro de jogador: os bots por perto ouvem e vão cercar o lugar, cada um por um lado
     if (G.role === 'client' || G.st !== 'play') return;
-    var r = [40, 52, 62, 72][G.diff], n = 0, lim = [3, 5, 7, 9][G.diff];
-    var near = bots.filter(function (b) { return !b.dead && !b.chute && !b.veh && b.state !== 'fight' && Math.abs(b.x - x) + Math.abs(b.z - z) < r * 1.4 && Math.hypot(b.x - x, b.z - z) < r && !(isArena() && carrying(b)); });
+    var br = !isArena(); /* Battle Royale: poucos ouvem e cada um vem uma vez (antes até 9 bots a 72 m vinham a cada tiro, como zumbis) */
+    var r = br ? [24, 28, 34, 40][G.diff] : [40, 52, 62, 72][G.diff], n = 0, lim = br ? [1, 1, 2, 2][G.diff] : [3, 5, 7, 9][G.diff];
+    var near = bots.filter(function (b) { return !b.dead && !b.chute && !b.veh && b.state !== 'fight' && b !== who && !(br && G.t - (b.heardT || -99) < 25) && Math.abs(b.x - x) + Math.abs(b.z - z) < r * 1.4 && Math.hypot(b.x - x, b.z - z) < r && !(isArena() && carrying(b)); });
     near.sort(function (a, c) { return Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z); });
-    near.slice(0, lim).forEach(function (b, k) { var ang = Math.atan2(b.x - x, b.z - z) + (k % 2 ? 0.9 : -0.9) * Math.ceil(k / 2) * 0.6, rr = 6 + rnd() * 5; b.state = 'hunt'; b.lastSeen = { x: clamp(x + Math.sin(ang) * rr, 6, W.SIZE - 6), z: clamp(z + Math.cos(ang) * rr, 6, W.SIZE - 6) }; b.yaw = Math.atan2(-(x - b.x), -(z - b.z)); b.look = 0; b.holdT = 0; b.camp = null; n++; });
+    near.slice(0, lim).forEach(function (b, k) { var ang = Math.atan2(b.x - x, b.z - z) + (k % 2 ? 0.9 : -0.9) * Math.ceil(k / 2) * 0.6, rr = 6 + rnd() * 5; b.state = 'hunt'; b.lastSeen = { x: clamp(x + Math.sin(ang) * rr, 6, W.SIZE - 6), z: clamp(z + Math.cos(ang) * rr, 6, W.SIZE - 6) }; b.yaw = Math.atan2(-(x - b.x), -(z - b.z)); b.look = 0; b.holdT = 0; b.camp = null; b.heardT = G.t; n++; });
     return n;
   }
   function markShot(x, z) { lifeAlarm(x, z); for (var i = 0; i < shotMarks.length; i++) if (Math.abs(shotMarks[i].x - x) + Math.abs(shotMarks[i].z - z) < 3) { shotMarks[i].t = 3; return; } if (shotMarks.length < 80) shotMarks.push({ x: x, z: z, t: 3 }); }
@@ -1352,7 +1353,7 @@
       var b = { i: i, x: s.x, y: s.y + (airborne ? 30 + r() * 25 : 0), z: s.z, vy: 0, ground: false, yaw: r() * 6.28, step: 0, walk: 0,
         hp: DIFF[G.diff].hp, ar: 0, weapon: ['fuzil', 'rajada', 'escopeta', 'fuzil', 'pistola'][Math.floor(r() * 5)], cover: null, coverT: 0, crouch: false, flinch: 0, state: 'wander', cd: 1 + r() * 2, think: r() * 0.3,
         target: null, seenT: 0, lastSeen: null, react: 0, wx: s.x, wz: s.z, hx: s.x, hz: s.z, stuck: 0, lastX: s.x, lastZ: s.z, strafe: r() < 0.5 ? 1 : -1,
-        dead: 0, flash: 0, burst: 0, f: 0, t: -1, chute: false, sq: sqd, m: soldierModel(true), lv: botLv(i) };
+        dead: 0, flash: 0, burst: 0, f: 0, t: -1, chute: false, sq: sqd, m: soldierModel(true), lv: botLv(i), isBot: true };
       if (airborne) { b.inPlane = true; b.m.root.visible = false; } // vai no avião com todo mundo e salta com o squad ao longo da rota
       bots.push(b);
     }
@@ -2512,7 +2513,7 @@
     if (by && !b.target && by.x !== undefined) { b.target = by; b.state = 'fight'; b.lastSeen = { x: by.x, z: by.z }; }
     if (b.hp <= 0) {
       b.dead = 0.001; G.kills++;
-      if (by) { by.kills++; by.killMark = 0.6; }
+      if (by) { by.kills = (by.kills || 0) + 1; by.killMark = 0.6; }
       if (by && by.src !== 'net' && players.indexOf(by) >= 0) { setTimeout(function () { say(by, 'v-abati', 5); }, 350); A.kill(); killFx(by, b.name || 'Bot', head, how, Math.hypot(b.x - by.x, b.z - by.z)); }
       if (by && head && players.indexOf(by) >= 0) by.hsK = (by.hsK || 0) + 1;
       var r = rnd(), kind = r < 0.45 ? 'ammo' : r < 0.65 ? 'band' : r < 0.75 ? 'med' : r < 0.85 ? 'vest1' : 'w_' + b.weapon;
@@ -2598,9 +2599,17 @@
         if (d > [10, 14, 18, 22][G.diff] && face > [1.6, 1.9, 2.2, 2.5][G.diff] && b.target !== p && !hT) return;
         if (p.sprint && !p.crouch && d < [10, 14, 17, 20][G.diff] && b.state !== 'fight') { b.state = 'hunt'; b.lastSeen = { x: p.x, z: p.z }; } // ouve passos correndo perto
         // no máximo alguns bots atacam o mesmo jogador ao mesmo tempo (os outros esperam a vez)
-        if (b.target !== p && engagedOn(p, b) >= engCap() && d > 6) { if (b.state !== 'hunt' || !b.flankHold) flankHold(b, p); return; } // já tem gente atirando nele: este vai flanquear ou segurar posição
+        if (b.target !== p && engagedOn(p, b) >= engCap() && d > 6) { if ((isArena() || d < 30) && (b.state !== 'hunt' || !b.flankHold)) flankHold(b, p); return; } /* no BR, quem está longe não vem cercar */ // já tem gente atirando nele: este vai flanquear ou segurar posição
         if (W.los(b.x, b.y + 1.6, b.z, p.x, p.y + 1.4, p.z) && !smokeBlocks(b.x, b.y + 1.6, b.z, p.x, p.y + 1.4, p.z)) { best = p; bd = d; }
       });
+      if (!isArena()) { /* Battle Royale é todos contra todos: o bot também briga com bots de outros squads, e escolhe o inimigo mais perto (não só você) */
+        var ob = null, od = best ? bd : Math.min(bd, 60), oFace = [1.6, 1.9, 2.2, 2.5][G.diff];
+        for (var oi = 0; oi < bots.length; oi++) { var o = bots[oi]; if (o === b || o.dead || o.inPlane || o.chute || (b.sq !== undefined && o.sq === b.sq)) continue;
+          var odd = Math.hypot(o.x - b.x, o.z - b.z); if (odd >= od) continue;
+          if (odd > 12 && b.target !== o && Math.abs(angDiff(b.yaw + (b.look || 0), Math.atan2(-(o.x - b.x), -(o.z - b.z)))) > oFace) continue;
+          ob = o; od = odd; }
+        if (ob && W.los(b.x, b.y + 1.6, b.z, ob.x, ob.y + 1.4, ob.z) && !smokeBlocks(b.x, b.y + 1.6, b.z, ob.x, ob.y + 1.4, ob.z)) { best = ob; bd = od; }
+      }
       if (best) {
         if (b.target !== best || b.state !== 'fight') {
           b.react = Math.max(0.12, 0.4 + rnd() * 0.45 + DIFF[G.diff].react); // viu: atira logo
@@ -2611,14 +2620,14 @@
         b.target = best; b.state = 'fight'; b.seenT = 0; b.lastSeen = { x: best.x, z: best.z };
       }
       else if (b.state !== 'fight' && (isArena() || b.sq !== undefined)) { // o squad avisa: quem está em combate chama os colegas (até 70 m; nos modos de arena, o time até 45 m)
-        for (var sk = 0; sk < bots.length; sk++) { var mt = bots[sk]; if (mt === b || mt.dead || (!isArena() && mt.sq !== b.sq) || mt.state !== 'fight' || !mt.target || mt.target.state !== 'alive') continue; if (Math.hypot(mt.x - b.x, mt.z - b.z) > (isArena() ? 45 : 70)) continue;
+        for (var sk = 0; sk < bots.length; sk++) { var mt = bots[sk]; if (mt === b || mt.dead || (!isArena() && mt.sq !== b.sq) || mt.state !== 'fight' || !mt.target || (mt.target.isBot ? mt.target.dead : mt.target.state !== 'alive')) continue; if (Math.hypot(mt.x - b.x, mt.z - b.z) > (isArena() ? 45 : 70)) continue;
           var eng3 = 0; for (var bk = 0; bk < bots.length; bk++) { var o3 = bots[bk]; if (o3 !== b && !o3.dead && (isArena() || o3.sq === b.sq) && o3.state === 'fight' && o3.target === mt.target) eng3++; }
           if (engagedOn(mt.target, b) >= engCap()) { flankHold(b, mt.target); b.called = G.t; break; } // o time chamou, mas já tem gente atirando: vai pelo lado, sem atirar ainda
           b.target = mt.target; b.state = 'fight'; b.seenT = 1.2; b.lastSeen = { x: mt.target.x, z: mt.target.z }; b.react = 0.5 + rnd() * 0.5; b.coverT = 0;
           b.role = eng3 === 0 ? 'cobre' : eng3 === 1 ? 'flanco' : 'avanca'; b.fside = mt.fside ? -mt.fside : (rnd() < 0.5 ? 1 : -1); b.called = G.t; break; }
       }
       else if (b.state === 'fight') { b.seenT += 0.3; if (b.seenT > 3.5) { b.state = b.lastSeen ? 'hunt' : 'wander'; b.target = null; } }
-      if (b.target && b.target.state !== 'alive') { b.target = null; b.state = 'wander'; }
+      if (b.target && (b.target.isBot ? b.target.dead : b.target.state !== 'alive')) { b.target = null; b.state = 'wander'; }
     }
     var mx = 0, mz = 0, spd = 3, D = DIFF[G.diff];
     var inZone = Math.hypot(b.x - zone.cx, b.z - zone.cz) < zone.r - 2;
@@ -2824,22 +2833,23 @@
   }
   function botShoot(b, p, d, sup) {
     if (smokeBlocks(b.x, b.y + 1.5, b.z, p.x, p.y + 1.3, p.z)) { b.cd = 0.4; return; }
-    markShot(b.x, b.z);
+    markShot(b.x, b.z); if (!isArena() && b.burst % 6 === 0) botsHear(b.x, b.z, b); /* no BR os tiros dos bots também chamam atenção (todos contra todos) */
     var sg = b.weapon === 'escopeta';
     // bots sabem usar a bazuca: contra veículo, de vez em quando, um foguete (munição rara: um a cada 14 s, só alguns bots)
     var hT = p.veh && p.veh.t === 'heli';
     if (p.veh && b.i % 4 === 0 && !(b.rkT > 0) && !(hT && G.t - (p.veh.boardT || -99) < 8) && d > 8 && d < (hT ? 95 : 70) && b.veh !== p.veh) { b.rkT = hT ? 16 : 14; p.veh.rkWarn = G.t + 2.5; var tv = p.veh, ld3 = Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) / 30, ldx = p.x - Math.sin(tv.yaw) * tv.speed * ld3 - b.x, ldy = p.y + (hT ? 0.9 : 0.8) + (tv.vy || 0) * ld3 - (b.y + 1.5), ldz = p.z - Math.cos(tv.yaw) * tv.speed * ld3 - b.z; spawnRocket(b.x, b.y + 1.5, b.z, ldx, ldy, ldz, b, false, G.role !== 'client'); b.cd = 1.6; return; }
     b.burst++;
     b.cd = sg ? 1.3 + rnd() * 0.6 : b.weapon === 'pistola' ? 0.6 + rnd() * 0.5 : (b.burst % 3 ? 0.14 : 1.1 + rnd() * 0.9);
-    b.flash = 0.06; b.f = (b.f + 1) % 100; b.t = p.slot;
-    var pm = Math.hypot(p.in.mx, p.in.my) > 0.3 || (p.net && p.net.mv) ? 0.18 : 0;
+    b.flash = 0.06; b.f = (b.f + 1) % 100; b.t = p.isBot ? -1 : p.slot;
+    var pm = p.isBot ? (p.state === 'fight' ? 0.18 : 0) : Math.hypot(p.in.mx, p.in.my) > 0.3 || (p.net && p.net.mv) ? 0.18 : 0;
     var warm = 0.8 + 0.2 * clamp(G.t / 90, 0, 1); // pontaria melhora com o tempo da partida
     var acc = Math.min(0.88, (sg ? clamp(0.85 - d * 0.06, 0.1, 0.85) : clamp(0.6 - d * 0.0085 - pm * 0.6, 0.12, 0.6)) * DIFF[G.diff].acc * warm * (p.prone ? 0.55 : p.crouch ? 0.8 : 1) * (p.sprint ? 0.75 : 1) * (p.veh ? 0.7 : 1));
     var hit = rnd() < acc * (sup ? 0.12 : 1);
     botTracer(b, p, hit);
     var bd = nearestLocal(b.x, b.z); A.gun(b.weapon, bd, localPan(b.x, b.z)); fightT = 6;
     if (bd < 40) { if (b.burst === 1 || b.lastT !== p) { b.lastT = p; A.say('b-viu', { dist: bd, gap: 5 }); } else if (rnd() < 0.05) A.say('b-ataque', { dist: bd, gap: 7 }); }
-    if (hit) damagePlayer(p, (sg ? 28 : b.weapon === 'pistola' ? 15 : b.weapon === 'rajada' ? 12 : 16) * (1 + zone.phase * 0.05) * DIFF[G.diff].dmg * (sg ? 1 : dmgFall(b.weapon, d)), b); // 31/12: cair mais rápido, sem exagero; de longe o tiro perde força
+    if (hit && p.isBot) damageBot(p, (sg ? 28 : b.weapon === "pistola" ? 15 : b.weapon === "rajada" ? 12 : 16) * 0.6 * (1 + zone.phase * 0.05) * (sg ? 1 : dmgFall(b.weapon, d)), b); /* bot contra bot */
+    else if (hit) damagePlayer(p, (sg ? 28 : b.weapon === 'pistola' ? 15 : b.weapon === 'rajada' ? 12 : 16) * (1 + zone.phase * 0.05) * DIFF[G.diff].dmg * (sg ? 1 : dmgFall(b.weapon, d)), b); // 31/12: cair mais rápido, sem exagero; de longe o tiro perde força
   }
   function botTracer(b, p, hit) {
     var from = { x: b.x - Math.sin(b.yaw) * 1.2, y: b.y + 1.1, z: b.z - Math.cos(b.yaw) * 1.2 };
