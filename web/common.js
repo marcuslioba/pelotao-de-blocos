@@ -261,7 +261,7 @@
         // MIRA, RECARREGAR e GRANADA em volta do FOGO (polegar alcança sem esticar)
         var tr2 = 0, sc2 = 1, fq, R2, jx2, jy2, cy2, fx2, fy2, ang = function (a) { return { x: fx2 + Math.cos(a * Math.PI / 180) * R2, y: fy2 - Math.sin(a * Math.PI / 180) * R2 }; }, A1, A2, A3;
         do {
-          fq = cl(avail * 0.30, 64, 128) * k * sc2; u = cl(avail * 0.16, 40, 70) * k * sc2;
+          fq = cl(avail * 0.22, 56, 92) * k * sc2; u = cl(avail * 0.12, 34, 50) * k * sc2; /* menores, como nos jogos de tiro de celular: a tela fica livre */
           jx2 = W - sr - u / 2; cy2 = H - sb - u / 2; jy2 = cy2 - u - g;
           fx2 = jx2 - u / 2 - g * 1.2 - fq / 2; fy2 = H - sb - fq / 2 - u * 0.1;
           R2 = fq / 2 + g + u / 2; A1 = ang(165); A2 = ang(120); A3 = ang(70);
@@ -289,14 +289,14 @@
       }
       var tw = (btn.swap.offsetWidth || 150) + (btn.more.offsetWidth || 48) + 8;
       L.top = { x: W - sr - tw / 2, y: topY + topH / 2, w: tw, h: topH };
-      var st0 = cl(avail * 0.36, 92, 150) * k;
+      var st0 = (own ? cl(avail * 0.31, 84, 128) : cl(avail * 0.36, 92, 150)) * k;
       L.stick = { x: sl + st0 / 2 + 8, y: H - sb - st0 / 2 - 4, w: st0, h: st0 };
       if (!own) { var vu = cl(u * 1.1, 50, 78); L.view = { x: sl + vu / 2 + 4, y: ctopB + 10 + vu * 0.42, w: vu, h: vu * 0.84 }; } /* CÂMERA: canto de cima, à esquerda */
       if (own) {
         // FOGO da esquerda: em cima e à direita do joystick (longe do contador de abates)
         var f2 = u * 1.05; L.fire2 = { x: L.stick.x + st0 * 0.5 + f2 * 0.1, y: L.stick.y - st0 * 0.5 - f2 * 0.15, w: f2, h: f2 };
         // armas: barra embaixo, no meio, entre o joystick e os botões da direita
-        var lb = L.stick.x + st0 / 2 + g, rb = Math.min(L.fire.x - L.fire.w / 2, L.aim.x - L.aim.w / 2) - g, bh = cl(avail * 0.13, 40, 56) * k;
+        var lb = L.stick.x + st0 / 2 + g, rb = Math.min(L.fire.x - L.fire.w / 2, L.aim.x - L.aim.w / 2) - g, bh = cl(avail * 0.085, 30, 40) * k;
         L.bot = { x: (lb + rb) / 2, y: H - sb - bh / 2, w: Math.max(150, rb - lb), h: bh };
       }
       if (self.lefty) for (var n in L) L[n].x = W - L[n].x;
@@ -309,13 +309,13 @@
       }
       for (var n3 in L) { var b = L[n3]; b.x = cl(b.x, b.w / 2 + 2, W - b.w / 2 - 2); b.y = cl(b.y, Math.max(b.h / 2 + 2, n3 === 'top' ? 0 : top + b.h / 2), H - b.h / 2 - 2); }
       last = L;
-      ['fire', 'jump', 'crouch', 'aim', 'fire2', 'reload2', 'gren2'].forEach(function (nm) { var b = L[nm]; if (!b) return; place(btn[nm], b.x, b.y, b.w, b.h, W, H); btn[nm].style.fontSize = cl(b.w * (own ? 0.16 : 0.21), 9, 18) + 'px'; });
+      ['fire', 'jump', 'crouch', 'aim', 'fire2', 'reload2', 'gren2'].forEach(function (nm) { var b = L[nm]; if (!b) return; place(btn[nm], b.x, b.y, b.w, b.h, W, H); btn[nm].style.fontSize = cl(b.w * (own ? 0.2 : 0.21), 8, 18) + 'px'; });
       if (own && L.bot) {
-        var cb = q('.cbot'), bb = L.bot, sw = cl((bb.w - 3 * 6 - 14) / 4, 44, 92);
+        var cb = q('.cbot'), bb = L.bot, sw = cl((bb.w - 3 * 6 - 14) / 4, 40, 64);
         cb.style.left = Math.round(bb.x - bb.w / 2) + 'px'; cb.style.width = Math.round(bb.w) + 'px'; cb.style.bottom = Math.round(H - bb.y - bb.h / 2) + 'px'; cb.style.height = Math.round(bb.h) + 'px';
         cb.style.setProperty('--sw', Math.round(sw) + 'px'); cb.style.setProperty('--sh', Math.round(bb.h) + 'px');
       }
-      btn.fire.style.fontSize = cl(L.fire.w * (own ? 0.13 : 0.2), 10, 24) + 'px'; btn.crouch.style.fontSize = cl(L.crouch.w * (own ? 0.15 : 0.18), 8, 15) + 'px';
+      btn.fire.style.fontSize = cl(L.fire.w * (own ? 0.15 : 0.2), 9, 24) + 'px'; btn.crouch.style.fontSize = cl(L.crouch.w * (own ? 0.15 : 0.18), 8, 15) + 'px';
       if (L.view) { place(btn.view, L.view.x, L.view.y, L.view.w, L.view.h, W, H); btn.view.style.fontSize = cl(L.view.h * 0.2, 9, 13) + 'px'; }
       var gb = L.grab; place(btn.grab, gb.x, gb.y, gb.w, gb.h, W, H); btn.grab.style.width = 'auto'; btn.grab.style.minWidth = Math.round(gb.w) + 'px'; btn.grab.style.fontSize = cl(gb.h * 0.3, 11, 17) + 'px';
       var ct = q('.ctop'), tb = L.top; ct.style.top = Math.round(tb.y - tb.h / 2) + 'px'; ct.style.right = Math.round(W - tb.x - tb.w / 2) + 'px'; ct.style.left = 'auto';
@@ -525,7 +525,7 @@
       var gb = document.createElement('button'); gb.className = 'pb wsb wgr'; gb.dataset.sl = 3; gb.innerHTML = wsvg(ws[4] === 'smoke' ? 'smoke' : 'gren') + '<i>' + (ws[4] === 'smoke' ? 'fumaça' : 'explosiva') + ' ×' + (ws[5] | 0) + '</i>';
       var nm = Array.isArray(ws[6]) ? ws[6] : [], am = Array.isArray(ws[7]) ? ws[7] : [], esc = function (t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).slice(0, 18); };
       for (var i = 0; i < 3; i++) { var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) + (own ? '<b>' + esc(nm[i]) + '</b><em>' + esc(am[i]) + '</em>' : '') : '<span>vazio</span>'; wsl.appendChild(b); }
-      wsl.appendChild(gb);
+      if (ws[8] === undefined || +ws[8] > 0) wsl.appendChild(gb); /* sem granada nenhuma: o ícone some */
     };
     if (!document.getElementById('wslCss')) { var cs1 = document.createElement('style'); cs1.id = 'wslCss'; cs1.textContent = '.wsl{display:flex;gap:6px;pointer-events:auto}.wsl .wsb{position:relative;width:64px;height:40px;border-radius:10px;background:#1b1f14b3;border:2px solid #ffffff55}.wsl .wsb svg{width:56px;height:24px;fill:#9a9a90}.wsl .wsb.on{border-color:#ffcf4a;background:#3a2f12d0}.wsl .wsb.on svg{fill:#ffcf4a}.wsl .wsb.empty{opacity:.45}.wsl .wsb span{font-size:11px;font-family:"Barlow Condensed","Arial Narrow",sans-serif}.wsl .wgr{width:76px;flex-direction:column;border-color:#ff8a6a}.wsl .wgr svg{width:30px;height:18px;fill:#ffcf4a}.wsl .wgr i{font-style:normal;font-size:10px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;color:#ffd9a0}.bw small:after{content:""!important}.ctl.tapfire:not(.air):not(.drive):not(.ride):not(.editing) .pb.bj{display:flex}.ctl.air .wsl,.ctl.drive .wsl{display:none}'; document.head.appendChild(cs1); }
     this.setGren = function (n, s, smoke) {

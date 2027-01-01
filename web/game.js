@@ -2282,7 +2282,8 @@
     } else if (best.t === 'item' && best.it.kind.indexOf('w_') !== 0) { // luneta, mira, colete pelo E: antes caía em pegar arma e travava o jogo
       I.grab = false; equipAimed(p, best.it);
     } else if (best.t === 'item') {
-      takeWeapon(p, best.it, p.w[0] === null ? 0 : p.w[1] === null ? 1 : best.slot !== undefined ? best.slot : p.cur);
+      var wk2 = best.it.kind.slice(2), have2 = p.w[0] === wk2 ? 0 : p.w[1] === wk2 ? 1 : -1; /* mesma arma: troca no lugar dela (não fica a mesma arma nas duas vagas) */
+      takeWeapon(p, best.it, have2 >= 0 ? have2 : p.w[0] === null ? 0 : p.w[1] === null ? 1 : best.slot !== undefined ? best.slot : p.cur);
     } else if (best.t === 'veh') { enterVehicle(p, best.v); }
     else if (best.t === 'chest') { openChest(best.c, true); gainXP(p, 20); }
     else if (best.t === 'cable') { p.climb = { c: best.c }; p.x = best.c.x; p.z = best.c.z; p.vy = 0; A.swap(); }
@@ -3419,7 +3420,7 @@
     chalCheck(p); levelUp(p, before);
     saveProg(p);
   }
-  function padArs(p, e) { e.ws = [p.w[0] || '', p.w[1] || '', p.melee || 'faca', curSlot(p), p.gtype === 'smoke' ? 'smoke' : 'gren', p.gtype === 'smoke' ? (p.smk || 0) : (p.gren || 0)]; if (p.arsOpen && p.prog) e.ars = { n: p.name, lv: p.lv, xp: p.prog.xp, w: p.prog.w, s: p.prog.s, u: p.prog.u, done: p.prog.done, lo: p.prog.lo }; e.tm = p.team; return e; }
+  function padArs(p, e) { e.ws = [p.w[0] || '', p.w[1] || '', p.melee || 'faca', curSlot(p), p.gtype === 'smoke' ? 'smoke' : 'gren', p.gtype === 'smoke' ? (p.smk || 0) : (p.gren || 0), 0, 0, (p.gren || 0) + (p.smk || 0)]; if (p.arsOpen && p.prog) e.ars = { n: p.name, lv: p.lv, xp: p.prog.xp, w: p.prog.w, s: p.prog.s, u: p.prog.u, done: p.prog.done, lo: p.prog.lo }; e.tm = p.team; return e; }
   // Arsenal neste aparelho (menu da TV, notebook ou "cada um no seu aparelho"); Tab abre e fecha na partida
   function arsOpen() { var r = document.getElementById('ars'); return !!(r && !r.hidden); }
   function openArsenal(pid) {
@@ -4361,7 +4362,7 @@
     });
   }
   function drawHud(p, vx, vy, vw, vh, n, touch) {
-    var g = hx, u = Math.min(vh / 360, vw / 520) * (touch ? 1.15 : 1);
+    var g = hx, u = Math.min(vh / 360, vw / 520) * (touch ? 0.92 : 1); /* celular: painel menor, sobra tela para o jogo */
     drawNames(p, vx, vy, vw, vh, u);
     if (p.pick) { drawPick(p, vx, vy, vw, vh, u); return; }
     if (p.prot > 0 && p.state === 'alive') txt('PROTEGIDO ' + Math.ceil(p.prot) + ' s', vx + vw / 2, vy + vh * 0.62, 11 * u, '#9fe08a', 'center'); // acabou de renascer
@@ -4517,7 +4518,8 @@
     var ins = smokeClouds.length ? inSmoke(p.cam.position.x, p.cam.position.y, p.cam.position.z) : 0; if (ins > 0.02) { g.fillStyle = 'rgba(200,201,196,' + (0.93 * ins).toFixed(2) + ')'; g.fillRect(vx, vy, vw, vh); } // dentro da fumaça não se vê nada
     var fallHi = p.state === 'alive' && !p.ground && !p.veh && p.vy < -6 && p.y - W.floorAt(p.x, p.z, p.y) > 5;
     if ((p.chuteWarn || fallHi) && (performance.now() / 300 | 0) % 2 === 0) { var cwT = 'ABRA O PARAQUEDAS! ' + (touch || p.src === 'pad' ? '(PULAR)' : '(ESPAÇO)'); g.font = font(22 * u, true); var cww = g.measureText(cwT).width + 30 * u; plate(g, cx - cww / 2, vy + vh * 0.3 - 18 * u, cww, 36 * u, u, '#ff3a2a'); txt(cwT, cx, vy + vh * 0.3, 22 * u, '#ff6a4a', 'center', true); }
-    if (p.hintT > 0 && p.hintTxt) { var ha = clamp(p.hintT, 0, 1); g.globalAlpha = ha; var hf = touch ? 14 : 11; g.font = font(hf * u); var hw2 = g.measureText(p.hintTxt).width + 26 * u, hy2 = vy + vh * (touch ? 0.37 : 0.84); plate(g, cx - hw2 / 2 - 8 * u, hy2 - hf * 0.95 * u, hw2 + 16 * u, hf * 1.9 * u, u, '#ffcf4a'); g.fillStyle = '#ffcf4a'; g.beginPath(); var chx = cx - hw2 / 2 + 2 * u; g.moveTo(chx, hy2 - 4 * u); g.lineTo(chx + 5 * u, hy2); g.lineTo(chx, hy2 + 4 * u); g.fill(); txt(p.hintTxt, cx + 6 * u, hy2, hf * u, '#ffe9a0', 'center'); g.globalAlpha = 1; }
+    if (p.hintT > 0 && p.hintTxt) { var ha = clamp(p.hintT, 0, 1); g.globalAlpha = ha; var hf = touch ? 10.5 : 11; g.font = font(hf * u); var hw2 = g.measureText(p.hintTxt).width + 26 * u, hy2 = vy + (touch ? 66 * u : vh * 0.84); /* no celular: pequeno, lá em cima, longe da mira */
+      if (touch && vy < 4) { var te2 = document.getElementById('toast'); if (te2 && !te2.hidden) { var tr2 = te2.getBoundingClientRect(); if (tr2.height) hy2 = Math.max(hy2, (tr2.bottom + 6) * (hud.width / Math.max(1, innerWidth)) + hf * u); } } /* com aviso grande na tela, a dica fica logo abaixo dele */ plate(g, cx - hw2 / 2 - 8 * u, hy2 - hf * 0.95 * u, hw2 + 16 * u, hf * 1.9 * u, u, '#ffcf4a'); g.fillStyle = '#ffcf4a'; g.beginPath(); var chx = cx - hw2 / 2 + 2 * u; g.moveTo(chx, hy2 - 4 * u); g.lineTo(chx + 5 * u, hy2); g.lineTo(chx, hy2 + 4 * u); g.fill(); txt(p.hintTxt, cx + 6 * u, hy2, hf * u, '#ffe9a0', 'center'); g.globalAlpha = 1; }
     if (isGroundState(p.state)) {
       var totalAmmo = p.mag[p.cur] + p.res[wk];
       if (!p.blade && p.w[p.cur]) {
@@ -5086,7 +5088,7 @@
     touchCtl.mode(ctlMode(p));
     var spT = isGroundState(p.state) || p.veh ? shortPrompt(p) : ''; if (!spT && scopedNow(p)) spT = p.brTired > 0 ? 'OFEGANTE' : 'PRENDER';
     touchCtl.setAction(spT);
-    var a = ammoInfo(p); touchCtl.setWeapon(a.name, a.ammo, a.low); if (touchCtl.setSlots) { var nm3 = [0, 1].map(function (i) { var k = p.w[i]; return k && WEAPONS[k] ? WEAPONS[k].name.split(' ')[0] : ''; }).concat([bladeName(p).split(' ')[0]]), am3 = [0, 1].map(function (i) { var k = p.w[i]; return k && WEAPONS[k] ? (p.mag[i] | 0) + '/' + (p.res[k] | 0) : ''; }).concat(['']); touchCtl.setSlots([p.w[0] || '', p.w[1] || '', p.melee || 'faca', curSlot(p), p.gtype === 'smoke' ? 'smoke' : 'gren', p.gtype === 'smoke' ? (p.smk || 0) : (p.gren || 0), nm3, am3]); } touchCtl.setGren(p.gren, p.smk, p.gtype === 'smoke');
+    var a = ammoInfo(p); touchCtl.setWeapon(a.name, a.ammo, a.low); if (touchCtl.setSlots) { var nm3 = [0, 1].map(function (i) { var k = p.w[i]; return k && WEAPONS[k] ? WEAPONS[k].name.split(' ')[0] : ''; }).concat([bladeName(p).split(' ')[0]]), am3 = [0, 1].map(function (i) { var k = p.w[i]; return k && WEAPONS[k] ? (p.mag[i] | 0) + '/' + (p.res[k] | 0) : ''; }).concat(['']); touchCtl.setSlots([p.w[0] || '', p.w[1] || '', p.melee || 'faca', curSlot(p), p.gtype === 'smoke' ? 'smoke' : 'gren', p.gtype === 'smoke' ? (p.smk || 0) : (p.gren || 0), nm3, am3, (p.gren || 0) + (p.smk || 0)]); } touchCtl.setGren(p.gren, p.smk, p.gtype === 'smoke');
     touchCtl.tick();
   }
   // som: o navegador só libera o áudio depois de um toque. Avisamos se ainda estiver mudo.

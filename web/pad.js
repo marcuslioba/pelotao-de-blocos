@@ -294,7 +294,7 @@
       ctl.mode(s === 'plane' || s === 'fall' || s === 'chute' ? 'air' : +me.dv === 1 ? 'drive' : +me.dv === 2 ? 'ride' : +me.dv === 3 ? 'heli' : ''); /* helicóptero: SUBIR e DESCER */
       ctl.setAction(typeof me.pr === 'string' ? me.pr : '');
       ctl.setWeapon(+me.re ? 'recarregando…' : (typeof me.w === 'string' ? me.w.slice(0, 20) : 'arma'), P.num(me.am, 0, 999, 0) + ' / ' + P.num(me.rs, 0, 999, 0), !!+me.lo);
-      ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); if (Array.isArray(me.ws) && ctl.setSlots) ctl.setSlots(me.ws.map(function (x, i) { return i < 3 ? (typeof x === 'string' && /^[a-z]{0,12}$/.test(x) ? x : '') : P.num(x, 0, 2, 0); })); ctl.tick();
+      ctl.setGren(P.num(me.gn, 0, 9, 0), P.num(me.gs, 0, 9, 0), !!+me.gy); if (Array.isArray(me.ws) && ctl.setSlots) ctl.setSlots(me.ws.map(function (x, i) { return i < 3 || i === 4 ? (typeof x === 'string' && /^[a-z]{0,12}$/.test(x) ? x : '') : i === 3 ? P.num(x, 0, 2, 0) : i === 5 || i === 8 ? P.num(x, 0, 99, 0) : 0; })); /* o tipo da granada (índice 4) é texto: antes virava número e o ícone ficava sempre "explosiva" */ ctl.tick();
       if (lastHp >= 0 && hp < lastHp) ctl.vib(hp <= 0 ? [60, 40, 120] : 40);
       var k = P.num(me.k, 0, 999, 0); if (lastK >= 0 && k > lastK) ctl.vib([15, 40, 15]);
       var sh = P.num(me.sh, 0, 999, 0), hs = P.num(me.hs, 0, 999, 0);
