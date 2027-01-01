@@ -1660,6 +1660,170 @@
   var BOT_NAMES = ['Sargento Silva', 'Cabo Rocha', 'Soldado Lima', 'Tenente Costa', 'Cabo Moura', 'Sargento Neves', 'Soldado Teixeira', 'Cabo Almeida', 'Tenente Barros', 'Soldado Pires', 'Sargento Duarte', 'Cabo Farias', 'Soldado Cunha', 'Tenente Prado', 'Cabo Batista', 'Sargento Ramos', 'Soldado Vieira', 'Cabo Torres', 'Tenente Freitas', 'Soldado Leal', 'Sargento Brito', 'Cabo Matos', 'Soldado Pacheco', 'Tenente Arruda', 'Cabo Siqueira', 'Sargento Viana', 'Soldado Queiroz', 'Cabo Bezerra', 'Tenente Macedo', 'Soldado Fontes', 'Sargento Tavares', 'Cabo Lacerda', 'Soldado Moreira', 'Tenente Sales'];
   function botName(i) { return BOT_NAMES[i % BOT_NAMES.length]; }
 
+  // ======================================================================
+  // Battle Royale: Arena da Revanche e Postos de Resgate (v38)
+  // Na primeira eliminação, você vai para a Arena da Revanche: duelo 1 contra 1, a mesma arma para os dois. Quem vence volta de
+  // paraquedas; quem perde sai. A arena fecha a partir do 4º fechamento do gás. Bots também duelam (entre eles, sem aparecer).
+  // Dinheiro achado na partida (no chão, em baús e por inimigo abatido) paga o Posto de Resgate, que traz de volta um colega eliminado.
+  // ======================================================================
+  var RVA = { x0: 14, z0: 14, s: 26, y: 150 }, RV_CLOSE = 3, RV_TIME = 45, RV_PRICE = 1500, RV_KILL = 100;
+  var RV_W = ['pistola', 'escopeta', 'rajada', 'fuzil'];
+  var rvGroup = null, rvDuel = null, rvBotQ = [], rvBotDuels = [], rvBotT = 8, RESG = [], resgGroup = null;
+  function rvOn() { return (G.kind || 'br') === 'br' && W.SIZE > 300 && !isArena(); }
+  function rvOpen() { return rvOn() && G.st === 'play' && zone.phase < RV_CLOSE; }
+  function rvSame(a, o) { return (a.rv || null) === (o.rv || null); }
+  function rvNm(a) { return a.name || 'Bot'; }
+  function isBotA(a) { return bots.indexOf(a) >= 0; }
+  function rvReset() { rvDuel = null; rvBotQ = []; rvBotDuels = []; rvBotT = 8; }
+  function labelTex(text, w, h, bg, fg) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.font = 'bold ' + Math.round(h * 0.56) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2 + 1); var t = new THREE.CanvasTexture(c); t.anisotropy = 2; return t; }
+  function buildRevanche() {
+    if (rvGroup) { scene.remove(rvGroup); rvGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); rvGroup = null; }
+    if (W.SIZE <= 300 || !W.addBox) return;
+    var x0 = RVA.x0, z0 = RVA.z0, S = RVA.s, y = RVA.y, x1 = x0 + S, z1 = z0 + S, cx = x0 + S / 2, cz = z0 + S / 2, b = new W.Builder();
+    function bx(x, yy, z, w, h, d, c, col) { b.addGeo(B, mat(x, yy + h / 2, z, 0, w, h, d), c); if (col) W.addBox(x - w / 2, yy, z - d / 2, x + w / 2, yy + h, z + d / 2, 3); }
+    bx(cx, y - 1.4, cz, S + 1.4, 1.4, S + 1.4, '#6f6a60', true); // piso firme
+    for (var i = 0; i < S / 2; i++) bx(x0 + 1 + i * 2, y, cz, 1.96, 0.02, S, i % 2 ? '#8a857a' : '#948f83'); // lajotas
+    bx(cx, y + 0.02, cz, S, 0.02, 0.3, '#3fb6a8'); bx(cx, y + 0.03, z0 + 2.5, 3, 0.02, 3, '#3fb6a8'); bx(cx, y + 0.03, z1 - 2.5, 3, 0.02, 3, '#e0a040'); // linha do meio e as duas saídas
+    var WH = 3.4, WC = '#a4583e', WT = '#d09a62';
+    bx(cx, y, z0 - 0.35, S + 1.4, WH, 0.7, WC); bx(cx, y, z1 + 0.35, S + 1.4, WH, 0.7, WC); bx(x0 - 0.35, y, cz, 0.7, WH, S, WC); bx(x1 + 0.35, y, cz, 0.7, WH, S, WC);
+    bx(cx, y + WH, z0 - 0.35, S + 1.6, 0.25, 0.9, WT); bx(cx, y + WH, z1 + 0.35, S + 1.6, 0.25, 0.9, WT); bx(x0 - 0.35, y + WH, cz, 0.9, 0.25, S, WT); bx(x1 + 0.35, y + WH, cz, 0.9, 0.25, S, WT);
+    W.addBox(x0 - 1.2, y - 1.4, z0 - 1.2, x1 + 1.2, y + 16, z0, 3); W.addBox(x0 - 1.2, y - 1.4, z1, x1 + 1.2, y + 16, z1 + 1.2, 3); W.addBox(x0 - 1.2, y - 1.4, z0, x0, y + 16, z1, 3); W.addBox(x1, y - 1.4, z0, x1 + 1.2, y + 16, z1, 3); // ninguém sai
+    [[x0 - 0.3, z0 - 0.3], [x1 + 0.3, z0 - 0.3], [x0 - 0.3, z1 + 0.3], [x1 + 0.3, z1 + 0.3]].forEach(function (q) { bx(q[0], y, q[1], 1.6, 5.4, 1.6, '#8e4a34'); bx(q[0], y + 5.4, q[1], 2.0, 0.3, 2.0, WT); });
+    bx(cx, y, cz, 2.2, 2.6, 2.2, '#6e6a62', true); // pilar do meio
+    [[-7, -5], [7, -5], [-7, 5], [7, 5]].forEach(function (q) { bx(cx + q[0], y, cz + q[1], 3.4, 1.15, 0.6, '#9a8f7a', true); });
+    [[0, -8.5], [0, 8.5]].forEach(function (q) { bx(cx + q[0], y, cz + q[1], 4, 1.15, 0.6, '#9a8f7a', true); });
+    [[-10.5, 0], [10.5, 0]].forEach(function (q) { bx(cx + q[0], y, cz + q[1], 1.4, 1.4, 1.4, '#8a6640', true); bx(cx + q[0], y + 1.4, cz + q[1] + 0.2, 0.9, 0.9, 0.9, '#7a5a38', true); });
+    var m = new THREE.Mesh(b.geometry(), flatMat); m.castShadow = true; m.receiveShadow = true;
+    rvGroup = new THREE.Group(); rvGroup.add(m);
+    var glow = new THREE.MeshBasicMaterial({ color: 0xffb04a });
+    [[x0 - 0.3, z0 - 0.3], [x1 + 0.3, z0 - 0.3], [x0 - 0.3, z1 + 0.3], [x1 + 0.3, z1 + 0.3]].forEach(function (q) { var gm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), glow); gm.position.set(q[0], y + 5.95, q[1]); rvGroup.add(gm); });
+    var tx = labelTex('ARENA DA REVANCHE', 512, 64, '#2a1c14', '#ffcf7a');
+    [[z0 + 0.02, 0], [z1 - 0.02, Math.PI]].forEach(function (q) { var sm = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.125), new THREE.MeshBasicMaterial({ map: tx })); sm.position.set(cx, y + 2.5, q[0]); sm.rotation.y = q[1]; rvGroup.add(sm); });
+    scene.add(rvGroup);
+  }
+  // Postos de Resgate: 7 pelo mapa grande, espalhados
+  function buildResgate() {
+    if (resgGroup) { scene.remove(resgGroup); resgGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); resgGroup = null; }
+    RESG = []; if (W.SIZE <= 300 || !W.addBox) return;
+    var r = P.mulberry((builtSeed || 1) * 7 + 313), cand = [];
+    for (var k = 0; k < 90; k++) { var sp = W.openSpot(r, null, 0); if (sp && W.ground(sp.x, sp.z) > W.WATER + 0.6 && Math.hypot(sp.x - (RVA.x0 + RVA.s / 2), sp.z - (RVA.z0 + RVA.s / 2)) > 30) cand.push(sp); }
+    var pick = []; if (cand.length) { cand.sort(function (a, c) { return Math.hypot(a.x - W.CX, a.z - W.CZ) - Math.hypot(c.x - W.CX, c.z - W.CZ); }); pick.push(cand[0]); }
+    while (pick.length < 7 && pick.length < cand.length) { var best = null, bd = -1; cand.forEach(function (c) { var d = 1e9; pick.forEach(function (q) { d = Math.min(d, Math.hypot(c.x - q.x, c.z - q.z)); }); if (d > bd) { bd = d; best = c; } }); if (!best || bd < 20) break; pick.push(best); }
+    var b = new W.Builder(); resgGroup = new THREE.Group(); var glow = new THREE.MeshBasicMaterial({ color: 0x4af0d8 }), tx = labelTex('POSTO DE RESGATE', 512, 64, '#123c38', '#b8fff2');
+    pick.forEach(function (sp) {
+      var x = sp.x, z = sp.z, gy = W.floorAt(x, z, W.ground(x, z) + 1);
+      function bx(xx, yy, zz, w, h, d, c, col) { b.addGeo(B, mat(xx, yy + h / 2, zz, 0, w, h, d), c); if (col) W.addBox(xx - w / 2, yy, zz - d / 2, xx + w / 2, yy + h, zz + d / 2, 3); }
+      bx(x, gy, z, 2.8, 0.18, 2.8, '#5d6166');
+      bx(x, gy, z, 0.55, 2.2, 0.55, '#e8e2d2', true);
+      bx(x, gy + 1.25, z + 0.33, 0.95, 0.7, 0.1, '#1d6f68');
+      [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].forEach(function (q) { bx(x + q[0], gy + 0.18, z + q[1], 0.14, 2.7, 0.14, '#d9d2c0'); });
+      bx(x, gy + 2.88, z, 3.0, 0.16, 3.0, '#2f8f86', true);
+      var bm = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), glow); bm.position.set(x, gy + 3.45, z); resgGroup.add(bm);
+      var sm = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.35), new THREE.MeshBasicMaterial({ map: tx })); sm.position.set(x, gy + 2.7, z + 1.52); resgGroup.add(sm);
+      var sm2 = sm.clone(); sm2.position.z = z - 1.52; sm2.rotation.y = Math.PI; resgGroup.add(sm2);
+      RESG.push({ x: x, z: z, y: gy, beacon: bm });
+    });
+    var m = new THREE.Mesh(b.geometry(), flatMat); m.castShadow = true; m.receiveShadow = true; resgGroup.add(m);
+    scene.add(resgGroup);
+  }
+  function resgNear(p) { for (var i = 0; i < RESG.length; i++) { var s = RESG[i]; if (Math.hypot(s.x - p.x, s.z - p.z) < 2.6 && Math.abs(s.y - p.y) < 2) return s; } return null; }
+  function resgTarget(p) { // colega eliminado que pode voltar: mesmo time, já fora da partida (não está na Arena)
+    return players.filter(function (o) { return o && o !== p && o.state === 'out' && !foe(p, o) && o.src !== 'net'; }).sort(function (a, c) { return (a.outT || 0) - (c.outT || 0); })[0] || null;
+  }
+  function basicKit(p) {
+    p.w = ['pistola', null]; p.cur = 0; p.rar = [0, 0]; p.att = [{}, {}]; WLIST.forEach(function (w) { p.res[w] = 0; }); p.mag = [WEAPONS.pistola.mag, 0]; p.res.pistola = WEAPONS.pistola.mag * 3;
+    p.segs = []; addVest(p, 1); p.gren = 0; p.smk = 1; p.blade = false; p.reload = 0; setGun(p); syncAr(p);
+  }
+  function dropIn(a, tx, tz, hgt) { // volta ao mapa caindo: o jogador abre o paraquedas; o bot já desce de paraquedas
+    if (tx === undefined) { for (var t = 0; t < 10; t++) { var an = rnd() * 6.28, rr = Math.max(8, zone.r) * (0.15 + rnd() * 0.5); tx = clamp(zone.cx + Math.cos(an) * rr, 12, W.SIZE - 12); tz = clamp(zone.cz + Math.sin(an) * rr, 12, W.SIZE - 12); if (W.ground(tx, tz) > W.WATER + 0.3) break; } }
+    var gy = W.floorAt(tx, tz, 400);
+    if (isBotA(a)) { a.dead = 0; a.hp = DIFF[G.diff].hp; a.chute = true; a.inPlane = false; a.x = tx + (rnd() - 0.5) * 8; a.z = tz + (rnd() - 0.5) * 8; a.y = gy + (hgt || 60); a.lx = tx; a.lz = tz; a.state = 'wander'; a.target = null; a.lastSeen = null; a.cover = null; a.retreat = null; a.flank = null; a.role = null; a.vy = 0; a.m.root.visible = true; a.m.root.rotation.x = 0; a.prone = false; a.crouch = false; return; }
+    a.state = 'fall'; a.x = tx; a.z = tz; a.y = gy + (hgt || 80); a.vy = 0; a.hp = 100; a.veh = null; a.seat = -1; a.prone = false; a.downT = 0; a.revive = 0; a.prot = 0; a.deathCam = null; a.ground = false; a.fallTop = null;
+  }
+  function rvOut(p) { // eliminado no Battle Royale: primeira vez vai para a Arena da Revanche
+    if (rvOpen() && !p.rvUsed && p.src !== 'net' && G.role !== 'client') { p.state = 'rv'; p.rvT = G.t; p.outT = G.t; toast(p.name + ' vai para a ARENA DA REVANCHE: vença o duelo para voltar!', 3.5); return true; }
+    p.state = 'out'; p.outT = G.t; return false;
+  }
+  function rvEnter(a, k, D) {
+    var sx = RVA.x0 + RVA.s / 2 + (rnd() - 0.5) * 2, sz = k ? RVA.z0 + RVA.s - 2.5 : RVA.z0 + 2.5, face = k ? 0 : Math.PI;
+    a.rv = D; a.rvUsed = true;
+    if (isBotA(a)) {
+      a.dead = 0; a.chute = false; a.inPlane = false; a.veh = null; a.hp = DIFF[G.diff].hp; a.x = sx; a.z = sz; a.y = RVA.y; a.vy = 0; a.yaw = face; a.weapon = D.w;
+      a.state = 'fight'; a.target = D.a === a ? D.b : D.a; a.lastSeen = { x: RVA.x0 + RVA.s / 2, z: RVA.z0 + RVA.s / 2 }; a.seenT = 0; a.react = 3.3; a.cd = 3.3; a.burst = 0;
+      a.cover = null; a.retreat = null; a.flank = null; a.flankHold = 0; a.role = 'avanca'; a.adv = null; a.prone = false; a.crouch = false; a.hx = a.wx = a.x; a.hz = a.wz = a.z; a.svx = a.svz = 0;
+      a.m.root.visible = true; a.m.root.rotation.x = 0; return;
+    }
+    a.rvSave = { w: a.w.slice(), cur: a.cur, rar: (a.rar || [0, 0]).slice(), att: (a.att || [{}, {}]).slice(), mag: a.mag.slice(), res: Object.assign({}, a.res), gren: a.gren, smk: a.smk, segs: (a.segs || []).map(function (q) { return { q: q.q, hp: q.hp }; }), blade: a.blade };
+    a.w = [D.w, null]; a.cur = 0; a.rar = [0, 0]; a.att = [{}, {}]; WLIST.forEach(function (w) { a.res[w] = 0; }); a.mag = [WEAPONS[D.w].mag, 0]; a.res[D.w] = WEAPONS[D.w].mag * 2;
+    a.segs = []; a.gren = 0; a.smk = 0; a.blade = false; a.reload = 0; a.ads = false;
+    a.state = 'alive'; a.hp = 100; a.x = sx; a.z = sz; a.y = RVA.y; a.vy = 0; a.ground = true; a.veh = null; a.seat = -1; a.prone = false; a.crouch = false; a.downT = 0; a.revive = 0; a.yaw = face; a.pitch = 0; a.prot = 0; a.deathCam = null; a.climb = null;
+    setGun(a); syncAr(a);
+  }
+  function rvStart(a, b) {
+    var w = RV_W[Math.floor(rnd() * RV_W.length)], D = rvDuel = { a: a, b: b, w: w, t: 0 };
+    rvEnter(a, 0, D); rvEnter(b, 1, D);
+    toast('ARENA DA REVANCHE: ' + rvNm(a) + ' × ' + rvNm(b) + ' · ' + WEAPONS[w].name + ' para os dois', 3.5);
+  }
+  function rvAlive(a) { return isBotA(a) ? !a.dead : a.state === 'alive'; }
+  function rvHp(a) { return isBotA(a) ? a.hp / DIFF[G.diff].hp : a.hp / 100; }
+  function rvRestore(p) { var s = p.rvSave; p.rvSave = null; if (!s) { basicKit(p); return; } p.w = s.w; p.cur = s.cur; p.rar = s.rar; p.att = s.att; p.mag = s.mag; p.res = s.res; p.gren = s.gren; p.smk = s.smk; p.segs = s.segs; p.blade = s.blade; p.reload = 0; setGun(p); syncAr(p); }
+  function rvEnd(D, win) {
+    rvDuel = null;
+    [D.a, D.b].forEach(function (x) {
+      x.rv = null;
+      if (x === win) { if (isBotA(x)) dropIn(x); else { rvRestore(x); dropIn(x); toast(x.name + ': você venceu a Revanche! Abra o paraquedas', 3.5); } }
+      else if (isBotA(x)) { if (!x.dead) x.dead = 0.001; x.dead = Math.max(x.dead, 26); x.m.root.visible = false; }
+      else { if (x.state !== 'out') { x.state = 'out'; x.outT = G.t; } x.rvSave = null; toast(x.name + ' perdeu a Revanche e saiu da partida', 3); }
+    });
+    if (!win) toast('Revanche sem vencedor: os dois saíram', 3);
+    else if (isBotA(win)) toast(rvNm(win) + ' venceu a Revanche e volta para o mapa', 2.5);
+  }
+  function rvTick(dt) {
+    if (!rvOn() || G.st !== 'play' || G.role === 'client') return;
+    var open = zone.phase < RV_CLOSE, D = rvDuel;
+    if (D) {
+      D.t += dt;
+      var aA = rvAlive(D.a), bA = rvAlive(D.b);
+      if (!aA || !bA || D.t > RV_TIME + 3) rvEnd(D, aA && !bA ? D.a : bA && !aA ? D.b : aA && bA ? (rvHp(D.a) > rvHp(D.b) + 0.02 ? D.a : rvHp(D.b) > rvHp(D.a) + 0.02 ? D.b : null) : null);
+    }
+    var wait = players.filter(function (p) { return p && p.state === 'rv'; });
+    if (!open) {
+      wait.forEach(function (p) { p.state = 'out'; p.outT = G.t; toast(p.name + ': a Arena da Revanche fechou (o gás já está no fim)', 3); });
+      rvBotQ.length = 0;
+    } else if (!rvDuel && wait.length) {
+      wait.sort(function (a, c) { return a.rvT - c.rvT; });
+      var p = wait[0], opp = wait.filter(function (o) { return o !== p && foe(p, o); })[0] || null;
+      if (!opp) { rvBotQ = rvBotQ.filter(function (b) { return b.dead && !b.rvUsed; }); opp = rvBotQ.pop() || null; }
+      if (!opp && G.t - p.rvT > 5) { var pool = bots.filter(function (b) { return b.dead && !b.rvUsed; }); opp = pool.length ? pool[Math.floor(rnd() * pool.length)] : null; }
+      if (opp) rvStart(p, opp);
+      else if (G.t - p.rvT > 25) { p.state = 'out'; p.outT = G.t; toast(p.name + ': ninguém para enfrentar na Arena da Revanche', 3); }
+    }
+    // bots contra bots, sem aparecer: a cada 8 s dois eliminados duelam e o vencedor volta de paraquedas 15 s depois
+    rvBotT -= dt;
+    if (rvBotT <= 0) {
+      rvBotT = 8; rvBotQ = rvBotQ.filter(function (b) { return b.dead && !b.rvUsed; });
+      if (open && rvBotQ.length >= 2 + (wait.length ? 1 : 0)) { var a = rvBotQ.shift(), c = rvBotQ.shift(); a.rvUsed = c.rvUsed = true; rvBotDuels.push({ b: rnd() < 0.5 ? a : c, t: G.t + 15 }); }
+    }
+    for (var i = rvBotDuels.length - 1; i >= 0; i--) if (G.t >= rvBotDuels[i].t) { var bw = rvBotDuels[i].b; rvBotDuels.splice(i, 1); if (bw.dead && zone.phase < RV_CLOSE + 1) dropIn(bw); }
+  }
+  function rvBotDied(b) { // bot eliminado: a primeira morte vai para a fila da Arena
+    if (b.rv || b.rvUsed || !rvOpen()) return;
+    rvBotQ.push(b);
+  }
+  function resgStep(p) { // perto de um Posto de Resgate: paga para trazer um colega eliminado
+    if (!rvOn() || p.rv || G.role === 'client' || p.src === 'net') return;
+    var st = resgNear(p); if (!st) return;
+    var kbP = p.src === 'key' || (p.src === 'dev' && !G.touch), key = kbP ? 'E' : p.src === 'dev' ? 'PEGAR' : 'Botão verde', t = resgTarget(p), cash = p.cash || 0;
+    if (!t) { p.prompt = 'Posto de Resgate: traz de volta um colega eliminado por $' + RV_PRICE + ' (você tem $' + cash + ')'; if (p.in.grab) { p.in.grab = false; toast('Nenhum colega eliminado para trazer de volta agora', 2); } return; }
+    if (cash < RV_PRICE) { p.prompt = 'Posto de Resgate: trazer ' + t.name + ' custa $' + RV_PRICE + ' (você tem $' + cash + ')'; if (p.in.grab) { p.in.grab = false; toast('Falta $' + (RV_PRICE - cash) + ' para trazer ' + t.name, 2); } return; }
+    p.prompt = key + ': trazer ' + t.name + ' de volta ($' + RV_PRICE + ')';
+    if (p.in.grab) { p.in.grab = false; p.cash = cash - RV_PRICE; t.rvSave = null; basicKit(t); dropIn(t, st.x, st.z, 70); toast(p.name + ' trouxe ' + t.name + ' de volta! Abra o paraquedas', 3.5); A.heal(); stat(p, 'rev'); }
+  }
+  function addCash(p, v, why) { if (!p || isBotA(p) || !rvOn()) return; p.cash = (p.cash || 0) + v; p.cashPop = { v: v, t: 1.6 }; }
+  function rvCamWait(p) { // esperando o duelo: vista de cima da arena
+    p.x = RVA.x0 + RVA.s / 2; p.z = RVA.z0 - 0.6; p.y = RVA.y + 6.5; p.yaw = Math.PI; p.pitch = -0.5; p.eye = 1.6; p.vy = 0;
+  }
+
   // regras de cada modo, rodando no anfitrião
   function arenaTick(dt) {
     G.roundT += dt;
@@ -1914,13 +2078,14 @@
     if (s === 'alive' && !p.veh && !p.climb) { if (p.ground) p.fallTop = p.y; else p.fallTop = Math.max(p.fallTop || p.y, p.y); }
     if (s === 'alive' && !p.veh && !p.climb && !p.ground && p.vy < -3 && I.jump && p.y - W.floorAt(p.x, p.z, p.y) > 4) { I.jump = false; p.state = s = 'chute'; p.fallTop = null; A.chute(); }
     if (s === 'fall' || s === 'chute') {
-      var gnd = W.floorAt(p.x, p.z, p.y);
+      var gnd = W.floorAt(p.x, p.z, p.y), y0f = p.y;
       if (s === 'fall' && I.jump && p.y - gnd > 2) { p.state = 'chute'; I.jump = false; A.chute(); }
       p.chuteWarn = s === 'fall' && p.y - gnd < 45; // aviso piscando: abra o paraquedas
       var sp = p.state === 'chute' ? 7 : 13, vy = p.state === 'chute' ? -5 : -19;
       var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
       p.x = clamp(p.x + (fx * I.my + rx * I.mx) * sp * dt, 4, W.SIZE - 4); p.z = clamp(p.z + (fz * I.my + rz * I.mx) * sp * dt, 4, W.SIZE - 4);
       p.y += vy * dt;
+      gnd = W.floorAt(p.x, p.z, y0f); // chão/telhado medido de onde estava antes de descer: queda rápida não atravessa telhado
       if (p.y <= gnd + 0.05) { var freeFall = p.state === 'fall'; p.y = gnd; p.state = 'alive'; p.ground = true; p.vy = 0; p.chuteWarn = false; p.fallTop = p.y; burst(p.x, p.y + 0.2, p.z, 'dust', freeFall ? 16 : 6); A.land(); if (freeFall) { p.shake = 1; hurtMe(p, 250, null, 'fall'); if (isLocalP(p)) toast(p.name + ': caiu sem abrir o paraquedas', 2.5); } }
       p.oz = false;
       placeModel(p, 0); placeCam(p, 0); I.tap = false; I.grab = false; I.swap = false;
@@ -2574,7 +2739,7 @@
     if (b.inPlane) { if (G.st === 'play' && (route.t >= (b.jumpF || 0) * route.dur || route.t >= route.dur - 0.4) && G.role !== 'client') botJump(b); else { b.m.root.visible = false; b.m.blob.visible = false; b.m.chute.visible = false; return; } }
     if (b.chute) {
       if (b.lx !== undefined) { var gx2 = b.lx - b.x, gz2 = b.lz - b.z, gd2 = Math.hypot(gx2, gz2); if (gd2 > 0.5) { var gs = Math.min(gd2, 12 * dt); b.x += gx2 / gd2 * gs; b.z += gz2 / gd2 * gs; b.yaw = Math.atan2(-gx2, -gz2); } }
-      b.y -= (b.y - W.floorAt(b.x, b.z, b.y) > 30 ? 9 : 5) * dt; var gnd = W.floorAt(b.x, b.z, b.y);
+      var by0 = b.y; b.y -= (b.y - W.floorAt(b.x, b.z, b.y) > 30 ? 9 : 5) * dt; var gnd = W.floorAt(b.x, b.z, by0);
       if (b.y <= gnd) { b.y = gnd; b.chute = false; b.lx = undefined;
         for (var cq = 0; cq < bots.length; cq++) { var o5 = bots[cq]; if (o5 === b || o5.dead || o5.inPlane || o5.chute) continue; var ddx = b.x - o5.x, ddz = b.z - o5.z, dd5 = Math.hypot(ddx, ddz); if (dd5 < 6) { var pu = (6 - dd5) + 1, ux = dd5 > 0.01 ? ddx / dd5 : Math.cos(b.i), uz = dd5 > 0.01 ? ddz / dd5 : Math.sin(b.i); W.move(b, ux * pu, uz * pu, 0.001, 1.75); b.y = W.floorAt(b.x, b.z, b.y + 1); } } // pousou colado em alguém: dá uns passos para o lado
         b.hx = b.wx = b.x; b.hz = b.wz = b.z; }
@@ -2845,7 +3010,12 @@
     var warm = 0.8 + 0.2 * clamp(G.t / 90, 0, 1); // pontaria melhora com o tempo da partida
     var acc = Math.min(0.88, (sg ? clamp(0.85 - d * 0.06, 0.1, 0.85) : clamp(0.6 - d * 0.0085 - pm * 0.6, 0.12, 0.6)) * DIFF[G.diff].acc * warm * (p.prone ? 0.55 : p.crouch ? 0.8 : 1) * (p.sprint ? 0.75 : 1) * (p.veh ? 0.7 : 1));
     var hit = rnd() < acc * (sup ? 0.12 : 1);
-    botTracer(b, p, hit);
+    // a bala não atravessa parede, telhado nem rocha: confere a linha do cano até o corpo do alvo (peito e cabeça)
+    var bey = b.y + (b.prone ? 0.5 : 1.5), tys = p.prone ? [0.3, 0.5] : p.crouch ? [0.8, 1.15] : [1.1, 1.6], open = false;
+    for (var ti = 0; ti < tys.length && !open; ti++) open = W.los(b.x, bey, b.z, p.x, p.y + tys[ti], p.z);
+    if (!open) { hit = false; var wdx = p.x - b.x, wdy = p.y + 1.1 - bey, wdz = p.z - b.z, wl = Math.hypot(wdx, wdy, wdz) || 1, wr = W.ray(b.x, bey, b.z, wdx / wl, wdy / wl, wdz / wl, wl), wt = Math.max(0.5, wr.t);
+      var wp = { x: b.x + wdx / wl * wt, y: bey + wdy / wl * wt, z: b.z + wdz / wl * wt }; tracer({ x: b.x - Math.sin(b.yaw) * 0.9, y: bey - 0.3, z: b.z - Math.cos(b.yaw) * 0.9 }, wp, 0xff9a6a); if (wt > 1.2 && wt < 60) burst(wp.x, wp.y, wp.z, 'dust', 3); }
+    else botTracer(b, p, hit);
     var bd = nearestLocal(b.x, b.z); A.gun(b.weapon, bd, localPan(b.x, b.z)); fightT = 6;
     if (bd < 40) { if (b.burst === 1 || b.lastT !== p) { b.lastT = p; A.say('b-viu', { dist: bd, gap: 5 }); } else if (rnd() < 0.05) A.say('b-ataque', { dist: bd, gap: 7 }); }
     if (hit && p.isBot) damageBot(p, (sg ? 28 : b.weapon === "pistola" ? 15 : b.weapon === "rajada" ? 12 : 16) * 0.6 * (1 + zone.phase * 0.05) * (sg ? 1 : dmgFall(b.weapon, d)), b); /* bot contra bot */
@@ -5546,7 +5716,7 @@
 
   // para testes automáticos
   applyGfx();
-  window.__PDB = { get labels() { return labelCache.list; }, openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
+  window.__PDB = { get labels() { return labelCache.list; }, get scene() { return scene; }, openAvatar: function () { openAvatar(); }, damagePlayer: function (p, d, f) { damagePlayer(p, d, f); }, smokeBlocks: function (a, b, c, d, e, f) { return smokeBlocks(a, b, c, d, e, f); }, addSmoke: function (x, y, z) { addSmokeCloud(x, y, z); }, hurtMe: function (p, d, f) { hurtMe(p, d, f); }, get shotMarks() { return shotMarks; }, get AR() { return AR; }, get life() { return life; }, lifeAlarm: function (x, z) { lifeAlarm(x, z); }, sunPos: function () { return sunSprite ? sunSprite.position.clone() : null; }, setWeather: function (on) { setWeather(on); }, get rockets() { return rockets; }, setMap: function (m) { G.map = m; markMap(); buildWorld(G.wseed); spawnBots(10, false); }, get renderer() { return renderer; }, spawnRocket: spawnRocket, botBoard: function (b) { return botBoard(b); }, get bots() { return bots; }, explodeVehicle: explodeVehicle, gainXP: gainXP, iconGeo: function (k) { return itemGeo(k); }, get flatMat() { return flatMat; }, get grenades() { return grenades; }, get smokeN() { return smokeClouds.length; }, spawnDropItem: spawnDropItem, damageBotT: damageBot, openArsenal: openArsenal, killFx: killFx, endMatch: endMatch, get pings() { return pings; }, get smokeClouds() { return smokeClouds; }, vehicles: vehicles, enterVehicle: enterVehicle, weapon: weapon, frameMs: function () { return frameAvg; }, setGun: setGun, G: G, players: players, zone: zone, items: items, chests: chests, route: route, drop: drop, startHost: startHost, startMatch: startMatch, newPlayer: newPlayer, key: key, launchDrop: launchDrop,
     damageBot: damageBot, AR: AR, arenaText: function () { return arenaText(); },
     setQuality: function (q, sh) { autoQ = false; quality = q; setShadows(sh); resize(); }, setPreset: setPreset, setWeather: setWeather, sky: sky, hemi: hemi, sun: sun, fogc: function () { return scene.fog.color; }, gfx: function () { return gfx; }, tod: tod, setTod: function (t) { TOD_START[0] = TOD_START[1] = TOD_START[2] = TOD_START[3] = TOD_START[4] = t; } };
   Object.defineProperty(window.__PDB, 'bots', { get: function () { return bots; } });

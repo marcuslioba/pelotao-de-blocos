@@ -460,6 +460,13 @@
         props.addGeo(tri, mat(x0, fy + hh, L[1], Math.PI / 2), col);
         props.addGeo(tri, mat(x0 + w, fy + hh, L[1], Math.PI / 2), col);
         addCollBox(x0, fy + hh, z0, x0 + w, fy + hh + 0.2, z0 + d, 3);
+        /* telhado firme: faixas em degrau seguindo as duas águas (quem cai de paraquedas pousa em cima do telhado, não dentro) */
+        for (var rk = 0; rk < 6; rk++) {
+          var rtop = fy + hh + rh * (rk + 0.5) / 6 + 0.1, za = z0 - 0.15 + (d / 2 + 0.15) * rk / 6, zb = z0 - 0.15 + (d / 2 + 0.15) * (rk + 1) / 6;
+          addCollBox(x0 - 0.3, rtop - 0.35, za, x0 + w + 0.3, rtop, zb, 3);
+          var zc = z0 + d + 0.15 - (d / 2 + 0.15) * (rk + 1) / 6, zd = z0 + d + 0.15 - (d / 2 + 0.15) * rk / 6;
+          addCollBox(x0 - 0.3, rtop - 0.35, zc, dmg ? x0 - 0.3 + (w + 0.6) * 0.45 : x0 + w + 0.3, rtop, zd, 3);
+        }
       } else {
         for (var bm = 0; bm < 3; bm++) props.addGeo(BOX, mat(x0 + 1 + bm * (w - 2) / 2, fy + hh - 0.3 - rng() * 0.8, L[1], rng() * 0.4 - 0.2, 0.22, 0.22, d + 0.2, (rng() - 0.5) * 0.5), PAL.woodDark);
         // entulho
@@ -766,7 +773,7 @@
       });
       for (var bk = 0; bk < 3; bk++) building(BB.x - 14 + bk * 14, BB.z + 12, 10, 6, 1, '#8e8a6e', 0, false);
       // hangar aberto
-      (function () { var hx0 = BB.x - 8, hz0 = BB.z - 18, gy = World.ground(BB.x, BB.z - 11); wall(hx0, hz0, hx0 + 18, hz0, gy, 7, '#7d7f78'); wall(hx0, hz0, hx0, hz0 + 13, gy, 7, '#7d7f78'); wall(hx0 + 18, hz0, hx0 + 18, hz0 + 13, gy, 7, '#7d7f78'); props.addGeo(BOX, mat(hx0 + 9, gy + 7.2, hz0 + 6.5, 0, 18.6, 0.4, 13.6), '#5f625c'); World.houses.push({ x0: hx0, z0: hz0, w: 18, d: 13 }); World.lootSpots.push([hx0 + 5, hz0 + 6], [hx0 + 13, hz0 + 7]); })();
+      (function () { var hx0 = BB.x - 8, hz0 = BB.z - 18, gy = World.ground(BB.x, BB.z - 11); wall(hx0, hz0, hx0 + 18, hz0, gy, 7, '#7d7f78'); wall(hx0, hz0, hx0, hz0 + 13, gy, 7, '#7d7f78'); wall(hx0 + 18, hz0, hx0 + 18, hz0 + 13, gy, 7, '#7d7f78'); props.addGeo(BOX, mat(hx0 + 9, gy + 7.2, hz0 + 6.5, 0, 18.6, 0.4, 13.6), '#5f625c'); addCollBox(hx0 - 0.3, gy + 6.95, hz0 - 0.3, hx0 + 18.3, gy + 7.4, hz0 + 13.3, 3); /* teto firme: quem cai de paraquedas pousa em cima */ World.houses.push({ x0: hx0, z0: hz0, w: 18, d: 13 }); World.lootSpots.push([hx0 + 5, hz0 + 6], [hx0 + 13, hz0 + 7]); })();
       (function () { var gy = World.ground(BB.x + 18, BB.z - 4); props.addGeo(new THREE.CylinderGeometry(5, 5, 0.12, 16), mat(BB.x + 18, gy + 0.06, BB.z - 4), '#5a5c58'); props.addGeo(BOX, mat(BB.x + 18, gy + 0.14, BB.z - 4, 0, 0.6, 0.05, 3.4), '#e9e3c8'); props.addGeo(BOX, mat(BB.x + 17, gy + 0.14, BB.z - 4, 0, 0.5, 0.05, 0.5), '#e9e3c8'); props.addGeo(BOX, mat(BB.x + 18.8, gy + 0.14, BB.z - 4, 0, 1.6, 0.05, 0.5), '#e9e3c8'); })();
       for (var sb = 0; sb < 5; sb++) sandbagWall(BB.x - 20 + sb * 9, BB.z + 2, (sb % 2) * 0.6, 4 + rng() * 3);
       // ---- Fábrica Rubra: galpão com passarela, chaminé, contêineres ----
@@ -775,7 +782,7 @@
         var w = 30, d = 18, x0 = FF.x - w / 2, z0 = FF.z - d / 2, gy = World.ground(FF.x, FF.z) + 0.1, h = 8;
         slab(x0, z0, x0 + w, z0 + d, gy + 0.02, '#6b665e', 0.1);
         wall(x0, z0, x0 + w, z0, gy, h, '#9c4a36', true, true); wall(x0, z0 + d, x0 + w, z0 + d, gy, h, '#9c4a36', true, true); wall(x0, z0, x0, z0 + d, gy, h, '#8b4232', true, false); wall(x0 + w, z0, x0 + w, z0 + d, gy, h, '#8b4232', true, false);
-        for (var r = 0; r < 5; r++) props.addGeo(BOX, mat(x0 + 3 + r * 6, gy + h + 0.6, z0 + d / 2, 0, 5.6, 0.3, d + 0.8, 0, 0), r % 2 ? '#4f4a44' : '#5c5650');
+        for (var r = 0; r < 5; r++) { props.addGeo(BOX, mat(x0 + 3 + r * 6, gy + h + 0.6, z0 + d / 2, 0, 5.6, 0.3, d + 0.8, 0, 0), r % 2 ? '#4f4a44' : '#5c5650'); addCollBox(x0 + 0.2 + r * 6, gy + h + 0.45, z0 - 0.4, x0 + 5.8 + r * 6, gy + h + 0.75, z0 + d + 0.4, 3); } // telhado firme
         slab(x0 + 0.2, z0 + d - 3, x0 + w - 0.2, z0 + d - 0.2, gy + 4, '#4a4d4f', 0.18); // passarela
         World.stairs.push({ x: x0 + 1.3, z: z0 + d - 4.2, yaw: -Math.PI / 2, y: gy, top: gy + 4, kind: 'fabrica' });
         for (var st = 0; st < 10; st++) { var hh = (st + 1) * 0.4, sx = x0 + 2 + st * 0.5; props.addGeo(BOX, mat(sx + 0.25, gy + hh / 2, z0 + d - 4.2, 0, 0.5, hh, 1.2), '#55585a'); addCollBox(sx, gy, z0 + d - 4.8, sx + 0.5, gy + hh, z0 + d - 3.6, 1); }
@@ -1358,6 +1365,12 @@
     var i0 = clamp(Math.floor(x0 / CELL), 0, GN - 1), i1 = clamp(Math.floor(x1 / CELL), 0, GN - 1), j0 = clamp(Math.floor(z0 / CELL), 0, GN - 1), j1 = clamp(Math.floor(z1 / CELL), 0, GN - 1);
     for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) fn(i + j * GN);
   }
+  // caixa de colisão extra, criada depois do mapa (Arena da Revanche, Postos de Resgate): entra na grade na hora
+  World.addBox = function (x0, y0, z0, x1, y1, z1, kind) {
+    var b = addCollBox(x0, y0, z0, x1, y1, z1, kind); b.st = 0;
+    if (gridB.length) cellsOf(b.x0 - 0.5, b.z0 - 0.5, b.x1 + 0.5, b.z1 + 0.5, function (k) { gridB[k].push(b); });
+    return b;
+  };
   function boxesAt(x, z) { var i = clamp(Math.floor(x / CELL), 0, GN - 1), j = clamp(Math.floor(z / CELL), 0, GN - 1); return gridB.length ? gridB[i + j * GN] : World.boxes; }
   function cylsAt(x, z) { var i = clamp(Math.floor(x / CELL), 0, GN - 1), j = clamp(Math.floor(z / CELL), 0, GN - 1); return gridC.length ? gridC[i + j * GN] : World.cyls; }
   function alongRay(ox, oz, dx, dz, max, fnB, fnC) {
