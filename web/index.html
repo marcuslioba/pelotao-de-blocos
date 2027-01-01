@@ -70,6 +70,7 @@ body.tch #toast{top:21%;font-size:15px;max-width:min(60vw,520px)}
 #err h2{color:var(--sand);font-size:28px;margin:0 0 10px}
 #qbar{position:absolute;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));display:flex;gap:6px;z-index:7}
 #qbar[hidden]{display:none}
+@media (pointer:coarse){#qbar .qi:not(.qroom){width:32px;height:32px;font-size:15px;opacity:.7;background:#0006}#qbar .qroom{height:32px;padding:0 8px}#qbar .qroom b{font-size:15px}#qbar{gap:4px}}
 .qroom{width:auto;padding:0 12px;gap:8px;font-size:15px;background:#2f6b3acc!important;border-color:#c8f5b8!important;opacity:1!important}.qroom:before{content:"Chamar jogador ·";font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:14px}.qroom b{font-size:19px}.qroom b{font-family:"Black Ops One",Impact,sans-serif;letter-spacing:2px;color:#ffd37a}
 #invite{position:absolute;inset:0;z-index:12;background:#0b0f08cc;display:flex;align-items:center;justify-content:center}
 #invite[hidden]{display:none}
@@ -183,6 +184,17 @@ body.tch #toast{top:21%;font-size:15px;max-width:min(60vw,520px)}
 .ctl.own .ctop .bw small:after{content:""}
 .ctl.own .cbot .wgr i{font-size:10px;white-space:nowrap}.ctl.own .cbot .wgr svg{height:38%}
 .ctl.own .cr .chint{bottom:auto;top:58%;right:auto;left:14%;font-size:13px}
+/* celular no próprio aparelho: só ícones, anéis finos e transparentes (o meio da tela fica livre) */
+.ctl.own .btns .pb span{display:none}.ctl.own .btns .pb svg{width:50%;height:50%}
+.ctl.own .btns .pb{background:#0a0c0826;border:1.5px solid #ffffff8c;opacity:.78}
+.ctl.own .btns .pb.bf{background:radial-gradient(circle at 50% 40%,#f07a2659,#b8480c40);border:2px solid #ffc896d9;opacity:.92}.ctl.own .btns .pb.bf svg{width:42%;height:42%}
+.ctl.own .btns .pb.bf2{background:#c85a1440;border-color:#ffc896b3}
+.ctl.own .stick{border:1.5px solid #ffffff8c;background:#00000014}.ctl.own .stick.idle{opacity:.6}.ctl.own .knob{background:#ffffff40;border:1.5px solid #ffffffb3;box-shadow:none}
+.ctl.nogren .wgr,.ctl.nogren .bgr{display:none!important}
+.ctl.own .cbot .wsb{background:#0a0c0826;opacity:.8}.ctl.own .cbot .wsb em{font-size:10px}
+.ctl.own .ctop .bw{min-width:78px;height:32px;background:#0a0c0840;border-width:1.5px}.ctl.own .ctop .bw b{font-size:14px}.ctl.own .ctop .bw small{font-size:10px}
+.ctl.own .chint{opacity:.55;font-size:12px}
+
 .ctl.air .oo,.ctl.drive .oo,.ctl.heli .oo,.ctl.tapfire .bf2,.ctl.heli .bf,.ctl.heli .bm,.ctl.heli .bx,.ctl.heli .tray,.ctl.heli .ctop{display:none!important}
 .ctl.ride .oo.bgr{display:flex}
 .ctl.heli .bj,.ctl.heli .bc{display:flex!important;border-color:#9fe3ff}

@@ -186,6 +186,7 @@
     var btn = { fire2: q('.bf2'), reload2: q('.brl'), gren2: q('.bgr'), fire: q('.bf'), jump: q('.bj'), reload: q('.br'), grab: q('.bi'), swap: q('.bw'), aim: q('.bm'), gren: q('.bg'), crouch: q('.bc'), melee: q('.bk'), more: q('.bx'), gtype: q('.bgt'), drop: q('.bd'), ping: q('.bp'), view: q('.bv') };
     this.buttons = btn;
     var ICO = {
+      bullet: '<svg viewBox="0 0 24 24"><path d="M12 2c2.2 2.2 3 4.6 3 7v7H9V9c0-2.4.8-4.8 3-7z" fill="#fff"/><rect x="8.2" y="17" width="7.6" height="2.2" rx=".6" fill="#fff"/><rect x="8.6" y="19.8" width="6.8" height="2.4" rx=".6" fill="#fff" opacity=".75"/></svg>',
       fire: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="#fff" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="#fff"/></svg>',
       jump: '<svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="#fff"/></svg>', crouch: '<svg viewBox="0 0 24 24"><path d="M12 21l8-9h-5V3H9v9H4z" fill="#fff"/></svg>',
       aim: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="2.6" fill="#fff"/></svg>',
@@ -194,7 +195,7 @@
     };
     if (own) {
       var lab = function (b, ic, t) { b.innerHTML = ICO[ic] + '<span>' + t + '</span>' + (b === btn.gren2 ? '<small></small>' : ''); };
-      lab(btn.fire, 'fire', 'FOGO'); lab(btn.fire2, 'fire', 'FOGO'); lab(btn.jump, 'jump', 'PULAR'); lab(btn.crouch, 'crouch', 'AGACHAR');
+      lab(btn.fire, 'bullet', 'FOGO'); lab(btn.fire2, 'bullet', 'FOGO'); lab(btn.jump, 'jump', 'PULAR'); lab(btn.crouch, 'crouch', 'AGACHAR');
       lab(btn.aim, 'aim', 'MIRA'); lab(btn.reload2, 'reload', 'RECAR.'); lab(btn.gren2, 'gren', 'GRAN.');
       hints[1].textContent = 'arraste aqui: só câmera';
     }
@@ -261,7 +262,7 @@
         // MIRA, RECARREGAR e GRANADA em volta do FOGO (polegar alcança sem esticar)
         var tr2 = 0, sc2 = 1, fq, R2, jx2, jy2, cy2, fx2, fy2, ang = function (a) { return { x: fx2 + Math.cos(a * Math.PI / 180) * R2, y: fy2 - Math.sin(a * Math.PI / 180) * R2 }; }, A1, A2, A3;
         do {
-          fq = cl(avail * 0.22, 56, 92) * k * sc2; u = cl(avail * 0.12, 34, 50) * k * sc2; /* menores, como nos jogos de tiro de celular: a tela fica livre */
+          fq = cl(avail * 0.21, 54, 88) * k * sc2; u = cl(avail * 0.105, 32, 44) * k * sc2; /* menores, como nos jogos de tiro de celular: a tela fica livre */
           jx2 = W - sr - u / 2; cy2 = H - sb - u / 2; jy2 = cy2 - u - g;
           fx2 = jx2 - u / 2 - g * 1.2 - fq / 2; fy2 = H - sb - fq / 2 - u * 0.1;
           R2 = fq / 2 + g + u / 2; A1 = ang(165); A2 = ang(120); A3 = ang(70);
@@ -289,7 +290,7 @@
       }
       var tw = (btn.swap.offsetWidth || 150) + (btn.more.offsetWidth || 48) + 8;
       L.top = { x: W - sr - tw / 2, y: topY + topH / 2, w: tw, h: topH };
-      var st0 = (own ? cl(avail * 0.31, 84, 128) : cl(avail * 0.36, 92, 150)) * k;
+      var st0 = (own ? cl(avail * 0.3, 84, 124) : cl(avail * 0.36, 92, 150)) * k;
       L.stick = { x: sl + st0 / 2 + 8, y: H - sb - st0 / 2 - 4, w: st0, h: st0 };
       if (!own) { var vu = cl(u * 1.1, 50, 78); L.view = { x: sl + vu / 2 + 4, y: ctopB + 10 + vu * 0.42, w: vu, h: vu * 0.84 }; } /* CÂMERA: canto de cima, à esquerda */
       if (own) {
@@ -321,7 +322,7 @@
       var ct = q('.ctop'), tb = L.top; ct.style.top = Math.round(tb.y - tb.h / 2) + 'px'; ct.style.right = Math.round(W - tb.x - tb.w / 2) + 'px'; ct.style.left = 'auto';
       var sk = L.stick; st0 = sk.w;
       stick.style.width = stick.style.height = Math.round(st0) + 'px'; stick.style.margin = Math.round(-st0 / 2) + 'px 0 0 ' + Math.round(-st0 / 2) + 'px';
-      knob.style.width = knob.style.height = Math.round(st0 * 0.44) + 'px'; knob.style.margin = Math.round(-st0 * 0.22) + 'px 0 0 ' + Math.round(-st0 * 0.22) + 'px';
+      var kf = own ? 0.34 : 0.44; knob.style.width = knob.style.height = Math.round(st0 * kf) + 'px'; knob.style.margin = Math.round(-st0 * kf / 2) + 'px 0 0 ' + Math.round(-st0 * kf / 2) + 'px';
       R = st0 * 0.42; idle.x = sk.x; idle.y = sk.y;
       if (stick.classList.contains('idle')) { stick.style.left = idle.x + 'px'; stick.style.top = idle.y + 'px'; }
       tray.style.maxHeight = Math.max(120, H - ctopB - 10) + 'px';
@@ -524,13 +525,13 @@
       wsl.textContent = '';
       var gb = document.createElement('button'); gb.className = 'pb wsb wgr'; gb.dataset.sl = 3; gb.innerHTML = wsvg(ws[4] === 'smoke' ? 'smoke' : 'gren') + '<i>' + (ws[4] === 'smoke' ? 'fumaça' : 'explosiva') + ' ×' + (ws[5] | 0) + '</i>';
       var nm = Array.isArray(ws[6]) ? ws[6] : [], am = Array.isArray(ws[7]) ? ws[7] : [], esc = function (t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).slice(0, 18); };
-      for (var i = 0; i < 3; i++) { var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) + (own ? '<b>' + esc(nm[i]) + '</b><em>' + esc(am[i]) + '</em>' : '') : '<span>vazio</span>'; wsl.appendChild(b); }
+      for (var i = 0; i < 3; i++) { if (own && !slots[i]) continue; /* vaga vazia não ocupa espaço */ var b = document.createElement('button'); b.className = 'pb wsb' + (i === slotCur ? ' on' : '') + (slots[i] ? '' : ' empty'); b.dataset.sl = i; b.innerHTML = slots[i] ? wsvg(slots[i]) + (own ? '<b>' + esc(nm[i]) + '</b><em>' + esc(am[i]) + '</em>' : '') : '<span>vazio</span>'; wsl.appendChild(b); }
       if (ws[8] === undefined || +ws[8] > 0) wsl.appendChild(gb); /* sem granada nenhuma: o ícone some */
     };
     if (!document.getElementById('wslCss')) { var cs1 = document.createElement('style'); cs1.id = 'wslCss'; cs1.textContent = '.wsl{display:flex;gap:6px;pointer-events:auto}.wsl .wsb{position:relative;width:64px;height:40px;border-radius:10px;background:#1b1f14b3;border:2px solid #ffffff55}.wsl .wsb svg{width:56px;height:24px;fill:#9a9a90}.wsl .wsb.on{border-color:#ffcf4a;background:#3a2f12d0}.wsl .wsb.on svg{fill:#ffcf4a}.wsl .wsb.empty{opacity:.45}.wsl .wsb span{font-size:11px;font-family:"Barlow Condensed","Arial Narrow",sans-serif}.wsl .wgr{width:76px;flex-direction:column;border-color:#ff8a6a}.wsl .wgr svg{width:30px;height:18px;fill:#ffcf4a}.wsl .wgr i{font-style:normal;font-size:10px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;color:#ffd9a0}.bw small:after{content:""!important}.ctl.tapfire:not(.air):not(.drive):not(.ride):not(.editing) .pb.bj{display:flex}.ctl.air .wsl,.ctl.drive .wsl{display:none}'; document.head.appendChild(cs1); }
     this.setGren = function (n, s, smoke) {
       n = n | 0; s = s | 0; var key = n + '|' + s + '|' + (smoke ? 1 : 0); if (key === lastG) return; lastG = key;
-      var cur = smoke ? s : n;
+      var cur = smoke ? s : n; root.classList.toggle('nogren', !n && !s); /* sem granada nenhuma: somem o botão e o ícone */
       btn.gren.textContent = (smoke ? 'Fumaça' : 'Explosão') + ' ×' + cur; btn.gren.classList.toggle('off', !n && !s);
       btn.gtype.textContent = 'Trocar p/ ' + (smoke ? 'explosão ×' + n : 'fumaça ×' + s);
       var g2 = btn.gren2.querySelector('small'); if (g2) g2.textContent = '×' + cur; btn.gren2.classList.toggle('off', !cur);

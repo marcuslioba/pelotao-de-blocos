@@ -4171,7 +4171,16 @@
     signMesh.matrixAutoUpdate = false; scene.add(signMesh);
   }
   // mapa: inteiro (com nomes das regiões) no avião, na queda e no mapa da TV; perto do jogador durante a partida
-  function drawMap(x, y, s, focus, big) {
+  /* o minimapa é desenhado num quadro separado e depois colado na tela: assim o círculo do gás nunca sai do quadrado (no iPhone o recorte falhava) */
+  var mapOff = null, mapOffG = null;
+  function drawMap(x0, y0, s0, focus, big) {
+    if (!mapOff) { mapOff = document.createElement('canvas'); mapOffG = mapOff.getContext('2d'); }
+    var pad = 4, need = Math.ceil(s0 + pad * 2); if (mapOff.width !== need || mapOff.height !== need) { mapOff.width = need; mapOff.height = need; }
+    var hx0 = hx; mapOffG.setTransform(1, 0, 0, 1, 0, 0); mapOffG.clearRect(0, 0, need, need); hx = mapOffG;
+    try { drawMapIn(pad, pad, s0, focus, big); } finally { hx = hx0; }
+    hx.drawImage(mapOff, Math.round(x0 - pad), Math.round(y0 - pad));
+  }
+  function drawMapIn(x, y, s, focus, big) {
     var g = hx, S = W.SIZE, M = 2;
     var whole = big || !focus || focus.state === 'plane' || focus.state === 'fall' || focus.state === 'chute' || G.st !== 'play';
     var span = whole ? S : 96, ox = 0, oz = 0;
@@ -4362,7 +4371,7 @@
     });
   }
   function drawHud(p, vx, vy, vw, vh, n, touch) {
-    var g = hx, u = Math.min(vh / 360, vw / 520) * (touch ? 0.92 : 1); /* celular: painel menor, sobra tela para o jogo */
+    var g = hx, u = Math.min(vh / 360, vw / 520) * (touch ? 0.82 : 1); /* celular: painel menor, sobra tela para o jogo */
     drawNames(p, vx, vy, vw, vh, u);
     if (p.pick) { drawPick(p, vx, vy, vw, vh, u); return; }
     if (p.prot > 0 && p.state === 'alive') txt('PROTEGIDO ' + Math.ceil(p.prot) + ' s', vx + vw / 2, vy + vh * 0.62, 11 * u, '#9fe08a', 'center'); // acabou de renascer
@@ -4548,7 +4557,7 @@
       }
     }
     var air = p.state === 'plane' || p.state === 'fall' || p.state === 'chute';
-    if (n !== 3) { var ms = air ? Math.min(150 * u, vh * 0.34) : 84 * u; drawMap(vx + vw - ms - 10 * u, vy + (touch ? 62 : 10) * u, ms, p); }
+    if (n !== 3) { var ms = air ? Math.min(150 * u, vh * 0.34) : (touch ? 74 : 84) * u; drawMap(vx + vw - ms - 10 * u, vy + (touch ? 52 : 10) * u, ms, p); }
     drawPings(p, vx, vy, vw, vh, u);
     if (air) { var rp2 = p.state === 'plane' ? routePos(route.t) : p; txt('Embaixo: ' + W.regionAt(rp2.x, rp2.z), cx, vy + (touch ? 110 : 62) * u, (touch ? 18 : 12) * u, '#ffe08a', 'center', true); }
     // avisos
@@ -4693,9 +4702,9 @@
     var L = players.filter(function (q) { return q && q.src !== 'key' || (q && q.src === 'key' && G.st === 'play'); });
     if (L.length < 2 || G.st !== 'play') return;
     L.sort(function (a, b) { return (a.team || 0) - (b.team || 0) || a.slot - b.slot; });
-    var g = hx, u = Math.min(hh / 720, hw / 1000) * (G.touch && !G.tv ? 1.15 : 1), rw = 214 * u, rh = 34 * u, gap = 4 * u, sq = G.mode === 'sq';
+    var tch = G.touch && !G.tv, g = hx, u = Math.min(hh / 720, hw / 1000) * (tch ? 0.82 : 1), rw = (tch ? 180 : 214) * u, rh = 34 * u, gap = 4 * u, sq = G.mode === 'sq';
     var tot = L.length * (rh + gap) + (sq ? 18 * u : 0), x, y;
-    if (n === 1) { x = 10 * u; y = hh * 0.3; }
+    if (n === 1) { x = 10 * u; y = hh * (tch ? 0.43 : 0.3); } /* no celular: abaixo do contador de abates (antes ficava em cima dele) */
     else if (n === 3) { x = hw / 2 + 12 * u; y = hh / 2 + 12 * u; }
     else { x = hw / 2 - rw / 2; y = hh / 2 - tot / 2; }
     g.fillStyle = 'rgba(10,12,8,.62)'; g.fillRect(x - 4 * u, y - 4 * u, rw + 8 * u, tot + 6 * u);
