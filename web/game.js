@@ -4175,8 +4175,9 @@
   var mapOff = null, mapOffG = null;
   function drawMap(x0, y0, s0, focus, big) {
     if (!mapOff) { mapOff = document.createElement('canvas'); mapOffG = mapOff.getContext('2d'); }
-    var pad = 4, need = Math.ceil(s0 + pad * 2); if (mapOff.width !== need || mapOff.height !== need) { mapOff.width = need; mapOff.height = need; }
-    var hx0 = hx; mapOffG.setTransform(1, 0, 0, 1, 0, 0); mapOffG.clearRect(0, 0, need, need); hx = mapOffG;
+    var pad = 4, need = Math.ceil(s0 + pad * 2), needH = need + Math.ceil(Math.max(9, s0 / 8) * 1.6) + 12; /* altura a mais: o nome do lugar embaixo do minimapa */
+    if (mapOff.width !== need || mapOff.height !== needH) { mapOff.width = need; mapOff.height = needH; }
+    var hx0 = hx; mapOffG.setTransform(1, 0, 0, 1, 0, 0); mapOffG.clearRect(0, 0, need, needH); hx = mapOffG;
     try { drawMapIn(pad, pad, s0, focus, big); } finally { hx = hx0; }
     hx.drawImage(mapOff, Math.round(x0 - pad), Math.round(y0 - pad));
   }
